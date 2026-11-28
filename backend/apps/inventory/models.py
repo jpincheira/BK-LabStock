@@ -201,6 +201,9 @@ class StockMovement(ImmutableModel):
         IN = "IN", "Ingreso"
         OUT = "OUT", "Egreso"
         REVERSAL = "REV", "Reversión"
+        TRANSFER_OUT = "TRO", "Salida por transferencia"
+        TRANSFER_IN = "TRI", "Entrada por transferencia"
+        ADJUSTMENT = "ADJ", "Ajuste de inventario"
 
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     type = models.CharField(max_length=4, choices=Type.choices, db_index=True)
@@ -227,6 +230,10 @@ class StockMovement(ImmutableModel):
                                 related_name="movements")
     receipt_item = models.ForeignKey(ReceiptItem, null=True, blank=True, on_delete=models.PROTECT,
                                      related_name="movements")
+    transfer_item = models.ForeignKey("TransferItem", null=True, blank=True, on_delete=models.PROTECT,
+                                      related_name="movements")
+    inventory_item = models.ForeignKey("PhysicalInventoryItem", null=True, blank=True, on_delete=models.PROTECT,
+                                       related_name="movements")
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -240,3 +247,185 @@ class StockMovement(ImmutableModel):
 
     def __str__(self):
         return f"{self.get_type_display()} {self.quantity.normalize():f} · {self.lot}"
+
+
+class Transfer(models.Model):
+    class Status(models.TextChoices):
+        REQUESTED = "requested", "Solicitada"
+        APPROVED = "approved", "Aprobada"
+        IN_TRANSIT = "in_transit", "En tránsito"
+        RECEIVED = "received", "Recibida"
+        REJECTED = "rejected", "Rechazada"
+        CANCELLED = "cancelled", "Cancelada"
+
+    number = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    origin_section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="transfers_out")
+    dest_section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="transfers_in")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.REQUESTED, db_index=True)
+    notes = models.TextField(blank=True)
+    resolution_notes = models.TextField(blank=True)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name="+")
+    dispatched_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                      related_name="+")
+    received_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.number or f"Transferencia {self.pk}"
+
+
+class TransferItem(models.Model):
+    transfer = models.ForeignKey(Transfer, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT)
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT)
+    origin_location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="+")
+    dest_location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    quantity = models.DecimalField(**QTY)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0), name="transfer_item_quantity_gt_0")]
+
+
+class PhysicalInventory(models.Model):
+    class Status(models.TextChoices):
+        IN_PROGRESS = "in_progress", "En conteo"
+        PENDING_APPROVAL = "pending_approval", "Pendiente de aprobación"
+        APPROVED = "approved", "Aprobado"
+        CANCELLED = "cancelled", "Cancelado"
+
+    number = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="physical_inventories")
+    location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.PROTECT)
+    category = models.ForeignKey("catalog.Category", null=True, blank=True, on_delete=models.PROTECT)
+    blind = models.BooleanField("conteo ciego", default=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.IN_PROGRESS, db_index=True)
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.number or f"Inventario {self.pk}"
+
+
+class PhysicalInventoryItem(models.Model):
+    inventory = models.ForeignKey(PhysicalInventory, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT)
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT)
+    location = models.ForeignKey(Location, on_delete=models.PROTECT)
+    expected_quantity = models.DecimalField(help_text="Stock teórico al iniciar el conteo.", **QTY)
+    counted_quantity = models.DecimalField(null=True, blank=True, **QTY)
+    recount_quantity = models.DecimalField("segundo conteo", null=True, blank=True, **QTY)
+    counted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name="+")
+    recounted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                     related_name="+")
+    justification = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["location__code", "product__name", "lot__lot_number"]
+        constraints = [
+            models.UniqueConstraint(fields=["inventory", "lot", "location"], name="uniq_inventory_lot_location"),
+            models.CheckConstraint(condition=models.Q(counted_quantity__isnull=True) | models.Q(counted_quantity__gte=0),
+                                   name="inventory_item_counted_gte_0"),
+            models.CheckConstraint(condition=models.Q(recount_quantity__isnull=True) | models.Q(recount_quantity__gte=0),
+                                   name="inventory_item_recount_gte_0"),
+        ]
+
+    @property
+    def final_quantity(self):
+        return self.recount_quantity if self.recount_quantity is not None else self.counted_quantity
+
+    @property
+    def difference(self):
+        final = self.final_quantity
+        return None if final is None else final - self.expected_quantity
+
+
+class OpenedReagent(models.Model):
+    """Unidad abierta (frasco, kit) que se consume parcialmente."""
+
+    class Status(models.TextChoices):
+        IN_USE = "in_use", "En uso"
+        FINISHED = "finished", "Terminado"
+        DISCARDED = "discarded", "Descartado"
+
+    code = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="opened_reagents")
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="opened_reagents")
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="opened_reagents")
+    location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="opened_reagents")
+    movement = models.OneToOneField(StockMovement, on_delete=models.PROTECT, related_name="opened_reagent")
+    opened_at = models.DateField(default=datetime.date.today)
+    reconstituted_at = models.DateField(null=True, blank=True)
+    amount_unit = models.CharField("unidad de la cantidad", max_length=40)
+    initial_amount = models.DecimalField(**QTY)
+    remaining_amount = models.DecimalField(**QTY)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.IN_USE, db_index=True)
+    opened_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                  related_name="+")
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["status", "opened_at"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(remaining_amount__gte=0), name="opened_remaining_gte_0"),
+            models.CheckConstraint(condition=models.Q(remaining_amount__lte=models.F("initial_amount")),
+                                   name="opened_remaining_lte_initial"),
+            models.CheckConstraint(condition=models.Q(initial_amount__gt=0), name="opened_initial_gt_0"),
+        ]
+
+    def __str__(self):
+        return f"{self.code} · {self.product.name}"
+
+    @property
+    def effective_expiry(self):
+        dates = [self.lot.expiry_date]
+        p = self.product
+        if p.stability_after_opening_days is not None:
+            dates.append(self.opened_at + datetime.timedelta(days=p.stability_after_opening_days))
+        if self.reconstituted_at and p.stability_after_reconstitution_days is not None:
+            dates.append(self.reconstituted_at + datetime.timedelta(days=p.stability_after_reconstitution_days))
+        dates = [d for d in dates if d]
+        return min(dates) if dates else None
+
+    @property
+    def is_expired(self):
+        exp = self.effective_expiry
+        return exp is not None and exp < timezone.localdate()
+
+    @property
+    def days_to_expiry(self):
+        exp = self.effective_expiry
+        return None if exp is None else (exp - timezone.localdate()).days
+
+
+class OpenedReagentUsage(models.Model):
+    opened_reagent = models.ForeignKey(OpenedReagent, on_delete=models.PROTECT, related_name="usages")
+    amount = models.DecimalField(**QTY)
+    remaining_after = models.DecimalField(**QTY)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="opened_usage_amount_gt_0")]

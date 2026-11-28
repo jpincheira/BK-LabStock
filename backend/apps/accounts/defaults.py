@@ -8,17 +8,22 @@ DEFAULT_ROLES = {
     "inventory_admin": ("Administrador de inventario", "Productos, ingresos, egresos, ajustes y proveedores.", VIEW_ALL + [
         "products.manage", "products.view_prices", "catalogs.manage", "lots.manage", "lots.edit_expiry",
         "receipts.create", "consumption.create", "consumption.dispose", "consumption.fefo_override",
-        "movements.reverse", "locations.manage", "suppliers.manage"]),
+        "movements.reverse", "locations.manage", "suppliers.manage", "opened.use", "transfers.view",
+        "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
+        "alerts.receive"]),
     "supervisor": ("Jefe de sección o supervisor", "Aprobaciones, liberación de lotes y revisión de su sección.", VIEW_ALL + [
         "products.view_prices", "lots.manage", "lots.release", "receipts.create", "consumption.create",
-        "consumption.dispose", "consumption.fefo_override", "movements.reverse"]),
+        "consumption.dispose", "consumption.fefo_override", "movements.reverse", "opened.use", "transfers.view",
+        "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
+        "counts.approve", "alerts.receive"]),
     "operator": ("Usuario operador", "Consulta de inventario autorizado y registro de consumos.",
-                 ["dashboard.view", "products.view", "inventory.view", "consumption.create", "movements.view"]),
+                 ["dashboard.view", "products.view", "inventory.view", "consumption.create", "movements.view",
+                  "opened.use", "transfers.view", "transfers.request", "counts.view", "counts.count"]),
     "purchasing": ("Usuario de compras", "Existencias, proveedores y precios.",
                    ["dashboard.view", "products.view", "products.view_prices", "inventory.view", "suppliers.view",
                     "suppliers.manage"]),
     "auditor": ("Auditor o calidad", "Acceso de solo lectura, auditoría y trazabilidad.",
-                VIEW_ALL + ["products.view_prices", "users.view", "audit.view"]),
+                VIEW_ALL + ["products.view_prices", "users.view", "audit.view", "transfers.view", "counts.view"]),
 }
 
 
@@ -27,3 +32,10 @@ def ensure_default_roles():
         Role.objects.get_or_create(
             code=code, defaults={"name": name, "description": description, "permissions": list(perms), "is_system": True}
         )
+
+
+# Permisos incorporados después de la versión inicial: se agregan a los roles predeterminados ya instalados.
+PHASE3_ADDITIONS = {
+    code: [p for p in perms if p.split(".")[0] in ("opened", "transfers", "counts", "alerts")]
+    for code, (_, _, perms) in DEFAULT_ROLES.items()
+}

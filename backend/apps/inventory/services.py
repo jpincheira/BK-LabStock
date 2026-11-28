@@ -37,7 +37,8 @@ def _check_section(user, section_id):
 
 
 def _apply(*, lot, location, delta, type, user, reason=None, notes="", justification="", idempotency_key=None,
-           session=None, receipt_item=None, reverses=None, authorized_by=None):
+           session=None, receipt_item=None, reverses=None, authorized_by=None, transfer_item=None,
+           inventory_item=None, reason_label=""):
     """Aplica una variación al saldo y registra el movimiento. Debe ejecutarse dentro de una transacción."""
     delta = Decimal(delta)
     if delta == 0:
@@ -56,10 +57,11 @@ def _apply(*, lot, location, delta, type, user, reason=None, notes="", justifica
     balance.save(update_fields=["quantity", "updated_at"])
     return StockMovement.objects.create(
         type=type, product=lot.product, lot=lot, section=section, location=location, quantity=delta,
-        balance_before=before, balance_after=after, reason=reason, reason_label=reason.label if reason else "",
+        balance_before=before, balance_after=after, reason=reason,
+        reason_label=reason_label or (reason.label if reason else ""),
         notes=notes, justification=justification, unit_price=lot.unit_price, currency=lot.currency, user=user,
         authorized_by=authorized_by, idempotency_key=idempotency_key or None, session=session,
-        receipt_item=receipt_item, reverses=reverses)
+        receipt_item=receipt_item, reverses=reverses, transfer_item=transfer_item, inventory_item=inventory_item)
 
 
 def _existing_for_key(idempotency_key, user):
@@ -241,6 +243,11 @@ def reverse_movement(*, movement, user, justification):
     _check_section(user, movement.section_id)
     if movement.type == StockMovement.Type.REVERSAL:
         raise BusinessError("Una reversión no puede revertirse. Registre un nuevo movimiento.")
+    if movement.type not in (StockMovement.Type.IN, StockMovement.Type.OUT):
+        raise BusinessError("Las transferencias y los ajustes no se revierten desde aquí: registre una nueva "
+                            "transferencia o un nuevo conteo.")
+    if hasattr(movement, "opened_reagent"):
+        raise BusinessError("Este egreso corresponde a la apertura de un reactivo y no puede revertirse.")
     if StockMovement.objects.filter(reverses=movement).exists():
         raise BusinessError("Este movimiento ya fue revertido.")
     return _apply(lot=movement.lot, location=movement.location, delta=-movement.quantity,

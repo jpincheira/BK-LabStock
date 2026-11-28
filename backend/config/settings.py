@@ -87,6 +87,9 @@ else:
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 CELERY_BROKER_URL = REDIS_URL or "memory://"
 CELERY_TIMEZONE = env("TZ", "America/Santiago")
+CELERY_BEAT_SCHEDULE = {
+    "generar-alertas": {"task": "apps.inventory.tasks.generate_alerts_task", "schedule": 3600.0},
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

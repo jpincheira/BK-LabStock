@@ -135,3 +135,26 @@ class AuditLog(ImmutableModel):
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["entity", "object_id"])]
+
+
+class Notification(models.Model):
+    class Severity(models.TextChoices):
+        INFO = "info", "Informativa"
+        WARNING = "warning", "Advertencia"
+        CRITICAL = "critical", "Crítica"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=40, db_index=True)
+    severity = models.CharField(max_length=10, choices=Severity.choices, default=Severity.INFO)
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    link = models.CharField(max_length=200, blank=True)
+    section = models.ForeignKey(Section, null=True, blank=True, on_delete=models.CASCADE)
+    # Clave que identifica el hecho notificado: evita repetir la misma alerta al mismo usuario.
+    dedupe_key = models.CharField(max_length=120)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["user", "dedupe_key"], name="uniq_notification_per_user")]

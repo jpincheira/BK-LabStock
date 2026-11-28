@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import views, views_ops
 
 router = DefaultRouter()
 router.register("locations", views.LocationViewSet)
@@ -10,8 +10,13 @@ router.register("stock", views.StockBalanceViewSet, basename="stock")
 router.register("movements", views.StockMovementViewSet, basename="movement")
 router.register("receipts", views.ReceiptViewSet, basename="receipt")
 router.register("consumption-sessions", views.ConsumptionSessionViewSet, basename="consumption-session")
+router.register("transfers", views_ops.TransferViewSet, basename="transfer")
+router.register("physical-inventories", views_ops.PhysicalInventoryViewSet, basename="physical-inventory")
+router.register("opened-reagents", views_ops.OpenedReagentViewSet, basename="opened-reagent")
+router.register("notifications", views_ops.NotificationViewSet, basename="notification")
 
 urlpatterns = [
+    path("labels/", views_ops.LabelView.as_view()),
     path("scan/", views.ScanView.as_view()),
     path("consume/", views.ConsumeView.as_view()),
     path("dashboard/", views.DashboardView.as_view()),
