@@ -76,3 +76,12 @@ export function downloadCsv(filename: string, rows: (string | number | null | un
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/** Envío de archivos (multipart). */
+export async function upload<T = any>(path: string, form: FormData): Promise<T> {
+  if (!csrfToken()) await fetch("/api/auth/csrf/", { credentials: "same-origin" });
+  const res = await fetch(`/api${path}`, { method: "POST", body: form, credentials: "same-origin", headers: { "X-CSRFToken": csrfToken(), Accept: "application/json" } });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data as T;
+}

@@ -34,7 +34,8 @@ FORMULAS = {
                             "− pendiente de recibir. Nunca negativa.",
     "riesgo_vencimiento": "Simulación FEFO: unidades de cada lote que no alcanzarían a consumirse antes de su "
                           "vencimiento al ritmo de consumo promedio.",
-    "confiabilidad": "Limitada si hay menos de 30 días de historia o menos de 5 egresos en el período analizado.",
+    "confiabilidad": "Limitada si hay menos de 30 días de historia o menos de 5 egresos en el período analizado. "
+                     "Con menos de 30 días de historia el consumo se promedia sobre 30 días.",
 }
 
 TRUNC = {"day": TruncDay, "week": TruncWeek, "month": TruncMonth}
@@ -151,6 +152,13 @@ def overview(user, params):
 Z_95 = 1.65
 REVIEW_DAYS = 30
 HISTORY_DAYS = 90
+MIN_WINDOW_DAYS = 30
+
+
+def es(number, decimals=2):
+    """Número con coma decimal, sin ceros sobrantes."""
+    text = f"{number:.{decimals}f}".rstrip("0").rstrip(".")
+    return text.replace(".", ",") or "0"
 
 
 def forecast(user, params):
@@ -188,7 +196,8 @@ def forecast(user, params):
     for prod in products:
         series = [daily[prod.id].get(start + datetime.timedelta(days=i), 0.0) for i in range(HISTORY_DAYS)]
         history_days = (today - first[prod.id]).days + 1 if prod.id in first else 0
-        window = series[-history_days:] if 0 < history_days < HISTORY_DAYS else series
+        # Con poca historia se promedia sobre al menos 30 días para no extrapolar un consumo puntual.
+        window = series[-max(history_days, MIN_WINDOW_DAYS):] if 0 < history_days < HISTORY_DAYS else series
         mean = max(statistics.fmean(window), 0.0) if window else 0.0
         sd = statistics.pstdev(window) if len(window) > 1 else 0.0
         lead = prod.lead_time_days or next((s.lead_time_days for s in prod.suppliers.all() if s.lead_time_days), None)
@@ -214,17 +223,17 @@ def forecast(user, params):
         limited = history_days < 30 or events[prod.id] < 5
         reasons = []
         if mean > 0:
-            reasons.append(f"Consumo promedio de {mean:.2f} {prod.unit.name}/día en {len(window)} días de historia.")
-            reasons.append(f"Stock utilizable {stock:g}; cobertura estimada de {int(coverage)} días.")
+            reasons.append(f"Consumo promedio de {es(mean)} {prod.unit.name.lower()}/día, calculado sobre {len(window)} días.")
+            reasons.append(f"Stock utilizable {es(stock)}; cobertura estimada de {int(coverage)} días.")
         else:
             reasons.append("Sin consumo registrado en los últimos 90 días.")
         reasons.append(f"Tiempo de entrega considerado: {lead_used} días" + ("" if lead is not None else " (valor por defecto; no está configurado)") + ".")
         if pending:
-            reasons.append(f"Pendiente de recibir en órdenes de compra: {pending:g}.")
+            reasons.append(f"Pendiente de recibir en órdenes de compra: {es(pending)}.")
         if quarantine:
-            reasons.append(f"En cuarentena o evaluación: {quarantine:g} (se considera que será liberado).")
+            reasons.append(f"En cuarentena o evaluación: {es(quarantine)} (se considera que será liberado).")
         if at_risk >= 0.5:
-            reasons.append(f"Unas {at_risk:.1f} unidades vencerían antes de consumirse al ritmo actual.")
+            reasons.append(f"Unas {es(at_risk, 1)} unidades vencerían antes de consumirse al ritmo actual.")
         out.append({
             "product": prod.id, "internal_code": prod.internal_code, "name": prod.name, "unit": prod.unit.name,
             "daily_average": round(mean, 3), "daily_sd": round(sd, 3), "stock": stock, "quarantine": quarantine,

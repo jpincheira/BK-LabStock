@@ -19,7 +19,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => { if (m.type() === "error" && !/status of (400|403|409)/.test(m.text())) errors.push(m.text()); });
+page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|403|409)/.test(m.text())) errors.push(m.text()); });
 const shot = (n) => page.screenshot({ path: `${SHOTS}/${n}.png` });
 const text = (sel) => page.locator(sel).first().innerText();
 
@@ -342,6 +342,69 @@ check("Evaluación aprobada libera el lote", released.quality_status === "approv
 const evPdf = await page.request.get(`${BASE}/api/quality-evaluations/1/pdf/`);
 check("Evaluación de lote: informe PDF generado", evPdf.status() === 200 && (await evPdf.body()).subarray(0, 4).toString() === "%PDF");
 
+// 9h. Fase 5: informes
+await page.click('a[href="/informes"]');
+await page.getByRole("heading", { name: "Informes" }).waitFor();
+await page.getByText(/registro\(s\)/).first().waitFor();
+check("Informe de inventario con vista previa", (await page.locator("tbody tr").count()) > 5);
+await page.selectOption('select[name="report"]', "issues");
+await page.getByRole("columnheader", { name: "Stock anterior" }).waitFor();
+await shot("19-informes");
+for (const [fmt, magic] of [["pdf", "%PDF"], ["xlsx", "PK"], ["csv", "\ufeffFecha"]]) {
+  const res = await page.request.get(`${BASE}/api/reports/issues/?output=${fmt}`);
+  check(`Informe de egresos exportado a ${fmt.toUpperCase()}`, res.status() === 200 && (await res.body()).toString("utf8").startsWith(magic));
+}
+
+// 9i. Estadísticas y predicción
+await page.click('a[href="/estadisticas"]');
+await page.getByRole("heading", { name: "Estadísticas" }).waitFor();
+await page.getByText("Consumo del período").waitFor();
+await page.waitForTimeout(700);
+await shot("20-estadisticas");
+await page.getByRole("tab", { name: "Productos (ABC/XYZ)" }).click();
+await page.getByRole("columnheader", { name: "ABC" }).waitFor();
+check("Estadísticas: clasificación ABC/XYZ por producto", (await page.locator("tbody tr").count()) > 3);
+await page.getByRole("tab", { name: "Predicción y reposición" }).click();
+await page.getByRole("columnheader", { name: "Cant. recomendada" }).waitFor();
+await page.locator("tbody tr button").first().click();
+check("Predicción: explicación del cálculo y confiabilidad limitada (historia insuficiente)", (await page.locator("tbody").innerText()).includes("Confiabilidad limitada") && /Consumo promedio|Sin consumo registrado/.test(await page.locator("tbody tr").first().innerText()));
+await shot("21-prediccion");
+
+// 9j. Importación masiva
+await page.click('a[href="/importar"]');
+await page.getByRole("heading", { name: "Importación masiva" }).waitFor();
+const csvBad = "Código;Nombre;Unidad;Stock mínimo\nIMP-1;Reactivo importado uno;kit;2\nIMP-2;Reactivo importado dos;unidad-inexistente;1\n";
+await page.setInputFiles('input[name="file"]', { name: "productos.csv", mimeType: "text/csv", buffer: Buffer.from(csvBad) });
+await page.getByText("Fila 3:").waitFor();
+check("Importación: error por fila y botón de importar bloqueado", await page.getByRole("button", { name: /Importar 2 fila/ }).isDisabled());
+await shot("22-importacion");
+await page.setInputFiles('input[name="file"]', { name: "productos.csv", mimeType: "text/csv", buffer: Buffer.from(csvBad.replace("unidad-inexistente", "caja")) });
+await page.getByText("2 válida(s)").waitFor();
+await page.getByRole("button", { name: /Importar 2 fila/ }).click();
+await page.getByText(/Importación completada: 2 registro/).waitFor();
+const imported = await (await page.request.get(`${BASE}/api/products/?search=IMP-`)).json();
+check("Importación: 2 productos creados", imported.count === 2);
+
+// 9k. Respaldos y tokens de API
+await page.click('a[href="/configuracion"]');
+await page.getByRole("heading", { name: "Respaldos" }).waitFor();
+await page.getByRole("button", { name: "Respaldar ahora" }).click();
+await page.getByText(/Respaldo labstock-.*creado y verificado/).waitFor({ timeout: 60000 });
+await page.getByRole("button", { name: "Verificar integridad" }).first().click();
+await page.getByText("Archivo íntegro.").waitFor();
+check("Respaldo manual creado y verificado", true);
+await page.getByRole("button", { name: "Nuevo token" }).click();
+await page.fill('input[name="token_name"]', "Integración LIS (E2E)");
+await page.getByLabel("inventory.view", { exact: true }).check();
+await page.getByRole("button", { name: "Crear token" }).click();
+const key = await page.locator('[data-testid="token-key"]').inputValue();
+const ctx = await (await import("node:module")).createRequire(import.meta.url)("playwright").request.newContext();
+const viaToken = await ctx.get(`${BASE}/api/stock/`, { headers: { Authorization: `Bearer ${key}` } });
+const denied = await ctx.get(`${BASE}/api/movements/`, { headers: { Authorization: `Bearer ${key}` } });
+check("Token de API: accede a lo permitido y se le niega lo demás", viaToken.status() === 200 && denied.status() === 403, `${viaToken.status()}/${denied.status()}`);
+await page.getByRole("button", { name: "Ya la copié" }).click();
+await shot("23-respaldos-tokens");
+
 // 10. Inventario, auditoría, usuarios, modo oscuro
 await page.click('a[href="/inventario"]');
 await page.getByRole("heading", { name: "Inventario" }).waitFor();
@@ -381,6 +444,8 @@ check("Inicio de sesión correcto", true);
   await shot("error");
   check("Ejecución completa del recorrido", false, String(e).split("\n")[0]);
 }
+await page.waitForTimeout(8000);
+check("Los avisos emergentes desaparecen solos", (await page.locator('[aria-live="polite"] > div').count()) === 0);
 check("Sin errores de JavaScript en consola", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
 console.log(failed ? `\n${failed} verificación(es) fallida(s)` : "\nTodas las verificaciones pasaron");

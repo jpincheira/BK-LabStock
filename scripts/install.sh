@@ -26,6 +26,10 @@ if ! docker compose ps --status running 2>/dev/null | grep -q web; then
   fi
 fi
 
+# Carpeta de respaldos: debe poder escribirla el usuario del contenedor (uid 10001).
+mkdir -p backups
+chown 10001:10001 backups 2>/dev/null || chmod 777 backups
+
 docker compose up -d --build
 echo "Esperando a que la aplicación responda…"
 for _ in $(seq 1 60); do

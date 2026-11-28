@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
+import { ArrowLeftRight, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string }
 
@@ -17,6 +17,10 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/movimientos", label: "Movimientos", icon: History, perm: "movements.view" },
     { to: "/notificaciones", label: "Notificaciones", icon: Bell, perm: "" },
   ] },
+  { group: "Análisis", items: [
+    { to: "/estadisticas", label: "Estadísticas", icon: BarChart3, perm: "reports.view" },
+    { to: "/informes", label: "Informes", icon: FileBarChart, perm: "reports.view" },
+  ] },
   { group: "Abastecimiento", items: [
     { to: "/solicitudes", label: "Solicitudes de compra", icon: ClipboardList, perm: "purchasing.view" },
     { to: "/ordenes", label: "Órdenes de compra", icon: ShoppingCart, perm: "purchasing.view" },
@@ -30,6 +34,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   ] },
   { group: "Administración", items: [
     { to: "/usuarios", label: "Usuarios y permisos", icon: Users, perm: "users.view" },
+    { to: "/importar", label: "Importación masiva", icon: FileUp, perm: "imports.run" },
     { to: "/auditoria", label: "Auditoría", icon: ShieldCheck, perm: "audit.view" },
     { to: "/configuracion", label: "Configuración", icon: Settings, perm: "settings.manage" },
   ] },

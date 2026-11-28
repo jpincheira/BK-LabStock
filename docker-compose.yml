@@ -2,7 +2,7 @@
 # Solo el servicio «web» publica un puerto. La base de datos y Redis quedan en la red interna.
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-labstock}
@@ -32,8 +32,10 @@ services:
     environment:
       POSTGRES_HOST: db
       REDIS_URL: redis://redis:6379/0
+      BACKUP_DIR: /backups
     volumes:
       - media_data:/app/media
+      - ./backups:/backups
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -52,6 +54,10 @@ services:
     environment:
       POSTGRES_HOST: db
       REDIS_URL: redis://redis:6379/0
+      BACKUP_DIR: /backups
+    volumes:
+      - media_data:/app/media
+      - ./backups:/backups
     command: ["celery", "-A", "config", "worker", "--beat", "--loglevel", "info", "--concurrency", "1", "--schedule", "/tmp/celerybeat-schedule"]
     depends_on:
       backend: { condition: service_healthy }

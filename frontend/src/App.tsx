@@ -9,6 +9,7 @@ import Notifications from "./pages/Notifications";
 import Opened from "./pages/Opened";
 import Transfers from "./pages/Transfers";
 import Dashboard from "./pages/Dashboard";
+import ImportPage from "./pages/Import";
 import Inventory from "./pages/Inventory";
 import Lists from "./pages/Lists";
 import { Locations, Sections, Suppliers } from "./pages/Masters";
@@ -19,6 +20,8 @@ import Products from "./pages/Products";
 import { PurchaseOrders, PurchaseRequests } from "./pages/Purchasing";
 import Quality from "./pages/Quality";
 import Receipts from "./pages/Receipts";
+import Reports from "./pages/Reports";
+import Stats from "./pages/Stats";
 import SettingsPage from "./pages/Settings";
 import Setup from "./pages/Setup";
 import UsersPage from "./pages/Users";
@@ -27,7 +30,8 @@ const PAGES: Record<string, React.ComponentType> = {
   "/": Dashboard, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
   "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers, "/ubicaciones": Locations,
   "/secciones": Sections, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
-  "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": PurchaseRequests, "/ordenes": PurchaseOrders, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
+  "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": PurchaseRequests, "/ordenes": PurchaseOrders,
+  "/estadisticas": Stats, "/informes": Reports, "/importar": ImportPage, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
 };
 
 export default function App() {
