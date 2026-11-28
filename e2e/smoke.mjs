@@ -273,6 +273,75 @@ const anyLot = (await (await page.request.get(`${BASE}/api/lots/?search=E2E-TARD
 const pdf = await page.request.get(`${BASE}/api/labels/?lots=${anyLot.id}&copies=2`);
 check("Etiquetas: PDF generado", pdf.status() === 200 && (await pdf.body()).subarray(0, 4).toString() === "%PDF");
 
+// 9f. Fase 4: solicitud → orden de compra → recepción contra la orden
+await page.click('a[href="/solicitudes"]');
+await page.getByRole("heading", { name: "Solicitudes de compra" }).waitFor();
+await page.getByRole("button", { name: "Nueva solicitud" }).click();
+await page.selectOption('select[name="section"]', { label: "Biología Molecular" });
+await page.locator('[data-line="0"] select').selectOption({ label: "DEMO-0001 · Kit PCR SARS-CoV-2 (100 rx)" });
+await page.locator('[data-line="0"] input[aria-label="Cantidad"]').fill("2");
+await page.getByRole("button", { name: "Crear solicitud" }).click();
+await page.getByText(/Solicitud SC-\d+ creada/).waitFor();
+await page.locator("tbody tr").first().locator("button.font-mono").click();
+await page.getByRole("button", { name: "Aprobar", exact: true }).click();
+await page.getByText("Solicitud aprobada.").waitFor();
+await page.click('a[href="/ordenes"]');
+await page.getByRole("heading", { name: "Órdenes de compra" }).waitFor();
+await page.getByRole("button", { name: "Nueva orden" }).click();
+await page.selectOption('select[name="supplier"]', { label: "DemoDiag" });
+await page.getByLabel(/SC-\d+ · Biología Molecular/).check();
+await page.getByRole("button", { name: "Crear orden" }).click();
+await page.getByText(/Orden OC-\d+ creada/).waitFor();
+await page.locator("tbody tr").first().locator("button.font-mono").click();
+await page.getByRole("button", { name: "Enviar a aprobación" }).click();
+await page.getByText("Orden enviada a aprobación.").waitFor();
+await page.getByRole("button", { name: "Aprobar", exact: true }).click();
+await page.getByText("Orden aprobada.").waitFor();
+await shot("17-orden-compra");
+const ocPdf = await page.request.get(`${BASE}/api/purchase-orders/1/pdf/`);
+check("Orden de compra: PDF generado", ocPdf.status() === 200 && (await ocPdf.body()).subarray(0, 4).toString() === "%PDF");
+await page.keyboard.press("Escape");
+await page.click('a[href="/ingresos"]');
+await page.getByRole("heading", { name: "Ingresos" }).waitFor();
+await page.getByRole("button", { name: "Registrar ingreso" }).first().click();
+await page.selectOption('select[name="section"]', { label: "Biología Molecular" });
+await page.waitForTimeout(500);
+await page.selectOption('select[name="purchase_order"]', { index: 1 });
+const poRow = page.locator('[data-item="0"]');
+check("Recepción: la orden precarga producto y cantidad pendiente", (await poRow.locator('input[aria-label="Cantidad"]').inputValue()) === "2");
+await poRow.locator('input[aria-label="Número de lote"]').fill("PCR-OC-1");
+await poRow.locator('input[aria-label="Fecha de vencimiento"]').fill(iso(250));
+await poRow.locator('select[aria-label="Ubicación"]').selectOption({ label: "BM-CON01 · Congelador -20 °C" });
+await page.locator('form button[type="submit"]').click();
+await page.getByText(/Ingreso ING-\d+ registrado/).waitFor();
+const order = await (await page.request.get(`${BASE}/api/purchase-orders/1/`)).json();
+check("Orden de compra queda Recibida tras el ingreso", order.status === "received", order.status);
+
+// 9g. Evaluación y liberación del lote recibido (ingresó en cuarentena)
+await page.click('a[href="/calidad"]');
+await page.getByRole("heading", { name: "Control de calidad" }).waitFor();
+await page.getByRole("button", { name: "Nueva evaluación" }).click();
+await page.waitForTimeout(600);
+const evOpt = await page.locator('select[name="lot"] option', { hasText: "PCR-OC-1" }).getAttribute("value");
+await page.selectOption('select[name="lot"]', evOpt);
+await page.fill('input[name="methodology"]', "RT-PCR en paralelo con lote anterior");
+await page.getByRole("button", { name: "Iniciar evaluación" }).click();
+await page.getByText(/Evaluación iniciada/).waitFor();
+await page.locator("tbody tr").first().locator("button.font-mono").click();
+await page.fill('textarea[name="acceptance_criteria"]', "Diferencia de Ct ≤ 1 ciclo");
+await page.fill('textarea[name="obtained_results"]', "Ct 24,1 (nuevo) / 24,3 (referencia)");
+await page.fill('textarea[name="conclusion"]', "Cumple criterios de aceptación");
+await page.getByRole("button", { name: "Enviar a revisión" }).click();
+await page.getByText("Evaluación enviada a revisión.").waitFor();
+await page.locator("tbody tr").first().locator("button.font-mono").click();
+await shot("18-evaluacion-lote");
+await page.getByRole("button", { name: "Aprobar y liberar lote" }).click();
+await page.getByText("Lote liberado para consumo.").waitFor();
+const released = (await (await page.request.get(`${BASE}/api/lots/?search=PCR-OC-1`)).json()).results[0];
+check("Evaluación aprobada libera el lote", released.quality_status === "approved", released.quality_status);
+const evPdf = await page.request.get(`${BASE}/api/quality-evaluations/1/pdf/`);
+check("Evaluación de lote: informe PDF generado", evPdf.status() === 200 && (await evPdf.body()).subarray(0, 4).toString() === "%PDF");
+
 // 10. Inventario, auditoría, usuarios, modo oscuro
 await page.click('a[href="/inventario"]');
 await page.getByRole("heading", { name: "Inventario" }).waitFor();

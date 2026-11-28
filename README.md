@@ -1,7 +1,7 @@
 # LabStock Manager
 
-Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 0.1.0: núcleo funcional
-(fases 1 y 2 de la especificación). Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
+Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 0.3.0: fases 1 a 4
+de la especificación. Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md).
 
 ## Inicio rápido (Linux o WSL2 con Docker)
@@ -46,7 +46,7 @@ cd frontend && npm ci && npm run dev      # http://127.0.0.1:5173
 Pruebas:
 
 ```bash
-cd backend && .venv/bin/python -m pytest      # 47 pruebas, incluye concurrencia
+cd backend && .venv/bin/python -m pytest      # 53 pruebas, incluye concurrencia
 ./e2e/run.sh                                  # recorrido en navegador con base de datos temporal
 ```
 

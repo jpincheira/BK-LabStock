@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { api, fmtDate, fmtQty } from "../api";
@@ -19,6 +19,12 @@ function ReceiptForm({ onClose }: { onClose: () => void }) {
   const [h, setH] = useState<any>({ section: me?.default_section ? String(me.default_section) : "", supplier: "", document_number: "", purchase_order_number: "", received_at: today(), reception_temperature: "", transport_conditions: "", packaging_ok: true, discrepancies: "", notes: "" });
   const locations = useOptions("locations", { section: h.section, is_active: true }, !!h.section);
   const [items, setItems] = useState([emptyItem()]);
+  const orders = useQuery({ queryKey: ["purchase-orders", "receivable"], queryFn: () => api<any[]>("/purchase-orders/receivable/").catch(() => []) });
+  const pickOrder = (id: string) => {
+    const o = (orders.data ?? []).find((x) => String(x.id) === id);
+    setH((s: any) => ({ ...s, purchase_order: id, supplier: o ? String(o.supplier) : s.supplier, purchase_order_number: o ? o.number : "" }));
+    if (o) setItems(o.items.filter((i: any) => Number(i.pending_quantity) > 0).map((i: any) => ({ ...emptyItem(), product: String(i.product), quantity: String(Number(i.pending_quantity)), unit_price: i.unit_price ?? "" })));
+  };
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const setItem = (i: number, patch: any) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -29,13 +35,13 @@ function ReceiptForm({ onClose }: { onClose: () => void }) {
     setBusy(true); setError("");
     try {
       const body = {
-        ...h, supplier: h.supplier || null, reception_temperature: h.reception_temperature === "" ? null : h.reception_temperature,
+        ...h, supplier: h.supplier || null, purchase_order: h.purchase_order || null, reception_temperature: h.reception_temperature === "" ? null : h.reception_temperature,
         items: items.map(({ key, ...i }) => { void key; return { ...i, expiry_date: i.expiry_date || null, unit_price: i.unit_price === "" ? null : i.unit_price }; }),
       };
       const r = await api("/receipts/", { method: "POST", body });
       toast("ok", `Ingreso ${r.number} registrado.`);
       (r.warnings as string[]).forEach((w) => toast("warn", w));
-      ["receipts", "stock", "lots", "products", "dashboard"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["receipts", "stock", "lots", "products", "dashboard", "purchase-orders"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onClose();
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
@@ -56,7 +62,11 @@ function ReceiptForm({ onClose }: { onClose: () => void }) {
           </Field>
           <Field label="Fecha de recepción" required><input type="date" className="input" required value={h.received_at} onChange={(e) => setH({ ...h, received_at: e.target.value })} /></Field>
           <Field label="N.º de factura o guía"><input className="input" name="document_number" value={h.document_number} onChange={(e) => setH({ ...h, document_number: e.target.value })} /></Field>
-          <Field label="N.º de orden de compra"><input className="input" value={h.purchase_order_number} onChange={(e) => setH({ ...h, purchase_order_number: e.target.value })} /></Field>
+          <Field label="Orden de compra" hint="Opcional. Carga los productos pendientes de la orden.">
+            <select name="purchase_order" className="input" value={h.purchase_order ?? ""} onChange={(e) => pickOrder(e.target.value)}>
+              <option value="">— Sin orden —</option>{(orders.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.number} · {o.supplier_name}</option>)}
+            </select>
+          </Field>
           <Field label="Temperatura de recepción (°C)"><input type="number" step="0.1" className="input" value={h.reception_temperature} onChange={(e) => setH({ ...h, reception_temperature: e.target.value })} /></Field>
           <Field label="Condiciones de transporte" className="sm:col-span-2"><input className="input" value={h.transport_conditions} onChange={(e) => setH({ ...h, transport_conditions: e.target.value })} /></Field>
           <label className="flex items-center gap-2 self-end py-2 text-sm"><input type="checkbox" checked={h.packaging_ok} onChange={(e) => setH({ ...h, packaging_ok: e.target.checked })} />Embalaje íntegro</label>

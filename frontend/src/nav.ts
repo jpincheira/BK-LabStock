@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
+import { ArrowLeftRight, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string }
 
@@ -13,12 +13,17 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/abiertos", label: "Reactivos abiertos", icon: PackageOpen, perm: "inventory.view" },
     { to: "/transferencias", label: "Transferencias", icon: ArrowLeftRight, perm: "transfers.view" },
     { to: "/inventario-fisico", label: "Inventario físico", icon: ClipboardCheck, perm: "counts.view" },
+    { to: "/calidad", label: "Control de calidad", icon: Microscope, perm: "inventory.view" },
     { to: "/movimientos", label: "Movimientos", icon: History, perm: "movements.view" },
     { to: "/notificaciones", label: "Notificaciones", icon: Bell, perm: "" },
   ] },
+  { group: "Abastecimiento", items: [
+    { to: "/solicitudes", label: "Solicitudes de compra", icon: ClipboardList, perm: "purchasing.view" },
+    { to: "/ordenes", label: "Órdenes de compra", icon: ShoppingCart, perm: "purchasing.view" },
+    { to: "/proveedores", label: "Proveedores", icon: Truck, perm: "suppliers.view" },
+  ] },
   { group: "Catálogo", items: [
     { to: "/productos", label: "Catálogo de reactivos", icon: FlaskConical, perm: "products.view" },
-    { to: "/proveedores", label: "Proveedores", icon: Truck, perm: "suppliers.view" },
     { to: "/ubicaciones", label: "Ubicaciones", icon: MapPin, perm: "inventory.view" },
     { to: "/secciones", label: "Secciones", icon: Building2, perm: "sections.manage" },
     { to: "/listas", label: "Categorías y listas", icon: Tags, perm: "catalogs.manage" },

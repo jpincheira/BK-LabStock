@@ -20,7 +20,7 @@ DEFAULT_ROLES = {
     "operator": ("Usuario operador", "Consulta de inventario autorizado y registro de consumos.",
                  ["dashboard.view", "products.view", "inventory.view", "consumption.create", "movements.view",
                   "opened.use", "transfers.view", "transfers.request", "counts.view", "counts.count",
-                  "lots.evaluate", "purchasing.request"]),
+                  "lots.evaluate", "purchasing.view", "purchasing.request"]),
     "purchasing": ("Usuario de compras", "Existencias, proveedores y precios.",
                    ["dashboard.view", "products.view", "products.view_prices", "inventory.view", "suppliers.view",
                     "suppliers.manage", "purchasing.view", "purchasing.request", "purchasing.manage",

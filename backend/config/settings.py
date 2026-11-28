@@ -148,7 +148,7 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "LabStock Manager API",
     "DESCRIPTION": "API REST de gestión de inventario de reactivos e insumos de laboratorio clínico.",
-    "VERSION": "0.2.0",
+    "VERSION": "0.3.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["apps.accounts.permissions.HasModulePermission"],
 }
@@ -160,4 +160,4 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
 }
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"

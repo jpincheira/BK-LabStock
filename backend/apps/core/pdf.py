@@ -37,14 +37,12 @@ def field_grid(pairs, columns=2):
     return t
 
 
-def data_table(header, rows, col_widths=None, align_right=()):
+def data_table(header, rows, col_widths=None):
     t = Table([[p(h, LABEL) for h in header]] + [[p(c) for c in row] for row in rows], colWidths=col_widths,
               repeatRows=1)
     style = [("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.HexColor("#333333")),
              ("LINEBELOW", (0, 1), (-1, -1), 0.25, colors.HexColor("#cccccc")),
              ("VALIGN", (0, 0), (-1, -1), "TOP")]
-    for col in align_right:
-        style.append(("ALIGN", (col, 0), (col, -1), "RIGHT"))
     t.setStyle(TableStyle(style))
     return t
 

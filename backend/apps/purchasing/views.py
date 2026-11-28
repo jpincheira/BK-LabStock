@@ -213,7 +213,8 @@ class PurchaseOrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSe
                 row += [money(i.unit_price, order.currency),
                         money(i.quantity * i.unit_price if i.unit_price is not None else None, order.currency)]
             rows.append(row)
-        story.append(pdf.data_table(header, rows, align_right=(3, 4, 5) if show_prices else (3,)))
+        widths = [22, 62, 28, 18, 22, 22] if show_prices else [25, 95, 34, 20]
+        story.append(pdf.data_table(header, rows, col_widths=[w * pdf.mm for w in widths]))
         if show_prices:
             story += [pdf.Spacer(1, 6), pdf.p(f"Total: {money(order.total, order.currency)}")]
         if order.notes:
