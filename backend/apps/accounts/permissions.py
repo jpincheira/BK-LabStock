@@ -18,6 +18,7 @@ PERMISSION_GROUPS = [
         ("lots.manage", "Modificar datos de lotes"),
         ("lots.edit_expiry", "Modificar fechas de vencimiento"),
         ("lots.release", "Liberar, rechazar o retirar lotes"),
+        ("lots.evaluate", "Registrar evaluaciones de lotes"),
         ("receipts.view", "Ver ingresos"),
         ("receipts.create", "Registrar ingresos"),
         ("consumption.create", "Registrar consumos"),
@@ -39,6 +40,10 @@ PERMISSION_GROUPS = [
     ("Abastecimiento", [
         ("suppliers.view", "Ver proveedores"),
         ("suppliers.manage", "Administrar proveedores"),
+        ("purchasing.view", "Ver solicitudes y órdenes de compra"),
+        ("purchasing.request", "Crear solicitudes de compra"),
+        ("purchasing.manage", "Crear y gestionar órdenes de compra"),
+        ("purchasing.approve", "Aprobar solicitudes y órdenes de compra"),
     ]),
     ("Administración", [
         ("sections.manage", "Administrar secciones"),

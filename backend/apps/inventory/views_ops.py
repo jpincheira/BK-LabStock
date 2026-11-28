@@ -6,13 +6,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Category
+from apps.core import pdf
 from apps.core.audit import audit
 from apps.core.exceptions import BusinessError
 from apps.core.models import Notification, OptionItem, Section
 
 from . import labels, ops
 from .alerts import generate_alerts
-from .models import (Location, Lot, OpenedReagent, OpenedReagentUsage, PhysicalInventory, PhysicalInventoryItem,
+from .models import (Location, Lot, OpenedReagent, QualityEvaluation, StockBalance, OpenedReagentUsage, PhysicalInventory, PhysicalInventoryItem,
                      Transfer, TransferItem)
 from .views import scoped
 from django.db.models import Q
@@ -419,4 +420,106 @@ class LabelView(APIView):
         audit("labels_printed", request=request, entity="label", detail=f"{len(data) * copies} etiqueta(s)")
         response = HttpResponse(pdf, content_type="application/pdf")
         response["Content-Disposition"] = 'inline; filename="etiquetas.pdf"'
+        return response
+
+
+# --------------------------------------------------------------------------- evaluación de lotes
+
+
+class EvaluationSerializer(serializers.ModelSerializer):
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    product_name = serializers.CharField(source="lot.product.name", read_only=True)
+    lot_number = serializers.CharField(source="lot.lot_number", read_only=True)
+    lot_code = serializers.CharField(source="lot.internal_code", read_only=True)
+    reference_lot_number = serializers.CharField(source="reference_lot.lot_number", read_only=True, default=None)
+    evaluator_name = serializers.CharField(source="evaluator.username", read_only=True)
+    reviewed_by_name = serializers.CharField(source="reviewed_by.username", read_only=True, default=None)
+
+    class Meta:
+        model = QualityEvaluation
+        fields = ["id", "number", "lot", "product_name", "lot_number", "lot_code", "status", "status_label",
+                  "evaluated_at", "evaluator_name", "methodology", "reference_lot", "reference_lot_number",
+                  "expected_results", "obtained_results", "acceptance_criteria", "conclusion", "notes",
+                  "reviewed_by_name", "reviewed_at", "review_notes", "created_at"]
+        read_only_fields = ["number", "status", "reviewed_at", "review_notes", "created_at"]
+
+
+class QualityEvaluationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
+    serializer_class = EvaluationSerializer
+    http_method_names = ["get", "post", "patch", "head", "options"]
+    perm_map = {"list": "inventory.view", "retrieve": "inventory.view", "create": "lots.evaluate",
+                "partial_update": "lots.evaluate", "submit": "lots.evaluate", "approve": "lots.release",
+                "reject": "lots.release", "pdf": "inventory.view"}
+    filterset_fields = ["status", "lot", "lot__product"]
+    search_fields = ["number", "lot__lot_number", "lot__product__name"]
+
+    def get_queryset(self):
+        qs = QualityEvaluation.objects.select_related("lot__product", "reference_lot", "evaluator", "reviewed_by")
+        ids = self.request.user.section_ids()
+        if ids is not None:
+            qs = qs.filter(lot__in=StockBalance.objects.filter(section_id__in=ids).values("lot_id"))
+        return qs
+
+    def _one(self, evaluation, name, status=200):
+        audit(f"evaluation_{name}", request=self.request, obj=evaluation, entity="qualityevaluation")
+        return Response(self.get_serializer(self.get_queryset().get(pk=evaluation.pk)).data, status=status)
+
+    def create(self, request, *args, **kwargs):
+        ser = self.get_serializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = dict(ser.validated_data)
+        return self._one(ops.start_evaluation(user=request.user, lot=data.pop("lot"), request=request, **data),
+                         "started", 201)
+
+    def partial_update(self, request, *args, **kwargs):
+        evaluation = self.get_object()
+        ser = self.get_serializer(evaluation, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        data = dict(ser.validated_data)
+        data.pop("lot", None)
+        return self._one(ops.update_evaluation(evaluation=evaluation, user=request.user, **data), "updated")
+
+    @action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        return self._one(ops.submit_evaluation(evaluation=self.get_object(), user=request.user), "submitted")
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        return self._one(ops.review_evaluation(evaluation=self.get_object(), user=request.user, approve=True,
+                                               notes=str(request.data.get("notes", "")), request=request), "approved")
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        return self._one(ops.review_evaluation(evaluation=self.get_object(), user=request.user, approve=False,
+                                               notes=str(request.data.get("notes", "")), request=request), "rejected")
+
+    @action(detail=True, methods=["get"])
+    def pdf(self, request, pk=None):
+        e = self.get_object()
+        lot, d = e.lot, lambda x: x.strftime("%d-%m-%Y") if x else ""  # noqa: E731
+        story = [
+            pdf.field_grid([
+                ("Producto", lot.product.name), ("Código interno", lot.product.internal_code),
+                ("Lote evaluado", lot.lot_number), ("Identificador de lote", lot.internal_code),
+                ("Vencimiento", d(lot.expiry_date)), ("Recepción", d(lot.received_at)),
+                ("Lote de referencia", e.reference_lot.lot_number if e.reference_lot else ""),
+                ("Metodología", e.methodology), ("Fecha de evaluación", d(e.evaluated_at)),
+                ("Responsable", e.evaluator.get_full_name() or e.evaluator.username),
+            ]),
+        ]
+        for title, text in (("Criterios de aceptación", e.acceptance_criteria), ("Resultados esperados", e.expected_results),
+                            ("Resultados obtenidos", e.obtained_results), ("Conclusión", e.conclusion),
+                            ("Observaciones", e.notes)):
+            if text:
+                story += [pdf.Paragraph(title, pdf.H2), pdf.p(text)]
+        story += [pdf.Paragraph("Resolución", pdf.H2), pdf.field_grid([
+            ("Estado", e.get_status_display()),
+            ("Revisó", (e.reviewed_by.get_full_name() or e.reviewed_by.username) if e.reviewed_by else ""),
+            ("Fecha de resolución", timezone.localtime(e.reviewed_at).strftime("%d-%m-%Y %H:%M") if e.reviewed_at else ""),
+            ("Observaciones de la revisión", e.review_notes),
+        ]), pdf.signatures("Responsable de la evaluación", "Supervisor que autoriza")]
+        data = pdf.build(f"Evaluación y liberación de lote {e.number}", story, user=request.user)
+        audit("export", request=request, obj=e, entity="qualityevaluation", detail="PDF de evaluación de lote")
+        response = HttpResponse(data, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="{e.number}.pdf"'
         return response

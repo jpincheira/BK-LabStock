@@ -155,6 +155,8 @@ class Receipt(models.Model):
     supplier = models.ForeignKey("catalog.Supplier", null=True, blank=True, on_delete=models.PROTECT)
     purchase_order_number = models.CharField(max_length=60, blank=True)
     document_number = models.CharField("n.º de factura o guía de despacho", max_length=60, blank=True)
+    purchase_order = models.ForeignKey("purchasing.PurchaseOrder", null=True, blank=True, on_delete=models.PROTECT,
+                                       related_name="receipts")
     received_at = models.DateField(default=datetime.date.today)
     received_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     transport_conditions = models.CharField(max_length=200, blank=True)
@@ -179,6 +181,8 @@ class ReceiptItem(models.Model):
     quantity = models.DecimalField(**QTY)
     unit_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     currency = models.CharField(max_length=3, choices=CURRENCIES, default="CLP")
+    order_item = models.ForeignKey("purchasing.PurchaseOrderItem", null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name="receipt_items")
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0), name="receipt_item_quantity_gt_0")]
@@ -429,3 +433,42 @@ class OpenedReagentUsage(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="opened_usage_amount_gt_0")]
+
+
+class QualityEvaluation(models.Model):
+    """Evaluación de un lote nuevo previa a su liberación."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "En evaluación"
+        PENDING_REVIEW = "pending_review", "Pendiente de revisión"
+        APPROVED = "approved", "Aprobada: lote liberado"
+        REJECTED = "rejected", "Rechazada: lote rechazado"
+
+    number = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="evaluations")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    evaluated_at = models.DateField(default=datetime.date.today)
+    evaluator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    methodology = models.CharField(max_length=200, blank=True)
+    reference_lot = models.ForeignKey(Lot, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    expected_results = models.TextField(blank=True)
+    obtained_results = models.TextField(blank=True)
+    acceptance_criteria = models.TextField(blank=True)
+    conclusion = models.TextField(blank=True)
+    notes = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            # Un lote no puede tener dos evaluaciones abiertas a la vez.
+            models.UniqueConstraint(fields=["lot"], condition=models.Q(status__in=["draft", "pending_review"]),
+                                    name="uniq_open_evaluation_per_lot"),
+        ]
+
+    def __str__(self):
+        return self.number or f"Evaluación {self.pk}"

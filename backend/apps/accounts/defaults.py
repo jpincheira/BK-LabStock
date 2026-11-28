@@ -10,20 +10,24 @@ DEFAULT_ROLES = {
         "receipts.create", "consumption.create", "consumption.dispose", "consumption.fefo_override",
         "movements.reverse", "locations.manage", "suppliers.manage", "opened.use", "transfers.view",
         "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
-        "alerts.receive"]),
+        "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request", "purchasing.manage"]),
     "supervisor": ("Jefe de sección o supervisor", "Aprobaciones, liberación de lotes y revisión de su sección.", VIEW_ALL + [
         "products.view_prices", "lots.manage", "lots.release", "receipts.create", "consumption.create",
         "consumption.dispose", "consumption.fefo_override", "movements.reverse", "opened.use", "transfers.view",
         "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
-        "counts.approve", "alerts.receive"]),
+        "counts.approve", "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request",
+        "purchasing.approve"]),
     "operator": ("Usuario operador", "Consulta de inventario autorizado y registro de consumos.",
                  ["dashboard.view", "products.view", "inventory.view", "consumption.create", "movements.view",
-                  "opened.use", "transfers.view", "transfers.request", "counts.view", "counts.count"]),
+                  "opened.use", "transfers.view", "transfers.request", "counts.view", "counts.count",
+                  "lots.evaluate", "purchasing.request"]),
     "purchasing": ("Usuario de compras", "Existencias, proveedores y precios.",
                    ["dashboard.view", "products.view", "products.view_prices", "inventory.view", "suppliers.view",
-                    "suppliers.manage"]),
+                    "suppliers.manage", "purchasing.view", "purchasing.request", "purchasing.manage",
+                    "receipts.view"]),
     "auditor": ("Auditor o calidad", "Acceso de solo lectura, auditoría y trazabilidad.",
-                VIEW_ALL + ["products.view_prices", "users.view", "audit.view", "transfers.view", "counts.view"]),
+                VIEW_ALL + ["products.view_prices", "users.view", "audit.view", "transfers.view", "counts.view",
+                            "purchasing.view"]),
 }
 
 
@@ -37,5 +41,10 @@ def ensure_default_roles():
 # Permisos incorporados después de la versión inicial: se agregan a los roles predeterminados ya instalados.
 PHASE3_ADDITIONS = {
     code: [p for p in perms if p.split(".")[0] in ("opened", "transfers", "counts", "alerts")]
+    for code, (_, _, perms) in DEFAULT_ROLES.items()
+}
+
+PHASE4_ADDITIONS = {
+    code: [p for p in perms if p.startswith("purchasing.") or p in ("lots.evaluate", "receipts.view")]
     for code, (_, _, perms) in DEFAULT_ROLES.items()
 }

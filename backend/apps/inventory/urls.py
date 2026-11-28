@@ -13,6 +13,7 @@ router.register("consumption-sessions", views.ConsumptionSessionViewSet, basenam
 router.register("transfers", views_ops.TransferViewSet, basename="transfer")
 router.register("physical-inventories", views_ops.PhysicalInventoryViewSet, basename="physical-inventory")
 router.register("opened-reagents", views_ops.OpenedReagentViewSet, basename="opened-reagent")
+router.register("quality-evaluations", views_ops.QualityEvaluationViewSet, basename="quality-evaluation")
 router.register("notifications", views_ops.NotificationViewSet, basename="notification")
 
 urlpatterns = [

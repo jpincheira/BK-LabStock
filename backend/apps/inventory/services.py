@@ -76,12 +76,25 @@ def _existing_for_key(idempotency_key, user):
 # --------------------------------------------------------------------------- ingresos
 
 @transaction.atomic
-def register_receipt(*, user, section, items, supplier=None, **header):
-    """Registra una recepción con uno o varios lotes. Todo o nada."""
+def register_receipt(*, user, section, items, supplier=None, purchase_order=None, **header):
+    """Registra una recepción con uno o varios lotes. Todo o nada.
+
+    Con `purchase_order`, cada ítem se asocia al ítem de la orden del mismo producto y la orden queda
+    parcialmente recibida o recibida."""
     _check_section(user, section.id)
     if not items:
         raise BusinessError("La recepción debe incluir al menos un producto.")
-    receipt = Receipt.objects.create(section=section, supplier=supplier, received_by=user, **header)
+    order_items, received = {}, []
+    if purchase_order is not None:
+        if supplier is not None and supplier.pk != purchase_order.supplier_id:
+            raise BusinessError("El proveedor de la recepción no coincide con el de la orden de compra.")
+        supplier = purchase_order.supplier
+        header.setdefault("purchase_order_number", purchase_order.number)
+        if not header.get("purchase_order_number"):
+            header["purchase_order_number"] = purchase_order.number
+        order_items = {oi.product_id: oi for oi in purchase_order.items.all()}
+    receipt = Receipt.objects.create(section=section, supplier=supplier, received_by=user,
+                                     purchase_order=purchase_order, **header)
     receipt.number = f"ING-{receipt.pk:06d}"
     receipt.save(update_fields=["number"])
     warnings = []
@@ -122,11 +135,20 @@ def register_receipt(*, user, section, items, supplier=None, **header):
         if lot.is_expired:
             warnings.append(f"El lote {lot.lot_number} de {product.name} se recibió vencido "
                             f"({lot.effective_expiry:%d-%m-%Y}); su consumo rutinario quedará bloqueado.")
+        order_item = order_items.get(product.pk)
+        if purchase_order is not None and order_item is None:
+            raise BusinessError(f"{product.name} no forma parte de la orden {purchase_order.number}.")
+        if order_item is not None:
+            received.append((order_item, qty))
         ri = ReceiptItem.objects.create(
-            receipt=receipt, product=product, lot=lot, location=location, quantity=qty,
+            receipt=receipt, product=product, lot=lot, location=location, quantity=qty, order_item=order_item,
             unit_price=item.get("unit_price"), currency=item.get("currency") or product.currency)
         _apply(lot=lot, location=location, delta=qty, type=StockMovement.Type.IN, user=user, receipt_item=ri,
                notes=f"Recepción {receipt.number}")
+    if purchase_order is not None:
+        from apps.purchasing.services import apply_receipt
+
+        warnings += apply_receipt(purchase_order, received)
     return receipt, warnings
 
 

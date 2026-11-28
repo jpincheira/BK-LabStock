@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from apps.catalog.models import Product, Supplier
 from apps.core.models import OptionItem, Section
+from apps.purchasing.models import PurchaseOrder
 
 from .models import ConsumptionSession, Location, Lot, Receipt, ReceiptItem, StockBalance, StockMovement
 
@@ -162,7 +163,7 @@ class ReceiptSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Receipt
-        fields = ["id", "number", "section", "section_name", "supplier", "supplier_name", "purchase_order_number",
+        fields = ["id", "number", "section", "section_name", "supplier", "supplier_name", "purchase_order", "purchase_order_number",
                   "document_number", "received_at", "received_by", "received_by_name", "transport_conditions",
                   "reception_temperature", "packaging_ok", "discrepancies", "notes", "created_at", "items"]
 
@@ -182,6 +183,8 @@ class ReceiptItemInputSerializer(serializers.Serializer):
 class ReceiptInputSerializer(serializers.Serializer):
     section = serializers.PrimaryKeyRelatedField(queryset=Section.objects.filter(is_active=True))
     supplier = serializers.PrimaryKeyRelatedField(queryset=Supplier.objects.all(), required=False, allow_null=True)
+    purchase_order = serializers.PrimaryKeyRelatedField(queryset=PurchaseOrder.objects.all(), required=False,
+                                                        allow_null=True)
     purchase_order_number = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     document_number = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     received_at = serializers.DateField(required=False)

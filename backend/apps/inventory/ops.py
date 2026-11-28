@@ -12,7 +12,7 @@ from apps.core.audit import audit
 from apps.core.exceptions import BusinessError
 
 from . import services
-from .models import (Location, Lot, OpenedReagent, OpenedReagentUsage, PhysicalInventory, PhysicalInventoryItem,
+from .models import (Location, Lot, OpenedReagent, QualityEvaluation, OpenedReagentUsage, PhysicalInventory, PhysicalInventoryItem,
                      StockBalance, StockMovement, Transfer, TransferItem)
 from .services import Forbidden, _apply, _check_section
 
@@ -332,3 +332,86 @@ def close_opened_reagent(*, opened, user, status, notes="", request=None):
     audit("opened_reagent_closed", user=user, request=request, obj=opened,
           changes={"status": ["in_use", status], "remaining_amount": [str(opened.remaining_amount), None]}, detail=notes)
     return opened
+
+
+# --------------------------------------------------------------------------- evaluación de lotes
+
+EVALUATION_FIELDS = ("evaluated_at", "methodology", "reference_lot", "expected_results", "obtained_results",
+                     "acceptance_criteria", "conclusion", "notes")
+
+
+def _check_lot_access(user, lot):
+    ids = user.section_ids()
+    if ids is not None and not StockBalance.objects.filter(lot=lot, section_id__in=ids).exists():
+        raise Forbidden("No tiene acceso a las secciones donde se encuentra este lote.")
+
+
+@transaction.atomic
+def start_evaluation(*, user, lot, request=None, **fields):
+    lot = Lot.objects.select_for_update().get(pk=lot.pk)
+    _check_lot_access(user, lot)
+    if lot.quality_status not in Lot.UNRELEASED:
+        raise BusinessError(f"El lote está «{lot.get_quality_status_display()}»; solo se evalúan lotes sin liberar.")
+    if QualityEvaluation.objects.filter(lot=lot, status__in=["draft", "pending_review"]).exists():
+        raise BusinessError("El lote ya tiene una evaluación en curso.")
+    ref = fields.get("reference_lot")
+    if ref is not None and (ref.product_id != lot.product_id or ref.pk == lot.pk):
+        raise BusinessError("El lote de referencia debe ser otro lote del mismo producto.")
+    evaluation = QualityEvaluation.objects.create(lot=lot, evaluator=user,
+                                                  **{k: v for k, v in fields.items() if k in EVALUATION_FIELDS})
+    evaluation.number = f"EV-{evaluation.pk:06d}"
+    evaluation.save(update_fields=["number"])
+    if lot.quality_status != Lot.Quality.IN_EVALUATION:
+        services.set_quality_status(lot=lot, status=Lot.Quality.IN_EVALUATION, user=user, request=request,
+                                    notes=f"Inicio de evaluación {evaluation.number}")
+    return evaluation
+
+
+@transaction.atomic
+def update_evaluation(*, evaluation, user, **fields):
+    evaluation = QualityEvaluation.objects.select_for_update().get(pk=evaluation.pk)
+    _check_lot_access(user, evaluation.lot)
+    if evaluation.status != QualityEvaluation.Status.DRAFT:
+        raise BusinessError("Solo se modifican evaluaciones en curso.")
+    ref = fields.get("reference_lot")
+    if ref is not None and (ref.product_id != evaluation.lot.product_id or ref.pk == evaluation.lot_id):
+        raise BusinessError("El lote de referencia debe ser otro lote del mismo producto.")
+    for key, value in fields.items():
+        if key in EVALUATION_FIELDS:
+            setattr(evaluation, key, value)
+    evaluation.save()
+    return evaluation
+
+
+@transaction.atomic
+def submit_evaluation(*, evaluation, user):
+    evaluation = QualityEvaluation.objects.select_for_update().get(pk=evaluation.pk)
+    _check_lot_access(user, evaluation.lot)
+    if evaluation.status != QualityEvaluation.Status.DRAFT:
+        raise BusinessError("La evaluación ya fue enviada a revisión.")
+    missing = [label for field, label in (("obtained_results", "resultados obtenidos"),
+                                          ("acceptance_criteria", "criterios de aceptación"),
+                                          ("conclusion", "conclusión")) if not getattr(evaluation, field).strip()]
+    if missing:
+        raise BusinessError("Complete antes de enviar: " + ", ".join(missing) + ".")
+    evaluation.status = QualityEvaluation.Status.PENDING_REVIEW
+    evaluation.save(update_fields=["status"])
+    return evaluation
+
+
+@transaction.atomic
+def review_evaluation(*, evaluation, user, approve, notes="", request=None):
+    """El supervisor aprueba (libera el lote) o rechaza (rechaza el lote)."""
+    evaluation = QualityEvaluation.objects.select_for_update().select_related("lot").get(pk=evaluation.pk)
+    _check_lot_access(user, evaluation.lot)
+    if evaluation.status != QualityEvaluation.Status.PENDING_REVIEW:
+        raise BusinessError("La evaluación no está pendiente de revisión.")
+    if not approve and not notes.strip():
+        raise BusinessError("Debe indicar el motivo del rechazo.")
+    evaluation.status = QualityEvaluation.Status.APPROVED if approve else QualityEvaluation.Status.REJECTED
+    evaluation.reviewed_by, evaluation.reviewed_at, evaluation.review_notes = user, timezone.now(), notes
+    evaluation.save()
+    services.set_quality_status(
+        lot=evaluation.lot, status=Lot.Quality.APPROVED if approve else Lot.Quality.REJECTED, user=user,
+        request=request, notes=f"Evaluación {evaluation.number}" + (f": {notes}" if notes else ""))
+    return evaluation
