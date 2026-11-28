@@ -115,7 +115,7 @@ con permiso específico y registro en auditoría. Rechazado y retirado bloquean 
 |---|---|---|
 | 1 | Arquitectura, modelo, permisos, navegación | Hecho (este documento) |
 | 2 | Autenticación, usuarios y permisos, secciones, productos, lotes, ubicaciones, ingresos, egresos, inventario, auditoría | Hecho y probado |
-| 3 | Etiquetas, transferencias, reactivos abiertos por unidad, alertas y notificaciones, inventario físico | Pendiente (ya incluidos: lectura de códigos, GS1 y FEFO/FIFO) |
+| 3 | Etiquetas, transferencias, reactivos abiertos por unidad, alertas y notificaciones, inventario físico | Hecho y probado (falta correo y conversiones de unidades) |
 | 4 | Evaluación y liberación con formularios, retiro de lotes, compras | Pendiente (ya incluidos: estados de calidad y proveedores) |
 | 5 | Estadísticas, predicción, informes PDF/Excel, respaldos programados, API con tokens, personalización (sección 36) | Pendiente |
 | 6 | Seguridad (2FA, HTTPS), scripts de Windows, documentación 01–20, centro de ayuda, validación | Pendiente |

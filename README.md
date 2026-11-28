@@ -46,7 +46,7 @@ cd frontend && npm ci && npm run dev      # http://127.0.0.1:5173
 Pruebas:
 
 ```bash
-cd backend && .venv/bin/python -m pytest      # 34 pruebas, incluye concurrencia
+cd backend && .venv/bin/python -m pytest      # 47 pruebas, incluye concurrencia
 ./e2e/run.sh                                  # recorrido en navegador con base de datos temporal
 ```
 

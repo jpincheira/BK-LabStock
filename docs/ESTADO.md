@@ -1,11 +1,11 @@
-# Registro de funcionalidades — LabStock Manager 0.1.0
+# Registro de funcionalidades — LabStock Manager 0.2.0
 
 Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que pasan.
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
-Pruebas: 34 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
-28 verificaciones en navegador (`e2e/smoke.mjs`), ejecutado contra el entorno de desarrollo y contra el
-despliegue con Docker Compose.
+Pruebas: 47 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+35 verificaciones en navegador (`e2e/smoke.mjs`). El despliegue con Docker Compose se verificó con la
+versión 0.1.0; el servicio `worker` agregado en la 0.2.0 no se ha probado en contenedores.
 
 ## Verificado
 
@@ -20,6 +20,11 @@ despliegue con Docker Compose.
 | Lotes | Estados de calidad y transiciones permitidas; liberación, rechazo y retiro; cambio de vencimiento con permiso y auditoría; trazabilidad completa del lote |
 | Movimientos | Libro con stock anterior y posterior; inmutable en ORM y en PostgreSQL; reversión compensatoria única; exportación CSV |
 | Auditoría | Accesos, intentos fallidos, creación y modificación con valor anterior y nuevo, cambios de permisos y configuración, liberaciones, reversiones; inmutable |
+| Transferencias | Solicitud, aprobación o rechazo, despacho y recepción entre secciones o ubicaciones; el stock en tránsito no figura en ninguna ubicación (sin duplicación); cancelación antes del despacho |
+| Inventario físico | Por sección, ubicación o categoría; conteo ciego; segundo conteo; lotes encontrados; justificación obligatoria de diferencias; aprobación por supervisor que genera ajustes auditables; los movimientos hechos durante el conteo se conservan |
+| Reactivos abiertos | Apertura de una unidad (descuenta 1 del stock con las validaciones de consumo), contenido inicial y remanente, usos parciales con historial, reconstitución, vencimiento efectivo por unidad, bloqueo si vence o si el lote se retira, terminar o descartar |
+| Notificaciones | Centro de notificaciones con contador; alertas de vencidos, por vencer (umbrales 1–180 días), stock bajo o agotado, lotes sin liberar o bloqueados con stock, transferencias pendientes y reactivos abiertos por vencer; sin repeticiones; destinatarios por sección |
+| Etiquetas | PDF con QR y Code 128 del identificador del lote o de la ubicación; tamaño y copias configurables; una por página (térmica) u hoja A4 |
 | Dashboard | Indicadores y gráficos calculados de la base de datos; filtros por sección y categoría persistentes |
 | Interfaz | Español, modo claro y oscuro, menú lateral contraíble, colores semánticos con icono y texto, filtros persistentes, paginación |
 | Configuración | Nombre del laboratorio y del software, color institucional, estrategia de rotación, anticipación de vencimiento, ventana anti-duplicados |
@@ -28,14 +33,20 @@ despliegue con Docker Compose.
 ## Implementado sin prueba automática
 
 - `/api/docs/` (Swagger UI): carga sus recursos desde Internet; en una red sin salida no se mostrará.
-- Pantallas sin recorrido de navegador: guardar cambios de roles, motivos de egreso, categorías, unidades,
+- Generación programada de alertas (Celery, cada hora): la función está probada; su ejecución dentro del
+  contenedor `worker` no.
+- Impresión física de etiquetas: el PDF se generó y revisó en pantalla; no se probó en una impresora.
+- Pantallas sin recorrido de navegador: rechazo y cancelación de transferencias, segundo conteo, lote
+  encontrado, descarte de reactivos abiertos y diálogo de etiquetas (sus reglas sí tienen pruebas de backend).
+- Otras pantallas sin recorrido de navegador: guardar cambios de roles, motivos de egreso, categorías, unidades,
   proveedores, ubicaciones, secciones, usuarios y configuración. Sus endpoints sí están cubiertos en parte
   por las pruebas de backend, pero los formularios no se han ejercitado.
 
 ## Pendiente
 
-- **Fase 3:** etiquetas e impresión; transferencias entre secciones; reactivos abiertos y consumo parcial
-  por unidad, conversiones de unidades; centro de notificaciones y correo; inventario físico y ajustes.
+- **Fase 3 (resto):** envío de alertas por correo y resúmenes periódicos; anticipación de vencimiento por
+  producto, categoría o sección; conversiones entre unidades; plantillas de etiqueta editables; conteos
+  cíclicos programados; devolución de una transferencia en tránsito; alerta de consumo inusual.
 - **Fase 4:** formularios de evaluación de lotes e informe PDF; retiro de lotes con localización;
   evaluación de proveedores; solicitudes y órdenes de compra; recepción contra orden de compra.
 - **Fase 5:** estadísticas (ABC/XYZ, rotación, cobertura), predicción de reposición; informes PDF y Excel;

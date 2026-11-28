@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, Pencil, ShieldCheck } from "lucide-react";
+import { History, Pencil, Printer, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { api, fmtDate, fmtDateTime, fmtQty } from "../api";
 import { useAuth } from "../auth";
@@ -48,6 +48,13 @@ export default function Lots() {
   const [edit, setEdit] = useState<any>(null);
   const [form, setForm] = useState<any>({});
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [labels, setLabels] = useState<any>(null);
+  const printLabels = () => {
+    const q = new URLSearchParams({ lots: selected.join(","), width: labels.width, height: labels.height, copies: labels.copies, ...(labels.sheet ? { sheet: "1" } : {}) });
+    window.open(`/api/labels/?${q}`, "_blank", "noopener");
+    setLabels(null);
+  };
   const refresh = () => ["lots", "stock", "dashboard"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
   const submitStatus = async () => {
@@ -67,7 +74,9 @@ export default function Lots() {
 
   return (
     <div>
-      <PageHeader title="Lotes y vencimientos" subtitle="Estado de calidad, vencimiento efectivo y trazabilidad de cada lote." />
+      <PageHeader title="Lotes y vencimientos" subtitle="Estado de calidad, vencimiento efectivo y trazabilidad de cada lote.">
+        <Button variant="secondary" disabled={!selected.length} onClick={() => setLabels({ width: "50", height: "25", copies: "1", sheet: false })}><Printer size={16} />Etiquetas ({selected.length})</Button>
+      </PageHeader>
       <div className="mb-3 flex flex-wrap gap-2">
         <input className="input max-w-xs" placeholder="Lote, código interno o producto" value={f.search} onChange={(e) => setF({ search: e.target.value })} aria-label="Buscar" />
         <select className="input w-auto" value={f.quality_status} onChange={(e) => setF({ quality_status: e.target.value })} aria-label="Estado de calidad">
@@ -85,6 +94,7 @@ export default function Lots() {
       </div>
       {list.isError && <ErrorNote>{(list.error as Error).message}</ErrorNote>}
       <DataTable rows={list.data?.results ?? []} loading={list.isLoading} rowKey={(r) => r.id} columns={[
+        { header: "Sel.", className: "w-8", cell: (r) => <input type="checkbox" aria-label={`Seleccionar lote ${r.lot_number}`} checked={selected.includes(r.id)} onChange={(e) => setSelected((x) => (e.target.checked ? [...x, r.id] : x.filter((i) => i !== r.id)))} /> },
         { header: "Producto", cell: (r) => <div><div className="font-medium">{r.product_name}</div><div className="font-mono text-xs text-slate-500">{r.product_code}</div></div> },
         { header: "Lote", cell: (r) => <div>{r.lot_number}<div className="font-mono text-xs text-slate-500">{r.internal_code}</div></div> },
         { header: "Recepción", cell: (r) => fmtDate(r.received_at) },
@@ -99,6 +109,20 @@ export default function Lots() {
       ]} />
       <Pagination page={Number(f.page)} count={list.data?.count ?? 0} onPage={(p) => setF({ page: String(p) })} />
       {trace && <Trace lot={trace} onClose={() => setTrace(null)} />}
+      {labels && (
+        <Modal title={`Imprimir ${selected.length} etiqueta(s)`} onClose={() => setLabels(null)}>
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600 dark:text-slate-400">Cada etiqueta incluye producto, lote, vencimiento, código QR y código de barras con el identificador interno del lote.</p>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Ancho (mm)"><input type="number" min="20" max="150" className="input" value={labels.width} onChange={(e) => setLabels({ ...labels, width: e.target.value })} /></Field>
+              <Field label="Alto (mm)"><input type="number" min="12" max="150" className="input" value={labels.height} onChange={(e) => setLabels({ ...labels, height: e.target.value })} /></Field>
+              <Field label="Copias"><input type="number" min="1" max="50" className="input" value={labels.copies} onChange={(e) => setLabels({ ...labels, copies: e.target.value })} /></Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={labels.sheet} onChange={(e) => setLabels({ ...labels, sheet: e.target.checked })} />Hoja A4 para impresora convencional (sin marcar: una etiqueta por página, para impresora térmica)</label>
+            <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setLabels(null)}>Cancelar</Button><Button onClick={printLabels}>Generar PDF</Button></div>
+          </div>
+        </Modal>
+      )}
       {status && (
         <Modal title={`Estado de calidad · lote ${status.lot_number}`} onClose={() => setStatus(null)}>
           <div className="space-y-3">

@@ -1,4 +1,4 @@
-import { LucideIcon, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
+import { ArrowLeftRight, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string }
 
@@ -10,7 +10,11 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/ingresos", label: "Ingresos", icon: ArrowDownToLine, perm: "receipts.view" },
     { to: "/inventario", label: "Inventario", icon: Boxes, perm: "inventory.view" },
     { to: "/lotes", label: "Lotes y vencimientos", icon: ListChecks, perm: "inventory.view" },
+    { to: "/abiertos", label: "Reactivos abiertos", icon: PackageOpen, perm: "inventory.view" },
+    { to: "/transferencias", label: "Transferencias", icon: ArrowLeftRight, perm: "transfers.view" },
+    { to: "/inventario-fisico", label: "Inventario físico", icon: ClipboardCheck, perm: "counts.view" },
     { to: "/movimientos", label: "Movimientos", icon: History, perm: "movements.view" },
+    { to: "/notificaciones", label: "Notificaciones", icon: Bell, perm: "" },
   ] },
   { group: "Catálogo", items: [
     { to: "/productos", label: "Catálogo de reactivos", icon: FlaskConical, perm: "products.view" },

@@ -4,6 +4,10 @@ import Layout from "./components/Layout";
 import { NAV } from "./nav";
 import Audit from "./pages/Audit";
 import Consume from "./pages/Consume";
+import Counts from "./pages/Counts";
+import Notifications from "./pages/Notifications";
+import Opened from "./pages/Opened";
+import Transfers from "./pages/Transfers";
 import Dashboard from "./pages/Dashboard";
 import Inventory from "./pages/Inventory";
 import Lists from "./pages/Lists";
@@ -20,14 +24,15 @@ import UsersPage from "./pages/Users";
 const PAGES: Record<string, React.ComponentType> = {
   "/": Dashboard, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
   "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers, "/ubicaciones": Locations,
-  "/secciones": Sections, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
+  "/secciones": Sections, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
+  "/notificaciones": Notifications, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
 };
 
 export default function App() {
   const { me, info, can } = useAuth();
   if (info.needs_setup) return <Setup />;
   if (!me) return <Login />;
-  const allowed = NAV.flatMap((g) => g.items).filter((i) => can(i.perm));
+  const allowed = NAV.flatMap((g) => g.items).filter((i) => !i.perm || can(i.perm));
   const home = allowed[0]?.to;
   return (
     <Layout>

@@ -181,6 +181,98 @@ check("Trazabilidad del lote disponible", true);
 await shot("08-lotes-trazabilidad");
 await page.keyboard.press("Escape");
 
+// 9b. Fase 3: transferencia completa
+await page.click('a[href="/transferencias"]');
+await page.getByRole("heading", { name: "Transferencias" }).waitFor();
+await page.getByRole("button", { name: "Nueva transferencia" }).click();
+await page.selectOption('select[name="origin"]', { label: "Biología Molecular" });
+await page.selectOption('select[name="dest"]', { label: "Bodega central" });
+await page.waitForTimeout(600);
+const opt = await page.locator('select[aria-label="Existencia"] option', { hasText: "E2E-TARDE" }).first().getAttribute("value");
+await page.selectOption('select[aria-label="Existencia"]', opt);
+await page.fill('input[aria-label="Cantidad"]', "2");
+await page.getByRole("button", { name: "Solicitar transferencia" }).click();
+await page.getByText(/Transferencia TRF-\d+ solicitada/).waitFor();
+const step = async (button, toastText) => {
+  await page.locator("tbody tr").first().locator("button.font-mono").click();
+  await page.getByRole("button", { name: button, exact: true }).click();
+  await page.getByText(toastText).waitFor();
+  await page.waitForTimeout(400);
+};
+await step("Aprobar", "Transferencia aprobada.");
+await step("Despachar", /en tránsito/);
+const stockOf = async (search) => (await (await page.request.get(`${BASE}/api/stock/?search=${search}`)).json()).results;
+check("En tránsito: el stock salió del origen y aún no está en destino", (await stockOf("E2E-TARDE")).reduce((a, r) => a + Number(r.quantity), 0) === 3);
+await page.locator("tbody tr").first().locator("button.font-mono").click();
+await page.selectOption('select[aria-label="Ubicación de destino"]', { label: "BOD-EST01 · Estantería A" });
+await shot("13-transferencia");
+await page.getByRole("button", { name: "Confirmar recepción" }).click();
+await page.getByText("Transferencia recibida.").waitFor();
+const after = await stockOf("E2E-TARDE");
+check("Transferencia recibida: 3 en origen + 2 en destino", after.length === 2 && after.reduce((a, r) => a + Number(r.quantity), 0) === 5, JSON.stringify(after.map((r) => [r.location_code, r.quantity])));
+
+// 9c. Inventario físico con ajuste
+await page.click('a[href="/inventario-fisico"]');
+await page.getByRole("heading", { name: "Inventario físico" }).waitFor();
+await page.getByRole("button", { name: "Nuevo inventario" }).click();
+await page.selectOption('select[name="section"]', { label: "Hematología" });
+await page.uncheck('input[name="blind"]');
+await page.getByRole("button", { name: "Iniciar conteo" }).click();
+await page.getByText(/Inventario físico INV-\d+/).waitFor();
+const rows = page.locator('[role="dialog"] tbody tr');
+const n = await rows.count();
+for (let i = 0; i < n; i++) {
+  const row = rows.nth(i);
+  const expected = Number((await row.locator("td").nth(2).innerText()).replace(",", "."));
+  const lot = await row.getAttribute("data-lot");
+  await row.locator('input[aria-label="Conteo"]').fill(String(lot === "ED5520" ? expected - 1 : expected));
+  await row.locator('input[aria-label="Conteo"]').blur();
+  await page.waitForTimeout(350);
+}
+await page.locator('[role="dialog"] tr[data-lot="ED5520"] input[aria-label="Justificación"]').fill("Rack dañado descartado sin registrar");
+await page.locator('[role="dialog"] tr[data-lot="ED5520"] input[aria-label="Justificación"]').blur();
+await page.waitForTimeout(400);
+await shot("14-inventario-fisico");
+await page.getByRole("button", { name: "Enviar a aprobación" }).click();
+await page.getByText("Conteo enviado a aprobación.").waitFor();
+await page.getByRole("button", { name: "Aprobar y ajustar" }).click();
+await page.getByText(/Inventario aprobado/).waitFor();
+check("Inventario físico: ajuste aplicado (ED5520 5 → 4)", Number((await stockOf("ED5520"))[0].quantity) === 4);
+await page.keyboard.press("Escape");
+
+// 9d. Reactivo abierto y uso parcial
+await page.click('a[href="/abiertos"]');
+await page.getByRole("heading", { name: "Reactivos abiertos" }).waitFor();
+await page.getByRole("button", { name: "Registrar apertura" }).click();
+await page.locator('[role="dialog"] select').first().selectOption({ label: "Hematología" });
+await page.waitForTimeout(600);
+const hc = await page.locator('select[name="balance"] option', { hasText: "HC7781" }).first().getAttribute("value");
+await page.selectOption('select[name="balance"]', hc);
+await page.fill('input[name="initial_amount"]', "5");
+await page.fill('input[name="amount_unit"]', "mL");
+await page.locator('[role="dialog"] button[type="submit"]').click();
+await page.getByText(/Reactivo abierto registrado como AB-\d+/).waitFor();
+await page.getByRole("button", { name: "Registrar uso" }).first().click();
+await page.fill('input[name="amount"]', "1.5");
+await page.locator('[role="dialog"]').getByRole("button", { name: "Registrar uso" }).click();
+await page.getByText("Uso registrado.").waitFor();
+await page.waitForTimeout(500);
+check("Reactivo abierto: remanente 3,5 de 5 mL", (await page.locator("tbody tr").first().innerText()).includes("3,5 / 5 mL"), await page.locator("tbody tr").first().innerText());
+await shot("15-reactivos-abiertos");
+
+// 9e. Notificaciones y etiquetas
+await page.click('a[href="/notificaciones"]');
+await page.getByRole("heading", { name: "Notificaciones" }).waitFor();
+await page.getByRole("button", { name: "Actualizar ahora" }).click();
+await page.getByText(/alerta\(s\) nueva\(s\)/).waitFor();
+await page.getByText(/Reactivo vencido con existencias/).first().waitFor();
+check("Alertas generadas (vencidos, por vencer)", true);
+await page.waitForTimeout(400);
+await shot("16-notificaciones");
+const anyLot = (await (await page.request.get(`${BASE}/api/lots/?search=E2E-TARDE`)).json()).results[0];
+const pdf = await page.request.get(`${BASE}/api/labels/?lots=${anyLot.id}&copies=2`);
+check("Etiquetas: PDF generado", pdf.status() === 200 && (await pdf.body()).subarray(0, 4).toString() === "%PDF");
+
 // 10. Inventario, auditoría, usuarios, modo oscuro
 await page.click('a[href="/inventario"]');
 await page.getByRole("heading", { name: "Inventario" }).waitFor();

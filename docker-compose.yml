@@ -44,6 +44,18 @@ services:
       retries: 12
       start_period: 20s
 
+  # Tareas programadas (alertas cada hora). Usa la misma imagen que el backend.
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+    command: ["celery", "-A", "config", "worker", "--beat", "--loglevel", "info", "--concurrency", "1", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      backend: { condition: service_healthy }
+
   web:
     build: ./frontend
     restart: unless-stopped
