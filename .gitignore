@@ -1,0 +1,10 @@
+.env
+backups/
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+backend/media/
+backend/staticfiles/
+e2e/screenshots/error.png

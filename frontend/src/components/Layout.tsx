@@ -1,0 +1,61 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { LogOut, Menu, Moon, Sun } from "lucide-react";
+import { ReactNode, useState } from "react";
+import { NavLink } from "react-router-dom";
+import { api } from "../api";
+import { useAuth } from "../auth";
+import { NAV } from "../nav";
+
+export default function Layout({ children }: { children: ReactNode }) {
+  const { me, info, can } = useAuth();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(() => localStorage.getItem("labstock:sidebar") !== "closed");
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const toggleSidebar = () => { localStorage.setItem("labstock:sidebar", open ? "closed" : "open"); setOpen(!open); };
+  const toggleDark = () => {
+    document.documentElement.classList.toggle("dark", !dark);
+    localStorage.setItem("labstock:theme", !dark ? "dark" : "light");
+    setDark(!dark);
+  };
+  const logout = async () => { await api("/auth/logout/", { method: "POST" }); qc.clear(); window.location.assign("/"); };
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className={`${open ? "w-60" : "w-14"} shrink-0 border-r border-slate-200 bg-white transition-all dark:border-slate-800 dark:bg-slate-900`}>
+        <div className="flex h-14 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
+          <button onClick={toggleSidebar} aria-label="Contraer o expandir el menú" className="rounded p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"><Menu size={18} /></button>
+          {open && <span className="truncate font-semibold text-primary">{info.app_name}</span>}
+        </div>
+        <nav className="space-y-4 p-2">
+          {NAV.map((g) => {
+            const items = g.items.filter((i) => can(i.perm));
+            if (!items.length) return null;
+            return (
+              <div key={g.group}>
+                {open && <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.group}</div>}
+                {items.map((i) => (
+                  <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label}
+                    className={({ isActive }) => `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm ${isActive ? "bg-primary/10 font-medium text-primary" : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>
+                    <i.icon size={17} className="shrink-0" />
+                    {open && <span className="truncate">{i.label}</span>}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
+        </nav>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-5 dark:border-slate-800 dark:bg-slate-900">
+          <span className="truncate text-sm text-slate-500 dark:text-slate-400">{info.lab_name}</span>
+          <div className="flex items-center gap-1">
+            <button onClick={toggleDark} aria-label={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} title={dark ? "Modo claro" : "Modo oscuro"} className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
+            <span className="px-2 text-sm font-medium">{me?.first_name ? `${me.first_name} ${me.last_name}` : me?.username}</span>
+            <button onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión" className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><LogOut size={17} /></button>
+          </div>
+        </header>
+        <main className="min-w-0 flex-1 p-5">{children}</main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,242 @@
+import datetime
+import uuid
+
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+from apps.catalog.models import CURRENCIES
+from apps.core.models import ImmutableModel
+
+QTY = {"max_digits": 14, "decimal_places": 3}
+
+
+class Location(models.Model):
+    class Type(models.TextChoices):
+        WAREHOUSE = "warehouse", "Bodega"
+        FRIDGE = "fridge", "Refrigerador"
+        FREEZER = "freezer", "Congelador"
+        ULT_FREEZER = "ult_freezer", "Ultracongelador"
+        SHELF = "shelf", "Estantería"
+        CABINET = "cabinet", "Gabinete"
+        DRAWER = "drawer", "Cajón"
+        TRAY = "tray", "Bandeja"
+        EQUIPMENT = "equipment", "Equipo"
+        QUARANTINE = "quarantine", "Área de cuarentena"
+        OTHER = "other", "Otra"
+
+    code = models.CharField(max_length=40, unique=True)
+    name = models.CharField(max_length=120)
+    type = models.CharField(max_length=20, choices=Type.choices, default=Type.SHELF)
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="locations")
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
+    temp_min = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
+    temp_max = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
+    responsible = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    capacity = models.CharField(max_length=80, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["code"]
+
+    def __str__(self):
+        return f"{self.code} · {self.name}"
+
+    @property
+    def path(self):
+        parts, node, guard = [], self, 0
+        while node is not None and guard < 20:
+            parts.append(node.name)
+            node, guard = node.parent, guard + 1
+        return " → ".join(reversed(parts))
+
+    def storage_conflict(self, product):
+        """Devuelve un mensaje si la temperatura de la ubicación es incompatible con el producto."""
+        if product.temp_min is None and product.temp_max is None:
+            return None
+        if self.temp_min is None and self.temp_max is None:
+            return None
+        lo_ok = product.temp_min is None or self.temp_min is None or self.temp_min >= product.temp_min
+        hi_ok = product.temp_max is None or self.temp_max is None or self.temp_max <= product.temp_max
+        if lo_ok and hi_ok:
+            return None
+        return (f"La ubicación {self.code} ({self.temp_min} a {self.temp_max} °C) no cumple la condición de "
+                f"almacenamiento de {product.name} ({product.temp_min} a {product.temp_max} °C).")
+
+
+class Lot(models.Model):
+    class Quality(models.TextChoices):
+        PENDING = "pending", "Pendiente de evaluación"
+        QUARANTINE = "quarantine", "En cuarentena"
+        IN_EVALUATION = "in_evaluation", "En evaluación"
+        APPROVED = "approved", "Aprobado"
+        REJECTED = "rejected", "Rechazado"
+        WITHDRAWN = "withdrawn", "Retirado"
+
+    UNRELEASED = (Quality.PENDING, Quality.QUARANTINE, Quality.IN_EVALUATION)
+    TRANSITIONS = {
+        Quality.PENDING: [Quality.QUARANTINE, Quality.IN_EVALUATION, Quality.APPROVED, Quality.REJECTED,
+                          Quality.WITHDRAWN],
+        Quality.QUARANTINE: [Quality.IN_EVALUATION, Quality.APPROVED, Quality.REJECTED, Quality.WITHDRAWN],
+        Quality.IN_EVALUATION: [Quality.QUARANTINE, Quality.APPROVED, Quality.REJECTED, Quality.WITHDRAWN],
+        Quality.APPROVED: [Quality.QUARANTINE, Quality.WITHDRAWN],
+        Quality.REJECTED: [Quality.WITHDRAWN],
+        Quality.WITHDRAWN: [],
+    }
+
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="lots")
+    lot_number = models.CharField(max_length=80)
+    serial_number = models.CharField(max_length=80, blank=True)
+    internal_code = models.CharField(max_length=40, unique=True, null=True, blank=True)
+    manufacture_date = models.DateField(null=True, blank=True)
+    expiry_date = models.DateField(null=True, blank=True)
+    received_at = models.DateField(default=datetime.date.today)
+    supplier = models.ForeignKey("catalog.Supplier", null=True, blank=True, on_delete=models.PROTECT)
+    unit_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, choices=CURRENCIES, default="CLP")
+    quality_status = models.CharField(max_length=20, choices=Quality.choices, default=Quality.APPROVED, db_index=True)
+    opened_at = models.DateField(null=True, blank=True)
+    reconstituted_at = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["expiry_date", "id"]
+        constraints = [models.UniqueConstraint(fields=["product", "lot_number"], name="uniq_lot_per_product")]
+
+    def __str__(self):
+        return f"{self.product.name} · lote {self.lot_number}"
+
+    @property
+    def effective_expiry(self):
+        """Vencimiento efectivo: la fecha más restrictiva entre el vencimiento original y la
+        estabilidad después de apertura o reconstitución."""
+        dates = [self.expiry_date]
+        p = self.product
+        if self.opened_at and p.stability_after_opening_days is not None:
+            dates.append(self.opened_at + datetime.timedelta(days=p.stability_after_opening_days))
+        if self.reconstituted_at and p.stability_after_reconstitution_days is not None:
+            dates.append(self.reconstituted_at + datetime.timedelta(days=p.stability_after_reconstitution_days))
+        dates = [d for d in dates if d]
+        return min(dates) if dates else None
+
+    @property
+    def is_expired(self):
+        exp = self.effective_expiry
+        return exp is not None and exp < timezone.localdate()
+
+    @property
+    def days_to_expiry(self):
+        exp = self.effective_expiry
+        return None if exp is None else (exp - timezone.localdate()).days
+
+
+class StockBalance(models.Model):
+    """Saldo disponible de un lote en una ubicación. Solo lo modifican los servicios transaccionales."""
+
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="balances")
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="balances")
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="balances")
+    location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="balances")
+    quantity = models.DecimalField(default=0, **QTY)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["lot", "location"], name="uniq_balance_lot_location"),
+            models.CheckConstraint(condition=models.Q(quantity__gte=0), name="balance_quantity_never_negative"),
+        ]
+        indexes = [models.Index(fields=["product", "section"])]
+
+
+class Receipt(models.Model):
+    number = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="receipts")
+    supplier = models.ForeignKey("catalog.Supplier", null=True, blank=True, on_delete=models.PROTECT)
+    purchase_order_number = models.CharField(max_length=60, blank=True)
+    document_number = models.CharField("n.º de factura o guía de despacho", max_length=60, blank=True)
+    received_at = models.DateField(default=datetime.date.today)
+    received_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    transport_conditions = models.CharField(max_length=200, blank=True)
+    reception_temperature = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
+    packaging_ok = models.BooleanField("embalaje íntegro", default=True)
+    discrepancies = models.TextField(blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.number or f"Ingreso {self.pk}"
+
+
+class ReceiptItem(models.Model):
+    receipt = models.ForeignKey(Receipt, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT)
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="receipt_items")
+    location = models.ForeignKey(Location, on_delete=models.PROTECT)
+    quantity = models.DecimalField(**QTY)
+    unit_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, choices=CURRENCIES, default="CLP")
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0), name="receipt_item_quantity_gt_0")]
+
+
+class ConsumptionSession(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="consumption_sessions")
+    section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT)
+    started_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+
+
+class StockMovement(ImmutableModel):
+    """Libro transaccional de inventario: fuente de trazabilidad. Solo inserción."""
+
+    class Type(models.TextChoices):
+        IN = "IN", "Ingreso"
+        OUT = "OUT", "Egreso"
+        REVERSAL = "REV", "Reversión"
+
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    type = models.CharField(max_length=4, choices=Type.choices, db_index=True)
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="movements")
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="movements")
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="movements")
+    location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="movements")
+    quantity = models.DecimalField(help_text="Variación con signo: positivo ingresa, negativo egresa.", **QTY)
+    balance_before = models.DecimalField(**QTY)
+    balance_after = models.DecimalField(**QTY)
+    reason = models.ForeignKey("core.OptionItem", null=True, blank=True, on_delete=models.PROTECT)
+    reason_label = models.CharField(max_length=120, blank=True)
+    notes = models.TextField(blank=True)
+    justification = models.TextField(blank=True)
+    unit_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="movements")
+    authorized_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                      related_name="authorized_movements")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    idempotency_key = models.CharField(max_length=80, null=True, blank=True, unique=True)
+    reverses = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT, related_name="reversed_by")
+    session = models.ForeignKey(ConsumptionSession, null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="movements")
+    receipt_item = models.ForeignKey(ReceiptItem, null=True, blank=True, on_delete=models.PROTECT,
+                                     related_name="movements")
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(quantity=0), name="movement_quantity_not_zero"),
+            models.CheckConstraint(condition=models.Q(balance_after__gte=0), name="movement_balance_after_gte_0"),
+            models.CheckConstraint(condition=models.Q(balance_after=models.F("balance_before") + models.F("quantity")),
+                                   name="movement_balance_consistent"),
+        ]
+        indexes = [models.Index(fields=["lot", "created_at"]), models.Index(fields=["product", "created_at"])]
+
+    def __str__(self):
+        return f"{self.get_type_display()} {self.quantity.normalize():f} · {self.lot}"

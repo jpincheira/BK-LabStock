@@ -1,0 +1,16 @@
+from django.urls import path
+from rest_framework.routers import DefaultRouter
+
+from . import views
+
+router = DefaultRouter()
+router.register("users", views.UserViewSet)
+router.register("roles", views.RoleViewSet)
+
+urlpatterns = [
+    path("auth/csrf/", views.CsrfView.as_view()),
+    path("auth/login/", views.LoginView.as_view()),
+    path("auth/logout/", views.LogoutView.as_view()),
+    path("auth/me/", views.MeView.as_view()),
+    path("permissions/", views.PermissionCatalogView.as_view()),
+] + router.urls

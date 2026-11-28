@@ -1,0 +1,40 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth";
+import Layout from "./components/Layout";
+import { NAV } from "./nav";
+import Audit from "./pages/Audit";
+import Consume from "./pages/Consume";
+import Dashboard from "./pages/Dashboard";
+import Inventory from "./pages/Inventory";
+import Lists from "./pages/Lists";
+import { Locations, Sections, Suppliers } from "./pages/Masters";
+import Login from "./pages/Login";
+import Lots from "./pages/Lots";
+import Movements from "./pages/Movements";
+import Products from "./pages/Products";
+import Receipts from "./pages/Receipts";
+import SettingsPage from "./pages/Settings";
+import Setup from "./pages/Setup";
+import UsersPage from "./pages/Users";
+
+const PAGES: Record<string, React.ComponentType> = {
+  "/": Dashboard, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
+  "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers, "/ubicaciones": Locations,
+  "/secciones": Sections, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
+};
+
+export default function App() {
+  const { me, info, can } = useAuth();
+  if (info.needs_setup) return <Setup />;
+  if (!me) return <Login />;
+  const allowed = NAV.flatMap((g) => g.items).filter((i) => can(i.perm));
+  const home = allowed[0]?.to;
+  return (
+    <Layout>
+      <Routes>
+        {allowed.map((i) => { const C = PAGES[i.to]; return <Route key={i.to} path={i.to} element={<C />} />; })}
+        <Route path="*" element={home ? <Navigate to={home} replace /> : <p className="text-slate-500">Su cuenta no tiene permisos asignados. Contacte al administrador.</p>} />
+      </Routes>
+    </Layout>
+  );
+}

@@ -1,0 +1,17 @@
+# Proxy inverso: sirve la interfaz y deriva /api al backend. PostgreSQL y Redis nunca se exponen.
+:80 {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+	}
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

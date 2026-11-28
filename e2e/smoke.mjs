@@ -1,0 +1,226 @@
+// Prueba de extremo a extremo: recorre los flujos principales en un navegador real.
+// Uso: BASE_URL=http://127.0.0.1:5173 node e2e/smoke.mjs  (requiere una base de datos vacía y `seed_demo` disponible)
+import { execSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const BASE = process.env.BASE_URL || "http://127.0.0.1:5173";
+const SEED = process.env.SEED_CMD; // comando que carga los datos de demostración
+const SHOTS = process.env.SHOTS_DIR || "e2e/screenshots";
+const PASSWORD = "Prueba-E2E-" + Math.random().toString(36).slice(2, 10);
+mkdirSync(SHOTS, { recursive: true });
+
+let failed = 0;
+const check = (name, ok, extra = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`); if (!ok) failed++; };
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+page.on("console", (m) => { if (m.type() === "error" && !/status of (400|403|409)/.test(m.text())) errors.push(m.text()); });
+const shot = (n) => page.screenshot({ path: `${SHOTS}/${n}.png` });
+const text = (sel) => page.locator(sel).first().innerText();
+
+try {
+// 1. Asistente inicial
+await page.goto(BASE);
+await page.getByText("Configuración inicial").waitFor();
+await page.fill('input[name="lab_name"]', "Laboratorio Demo");
+await page.fill('input[name="username"]', "admin.e2e");
+await page.fill('input[name="email"]', "admin@example.com");
+await page.fill('input[name="password"]', "corta");
+await page.fill('input[name="password2"]', "corta");
+await page.click('button[type="submit"]');
+await page.getByRole("alert").waitFor();
+check("El asistente rechaza contraseñas débiles", (await text('[role="alert"]')).includes("password"));
+await page.fill('input[name="password"]', PASSWORD);
+await page.fill('input[name="password2"]', PASSWORD);
+await shot("01-asistente");
+await page.click('button[type="submit"]');
+await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+check("El asistente crea al administrador e inicia sesión", true);
+
+if (SEED) execSync(SEED, { stdio: "inherit" });
+
+// 2. Dashboard con datos reales
+await page.reload();
+await page.getByText("Productos activos").waitFor();
+await page.waitForTimeout(800);
+const kpi = async (label) => (await page.locator(".card", { hasText: label }).first().locator(".text-2xl").innerText()).trim();
+check("Dashboard: productos activos = 7", (await kpi("Productos activos")) === "7", await kpi("Productos activos"));
+check("Dashboard: lotes vencidos con stock = 1", (await kpi("Lotes vencidos con stock")) === "1");
+check("Dashboard: lotes sin liberar = 1", (await kpi("Lotes sin liberar")) === "1");
+await shot("02-dashboard");
+
+// 3. Persistencia de filtros (recarga y navegación)
+await page.selectOption('select[aria-label="Sección"]', { label: "Microbiología" });
+await page.waitForTimeout(500);
+await page.reload();
+await page.getByText("Productos activos").waitFor();
+check("Filtro del dashboard persiste tras recargar", (await page.locator('select[aria-label="Sección"] option:checked').innerText()) === "Microbiología");
+await page.click('a[href="/inventario"]');
+await page.getByRole("heading", { name: "Inventario" }).waitFor();
+await page.click('a[href="/"]');
+await page.getByText("Productos activos").waitFor();
+check("Filtro del dashboard persiste tras navegar", (await page.locator('select[aria-label="Sección"] option:checked').innerText()) === "Microbiología");
+await page.selectOption('select[aria-label="Sección"]', "");
+
+// 4. Crear un producto
+await page.click('a[href="/productos"]');
+await page.getByRole("heading", { name: "Catálogo de reactivos" }).waitFor();
+await page.getByRole("button", { name: "Nuevo producto" }).click();
+await page.fill('input[name="internal_code"]', "E2E-001");
+await page.fill('input[name="name"]', "Reactivo de prueba E2E");
+await page.selectOption('select[name="unit"]', { label: "Kit" });
+await page.fill('input[name="min_stock"]', "2");
+await page.fill('input[name="manufacturer_barcode"]', "07809999000011");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByText("Cambios guardados.").waitFor();
+await page.fill('input[aria-label="Buscar"]', "E2E-001");
+await page.getByText("Reactivo de prueba E2E").waitFor();
+check("Producto creado y visible en el catálogo", true);
+await shot("03-catalogo");
+
+// 5. Ingreso con dos lotes
+await page.click('a[href="/ingresos"]');
+await page.getByRole("button", { name: "Registrar ingreso" }).first().click();
+await page.selectOption('select[name="section"]', { label: "Biología Molecular" });
+await page.fill('input[name="document_number"]', "F-E2E-1");
+const iso = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString("sv-SE");
+const fillItem = async (i, lot, days, qty) => {
+  const row = page.locator(`[data-item="${i}"]`);
+  await row.locator('select[aria-label="Producto"]').selectOption({ label: "E2E-001 · Reactivo de prueba E2E" });
+  await row.locator('input[aria-label="Número de lote"]').fill(lot);
+  await row.locator('input[aria-label="Fecha de vencimiento"]').fill(iso(days));
+  await row.locator('input[aria-label="Cantidad"]').fill(String(qty));
+  await row.locator('select[aria-label="Ubicación"]').selectOption({ label: "BM-REF01 · Refrigerador 01" });
+};
+await fillItem(0, "E2E-PRONTO", 20, 2);
+await page.getByRole("button", { name: "Agregar producto o lote" }).click();
+await fillItem(1, "E2E-TARDE", 300, 5);
+await shot("04-ingreso");
+await page.locator('form button[type="submit"]').click();
+await page.getByText(/Ingreso ING-\d+ registrado/).waitFor();
+check("Ingreso con múltiples lotes registrado", true);
+
+// 6. Consumo por código: producto ambiguo → selección; FEFO; duplicado
+await page.click('a[href="/consumos"]');
+await page.locator('input[name="code"]').waitFor();
+await page.waitForTimeout(600);
+const scan = async (code) => { await page.fill('input[name="code"]', code); await page.keyboard.press("Enter"); };
+await scan("07809999000011");
+await page.getByText("Seleccione el lote").waitFor();
+check("Código ambiguo: solicita seleccionar lote", (await page.locator('[role="dialog"] tbody tr').count()) === 2);
+check("El lote recomendado (FEFO) aparece primero", (await page.locator('[role="dialog"] tbody tr').first().innerText()).includes("E2E-PRONTO"));
+await page.locator('[role="dialog"] tbody tr').nth(1).getByRole("button", { name: "Descontar" }).click();
+await page.getByText("Advertencia de rotación (FEFO)").waitFor();
+await shot("05-advertencia-fefo");
+check("Advertencia FEFO muestra el lote recomendado", (await text('[role="dialog"]')).includes("E2E-PRONTO"));
+await page.getByRole("button", { name: "Usar lote recomendado" }).click();
+await page.locator('[data-testid="scan-feedback"]').waitFor();
+check("Consumo del lote recomendado", (await text('[data-testid="scan-feedback"]')).includes("E2E-PRONTO"), await text('[data-testid="scan-feedback"]'));
+
+// Escaneo GS1 inequívoco del mismo lote, inmediatamente: advertencia de duplicado
+const d = new Date(Date.now() + 20 * 864e5);
+const yymmdd = String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+await scan(`010780999900001117${yymmdd}10E2E-PRONTO`);
+await page.getByText("Posible escaneo duplicado").waitFor();
+check("GS1 reconocido y escaneo duplicado detectado", true);
+await page.getByRole("button", { name: "Sí, descontar otra vez" }).click();
+await page.getByText(/Saldo en BM-REF01: 0/).waitFor();
+check("Segundo descuento confirmado deja saldo 0", true);
+await page.waitForTimeout(3500);
+await scan(`010780999900001117${yymmdd}10E2E-PRONTO`);
+await page.getByText(/sin existencias disponibles|Stock insuficiente/).waitFor();
+check("Sin stock: el consumo se rechaza (nunca negativo)", true);
+await scan("L-NO-EXISTE");
+await page.getByText(/Código no reconocido/).waitFor();
+check("Código desconocido informa un error comprensible", true);
+// Lote en cuarentena (PCR2402 de los datos demo)
+await scan("(01)07800000000017(10)PCR2402");
+await page.getByText(/En cuarentena.*no puede\s+consumirse/).waitFor();
+check("Lote en cuarentena bloqueado", true);
+check("Lista de sesión muestra 2 consumos", (await page.getByText("Consumos de esta sesión (2)").count()) === 1);
+await shot("06-consumos");
+
+// 7. Lote vencido bloqueado para consumo rutinario
+await scan("AG-0398-inexistente");
+await page.waitForTimeout(300);
+const lots = await page.request.get(`${BASE}/api/lots/?search=AG-0398`);
+const expired = (await lots.json()).results[0];
+await scan(expired.internal_code);
+await page.getByText(/venció el/).waitFor();
+check("Lote vencido bloqueado para consumo rutinario", true);
+
+// 8. Movimientos y reversión
+await page.click('a[href="/movimientos"]');
+await page.getByRole("heading", { name: "Movimientos" }).waitFor();
+await page.locator("tbody tr").first().getByRole("button", { name: "Revertir movimiento" }).click();
+await page.fill('textarea[name="justification"]', "Prueba E2E de reversión");
+await page.getByRole("button", { name: "Revertir", exact: true }).click();
+await page.getByText("Movimiento revertido").waitFor();
+await page.waitForTimeout(500);
+check("Reversión genera movimiento compensatorio", (await page.locator("tbody tr").first().innerText()).includes("Reversión"));
+await shot("07-movimientos");
+
+// 9. Liberación de lote
+await page.click('a[href="/lotes"]');
+await page.getByRole("heading", { name: "Lotes y vencimientos" }).waitFor();
+await page.fill('input[aria-label="Buscar"]', "PCR2402");
+await page.locator("tbody tr", { hasText: "PCR2402" }).getByRole("button", { name: "Cambiar estado de calidad" }).click();
+await page.selectOption('select[name="status"]', "approved");
+await page.getByRole("button", { name: "Confirmar cambio" }).click();
+await page.getByText("Estado del lote actualizado.").waitFor();
+await page.waitForTimeout(500);
+check("Lote liberado queda Aprobado", (await page.locator("tbody tr", { hasText: "PCR2402" }).innerText()).includes("Aprobado"));
+await page.locator("tbody tr", { hasText: "PCR2402" }).getByRole("button", { name: "Trazabilidad" }).click();
+await page.getByText("Movimientos (1)").waitFor();
+check("Trazabilidad del lote disponible", true);
+await shot("08-lotes-trazabilidad");
+await page.keyboard.press("Escape");
+
+// 10. Inventario, auditoría, usuarios, modo oscuro
+await page.click('a[href="/inventario"]');
+await page.getByRole("heading", { name: "Inventario" }).waitFor();
+await page.waitForTimeout(600);
+await shot("09-inventario");
+await page.click('a[href="/auditoria"]');
+await page.locator("tbody").getByText("Cambio de estado de lote").first().waitFor();
+check("Auditoría registra la liberación del lote", true);
+await shot("10-auditoria");
+await page.click('a[href="/usuarios"]');
+await page.getByText("Roles y matriz de permisos").waitFor();
+await page.getByRole("button", { name: "Editar rol Usuario operador" }).click();
+await page.getByText("Registrar consumos").waitFor();
+await shot("11-roles");
+await page.keyboard.press("Escape");
+await page.getByRole("button", { name: "Cambiar a modo oscuro" }).click();
+await page.click('a[href="/"]');
+await page.getByText("Productos activos").waitFor();
+await page.waitForTimeout(800);
+await shot("12-dashboard-oscuro");
+check("Modo oscuro activo", await page.evaluate(() => document.documentElement.classList.contains("dark")));
+
+// 11. Cierre de sesión e inicio con credenciales incorrectas
+await page.getByRole("button", { name: "Cerrar sesión" }).click();
+await page.locator('input[name="username"]').waitFor();
+await page.fill('input[name="username"]', "admin.e2e");
+await page.fill('input[name="password"]', "incorrecta");
+await page.click('button[type="submit"]');
+await page.getByText("Usuario o contraseña incorrectos.").waitFor();
+check("Credenciales incorrectas rechazadas", true);
+await page.fill('input[name="password"]', PASSWORD);
+await page.click('button[type="submit"]');
+await page.getByText("Productos activos").waitFor();
+check("Inicio de sesión correcto", true);
+
+} catch (e) {
+  await shot("error");
+  check("Ejecución completa del recorrido", false, String(e).split("\n")[0]);
+}
+check("Sin errores de JavaScript en consola", errors.length === 0, errors.slice(0, 3).join(" | "));
+await browser.close();
+console.log(failed ? `\n${failed} verificación(es) fallida(s)` : "\nTodas las verificaciones pasaron");
+process.exit(failed ? 1 : 0);

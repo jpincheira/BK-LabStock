@@ -1,0 +1,137 @@
+from django.conf import settings
+from django.db import models
+
+
+class ImmutableError(Exception):
+    """Se intentó modificar o eliminar un registro histórico inmutable."""
+
+
+class ImmutableQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ImmutableError("Los registros históricos no pueden modificarse.")
+
+    def delete(self):
+        raise ImmutableError("Los registros históricos no pueden eliminarse.")
+
+
+class ImmutableModel(models.Model):
+    """Base para registros de solo inserción (movimientos, auditoría)."""
+
+    objects = ImmutableQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ImmutableError("Los registros históricos no pueden modificarse.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ImmutableError("Los registros históricos no pueden eliminarse.")
+
+
+class Section(models.Model):
+    code = models.CharField("código", max_length=30, unique=True)
+    name = models.CharField("nombre", max_length=120)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
+    cost_center = models.CharField("centro de costos", max_length=60, blank=True)
+    responsibles = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="responsible_sections")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class SystemSetting(models.Model):
+    """Configuración institucional editable desde la interfaz (clave → valor JSON)."""
+
+    key = models.CharField(max_length=80, primary_key=True)
+    value = models.JSONField()
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+
+    DEFAULTS = {
+        "app_name": "LabStock Manager",
+        "lab_name": "",
+        "primary_color": "#0f766e",
+        "main_currency": "CLP",
+        "secondary_currencies": ["USD", "EUR"],
+        "date_format": "DD-MM-YYYY",
+        "timezone": "America/Santiago",
+        "rotation_strategy": "FEFO",
+        "expiry_alert_days": 30,
+        "auto_deduct_on_scan": True,
+        "duplicate_scan_seconds": 3,
+        "setup_completed": False,
+    }
+    PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed")
+
+    @classmethod
+    def get(cls, key):
+        row = cls.objects.filter(pk=key).first()
+        return row.value if row else cls.DEFAULTS.get(key)
+
+    @classmethod
+    def all_values(cls):
+        values = dict(cls.DEFAULTS)
+        values.update({r.key: r.value for r in cls.objects.all()})
+        return values
+
+    @classmethod
+    def put(cls, key, value, user=None):
+        cls.objects.update_or_create(pk=key, defaults={"value": value, "updated_by": user})
+
+
+class OptionList(models.Model):
+    """Lista de opciones administrable (motivos de egreso, condiciones de almacenamiento, etc.)."""
+
+    code = models.SlugField(max_length=60, unique=True)
+    name = models.CharField(max_length=120)
+    is_system = models.BooleanField(default=False, help_text="Lista requerida por el sistema; no puede eliminarse.")
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class OptionItem(models.Model):
+    option_list = models.ForeignKey(OptionList, on_delete=models.CASCADE, related_name="items")
+    code = models.SlugField(max_length=60)
+    label = models.CharField(max_length=120)
+    color = models.CharField(max_length=20, blank=True)
+    position = models.PositiveIntegerField(default=0)
+    is_default = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    # Comportamiento asociado a la opción (p. ej. {"disposal": true} para motivos de baja).
+    behavior = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["position", "label"]
+        constraints = [models.UniqueConstraint(fields=["option_list", "code"], name="uniq_option_code_per_list")]
+
+    def __str__(self):
+        return self.label
+
+
+class AuditLog(ImmutableModel):
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT)
+    username = models.CharField(max_length=150, blank=True)
+    action = models.CharField(max_length=60, db_index=True)
+    entity = models.CharField(max_length=60, blank=True, db_index=True)
+    object_id = models.CharField(max_length=64, blank=True)
+    object_repr = models.CharField(max_length=255, blank=True)
+    changes = models.JSONField(default=dict, blank=True)  # {campo: [anterior, nuevo]}
+    detail = models.TextField(blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["entity", "object_id"])]

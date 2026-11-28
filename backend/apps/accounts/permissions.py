@@ -1,0 +1,63 @@
+"""Catálogo de permisos y validación en backend.
+
+Cada endpoint declara `perm_map`: acción (ViewSet) o método HTTP (APIView) → código de permiso.
+`None` significa «cualquier usuario autenticado». Una acción no declarada se deniega (seguro por defecto).
+"""
+from rest_framework.permissions import BasePermission
+
+PERMISSION_GROUPS = [
+    ("Dashboard", [("dashboard.view", "Ver dashboard")]),
+    ("Catálogo", [
+        ("products.view", "Ver productos"),
+        ("products.manage", "Crear y modificar productos"),
+        ("products.view_prices", "Ver precios y costos"),
+        ("catalogs.manage", "Administrar categorías, unidades y listas"),
+    ]),
+    ("Inventario", [
+        ("inventory.view", "Ver existencias"),
+        ("lots.manage", "Modificar datos de lotes"),
+        ("lots.edit_expiry", "Modificar fechas de vencimiento"),
+        ("lots.release", "Liberar, rechazar o retirar lotes"),
+        ("receipts.view", "Ver ingresos"),
+        ("receipts.create", "Registrar ingresos"),
+        ("consumption.create", "Registrar consumos"),
+        ("consumption.dispose", "Dar de baja (vencimiento, deterioro, pérdida)"),
+        ("consumption.fefo_override", "Continuar un consumo pese a la advertencia FEFO"),
+        ("movements.view", "Ver historial de movimientos"),
+        ("movements.reverse", "Revertir movimientos"),
+        ("locations.manage", "Administrar ubicaciones"),
+    ]),
+    ("Abastecimiento", [
+        ("suppliers.view", "Ver proveedores"),
+        ("suppliers.manage", "Administrar proveedores"),
+    ]),
+    ("Administración", [
+        ("sections.manage", "Administrar secciones"),
+        ("users.view", "Ver usuarios y roles"),
+        ("users.manage", "Administrar usuarios y roles"),
+        ("audit.view", "Ver auditoría"),
+        ("settings.manage", "Modificar configuración institucional"),
+    ]),
+]
+ALL_PERMISSIONS = [code for _, perms in PERMISSION_GROUPS for code, _ in perms]
+
+_DENY = object()
+
+
+class HasModulePermission(BasePermission):
+    message = "No tiene permisos para realizar esta acción."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not (user and user.is_authenticated and user.is_active):
+            return False
+        perm_map = getattr(view, "perm_map", None)
+        if perm_map is None:
+            return False
+        key = getattr(view, "action", None) or request.method
+        if request.method == "OPTIONS":
+            return True
+        required = perm_map.get(key, _DENY)
+        if required is _DENY:
+            return False
+        return required is None or user.has_code(required)

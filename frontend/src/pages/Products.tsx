@@ -1,0 +1,75 @@
+import { fmtMoney, fmtQty } from "../api";
+import { useAuth } from "../auth";
+import { ACTIVE_FIELD, activeFilter, CrudPage, FieldDef } from "../components/CrudPage";
+import { useOptions } from "../hooks";
+import { ActiveBadge, StateBadge } from "../ui";
+
+const CRIT = [{ value: "low", label: "Baja" }, { value: "medium", label: "Media" }, { value: "high", label: "Alta" }, { value: "critical", label: "Crítica" }];
+const CUR = ["CLP", "USD", "EUR"].map((c) => ({ value: c, label: c }));
+
+export default function Products() {
+  const { can } = useAuth();
+  const prices = can("products.view_prices");
+  const categories = useOptions("categories");
+  const fields: FieldDef[] = [
+    { group: "Identificación", name: "internal_code", label: "Identificador interno", required: true },
+    { group: "Identificación", name: "name", label: "Nombre del producto", required: true },
+    { group: "Identificación", name: "trade_name", label: "Nombre comercial" },
+    { group: "Identificación", name: "category", label: "Categoría", type: "select", resource: "categories", optionLabel: (c) => c.full_name },
+    { group: "Identificación", name: "manufacturer", label: "Fabricante" },
+    { group: "Identificación", name: "brand", label: "Marca" },
+    { group: "Identificación", name: "catalog_number", label: "Referencia / n.º de catálogo" },
+    { group: "Identificación", name: "manufacturer_barcode", label: "Código de barras del fabricante", hint: "GTIN/EAN. Se usa para reconocer códigos GS1." },
+    { group: "Identificación", name: "internal_barcode", label: "Código de barras interno" },
+    { group: "Identificación", name: "regulatory_class", label: "Clasificación", type: "select", options: [{ value: "IVD", label: "IVD" }, { value: "RUO", label: "RUO" }, { value: "NA", label: "No aplica" }], default: "NA", required: true },
+    { group: "Identificación", name: "description", label: "Descripción", type: "textarea" },
+    { group: "Presentación y stock", name: "unit", label: "Unidad de medida", type: "select", resource: "units", required: true },
+    { group: "Presentación y stock", name: "presentation", label: "Presentación comercial" },
+    { group: "Presentación y stock", name: "units_per_package", label: "Unidades por caja o kit", type: "number", step: "1" },
+    { group: "Presentación y stock", name: "tests_per_kit", label: "Determinaciones por kit", type: "number", step: "1" },
+    { group: "Presentación y stock", name: "min_stock", label: "Stock mínimo", type: "number", default: "0", required: true },
+    { group: "Presentación y stock", name: "max_stock", label: "Stock máximo", type: "number" },
+    { group: "Presentación y stock", name: "reorder_point", label: "Punto de reposición", type: "number" },
+    { group: "Presentación y stock", name: "lead_time_days", label: "Tiempo de reposición (días)", type: "number", step: "1" },
+    { group: "Presentación y stock", name: "criticality", label: "Criticidad", type: "select", options: CRIT, default: "medium", required: true },
+    ...(prices ? [
+      { group: "Presentación y stock", name: "reference_price", label: "Precio de referencia", type: "number" } as FieldDef,
+      { group: "Presentación y stock", name: "currency", label: "Moneda", type: "select", options: CUR, default: "CLP", required: true } as FieldDef,
+    ] : []),
+    { group: "Almacenamiento y estabilidad", name: "storage_conditions", label: "Condiciones de almacenamiento" },
+    { group: "Almacenamiento y estabilidad", name: "compatible_equipment", label: "Equipos o metodologías compatibles" },
+    { group: "Almacenamiento y estabilidad", name: "temp_min", label: "Temperatura mínima (°C)", type: "number" },
+    { group: "Almacenamiento y estabilidad", name: "temp_max", label: "Temperatura máxima (°C)", type: "number" },
+    { group: "Almacenamiento y estabilidad", name: "stability_after_opening_days", label: "Estabilidad tras apertura (días)", type: "number", step: "1" },
+    { group: "Almacenamiento y estabilidad", name: "stability_after_reconstitution_days", label: "Estabilidad tras reconstitución (días)", type: "number", step: "1" },
+    { group: "Almacenamiento y estabilidad", name: "has_expiry", label: "Controla fecha de vencimiento", type: "checkbox", default: true },
+    { group: "Almacenamiento y estabilidad", name: "requires_quarantine", label: "Ingresa en cuarentena hasta su liberación", type: "checkbox" },
+    { group: "Asociaciones", name: "sections", label: "Secciones autorizadas (vacío = todas)", type: "multiselect", resource: "sections" },
+    { group: "Asociaciones", name: "suppliers", label: "Proveedores asociados", type: "multiselect", resource: "suppliers", optionLabel: (s) => s.trade_name || s.legal_name },
+    { group: "Asociaciones", name: "notes", label: "Observaciones", type: "textarea" },
+    { group: "Asociaciones", ...ACTIVE_FIELD },
+  ];
+  return (
+    <CrudPage<any> title="Catálogo de reactivos" subtitle="Catálogo maestro de productos. Las existencias se gestionan por lote en Inventario." resource="products"
+      managePerm="products.manage" filterKey="products" newLabel="Nuevo producto" wide searchPlaceholder="Nombre, código, referencia o código de barras"
+      filterDefaults={{ category: "", is_active: "" }}
+      extraFilters={(v, set) => (<>
+        <select className="input w-auto" value={v.category} onChange={(e) => set({ category: e.target.value })} aria-label="Categoría">
+          <option value="">Todas las categorías</option>
+          {categories.map((c: any) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
+        </select>
+        {activeFilter(v, set)}
+      </>)}
+      columns={[
+        { header: "Código", cell: (r) => <span className="font-mono">{r.internal_code}</span> },
+        { header: "Producto", cell: (r) => <div><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{[r.manufacturer, r.catalog_number].filter(Boolean).join(" · ")}</div></div> },
+        { header: "Categoría", cell: (r) => r.category_name ?? "—" },
+        { header: "Stock", className: "text-right", cell: (r) => <span className="tabular-nums">{fmtQty(r.stock_total)} {r.unit_name}</span> },
+        { header: "Mínimo", className: "text-right", cell: (r) => <span className="tabular-nums">{fmtQty(r.min_stock)}</span> },
+        { header: "Nivel", cell: (r) => (Number(r.stock_total) <= 0 ? <StateBadge state="depleted" label="Sin stock" /> : Number(r.stock_total) < Number(r.min_stock) ? <StateBadge state="low" label="Bajo mínimo" /> : <StateBadge state="available" />) },
+        ...(prices ? [{ header: "Precio ref.", className: "text-right", cell: (r: any) => fmtMoney(r.reference_price, r.currency) }] : []),
+        { header: "Estado", cell: (r) => <ActiveBadge active={r.is_active} /> },
+      ]}
+      fields={fields} />
+  );
+}

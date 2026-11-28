@@ -1,0 +1,55 @@
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+from .permissions import ALL_PERMISSIONS
+
+
+class Role(models.Model):
+    code = models.SlugField(max_length=60, unique=True)
+    name = models.CharField(max_length=120)
+    description = models.TextField(blank=True)
+    permissions = models.JSONField(default=list, blank=True)  # lista de códigos de permiso
+    is_system = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class User(AbstractUser):
+    roles = models.ManyToManyField(Role, blank=True, related_name="users")
+    sections = models.ManyToManyField("core.Section", blank=True, related_name="users")
+    default_section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name="default_users")
+    all_sections = models.BooleanField("acceso a todas las secciones", default=False)
+
+    class Meta:
+        ordering = ["username"]
+
+    def perm_codes(self):
+        if self.is_superuser:
+            return set(ALL_PERMISSIONS)
+        if not hasattr(self, "_perm_codes"):
+            codes = set()
+            for perms in self.roles.filter(is_active=True).values_list("permissions", flat=True):
+                codes.update(perms or [])
+            self._perm_codes = codes & set(ALL_PERMISSIONS)
+        return self._perm_codes
+
+    def has_code(self, code):
+        return self.is_active and code in self.perm_codes()
+
+    def section_ids(self):
+        """IDs de secciones accesibles; None significa todas."""
+        if self.is_superuser or self.all_sections:
+            return None
+        if not hasattr(self, "_section_ids"):
+            self._section_ids = set(self.sections.values_list("id", flat=True))
+        return self._section_ids
+
+    def can_access_section(self, section_id):
+        ids = self.section_ids()
+        return ids is None or section_id in ids
