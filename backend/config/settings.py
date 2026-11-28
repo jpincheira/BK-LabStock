@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.inventory",
     "apps.purchasing",
+    "apps.reports",
 ]
 
 MIDDLEWARE = [
@@ -88,9 +89,16 @@ else:
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 CELERY_BROKER_URL = REDIS_URL or "memory://"
 CELERY_TIMEZONE = env("TZ", "America/Santiago")
+BACKUP_DIR = env("BACKUP_DIR", str(BASE_DIR / "backups"))
+BACKUP_HOUR = int(env("BACKUP_HOUR", "2"))  # hora local del respaldo automático diario; -1 lo desactiva
 CELERY_BEAT_SCHEDULE = {
     "generar-alertas": {"task": "apps.inventory.tasks.generate_alerts_task", "schedule": 3600.0},
 }
+if BACKUP_HOUR >= 0:
+    from celery.schedules import crontab
+
+    CELERY_BEAT_SCHEDULE["respaldo-diario"] = {"task": "apps.core.tasks.scheduled_backup",
+                                               "schedule": crontab(hour=BACKUP_HOUR, minute=0)}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -131,7 +139,8 @@ LOGIN_MAX_ATTEMPTS = int(env("LOGIN_MAX_ATTEMPTS", "5"))
 LOGIN_LOCKOUT_MINUTES = int(env("LOGIN_LOCKOUT_MINUTES", "15"))
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.accounts.tokens.ApiTokenAuthentication",
+                                       "rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["apps.accounts.permissions.HasModulePermission"],
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",

@@ -53,3 +53,25 @@ class User(AbstractUser):
     def can_access_section(self, section_id):
         ids = self.section_ids()
         return ids is None or section_id in ids
+
+
+class ApiToken(models.Model):
+    """Token para integraciones (LIS, ERP, scripts). Solo se guarda su huella; la clave se muestra una vez.
+    Actúa con las secciones de su usuario y únicamente con los permisos listados en `scopes`."""
+
+    name = models.CharField(max_length=120)
+    prefix = models.CharField(max_length=12, db_index=True)
+    key_hash = models.CharField(max_length=64, unique=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="api_tokens")
+    scopes = models.JSONField(default=list)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} ({self.prefix}…)"

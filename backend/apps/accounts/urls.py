@@ -6,6 +6,7 @@ from . import views
 router = DefaultRouter()
 router.register("users", views.UserViewSet)
 router.register("roles", views.RoleViewSet)
+router.register("api-tokens", views.ApiTokenViewSet)
 
 urlpatterns = [
     path("auth/csrf/", views.CsrfView.as_view()),

@@ -45,7 +45,13 @@ PERMISSION_GROUPS = [
         ("purchasing.manage", "Crear y gestionar órdenes de compra"),
         ("purchasing.approve", "Aprobar solicitudes y órdenes de compra"),
     ]),
+    ("Análisis", [
+        ("reports.view", "Ver informes, estadísticas y predicción; exportar"),
+    ]),
     ("Administración", [
+        ("imports.run", "Importar datos masivamente"),
+        ("backups.manage", "Gestionar respaldos"),
+        ("api_tokens.manage", "Administrar tokens de API"),
         ("sections.manage", "Administrar secciones"),
         ("users.view", "Ver usuarios y roles"),
         ("users.manage", "Administrar usuarios y roles"),
@@ -74,4 +80,15 @@ class HasModulePermission(BasePermission):
         required = perm_map.get(key, _DENY)
         if required is _DENY:
             return False
+        token = getattr(request, "auth", None)
+        if token is not None and hasattr(token, "scopes"):
+            # Un token de API solo alcanza los permisos que se le otorgaron explícitamente.
+            if required is not None and required not in token.scopes:
+                return False
+            if getattr(view, "session_only", False):
+                return False
         return required is None or user.has_code(required)
+
+
+# Permisos que nunca pueden delegarse en un token de API.
+TOKEN_FORBIDDEN = {"users.manage", "settings.manage", "api_tokens.manage", "backups.manage", "sections.manage"}

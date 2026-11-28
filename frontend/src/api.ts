@@ -44,9 +44,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   let data: any = text;
   try { data = text ? JSON.parse(text) : null; } catch { /* respuesta no JSON */ }
   if (!res.ok) {
-    if (res.status === 403 && path !== "/auth/me/" && typeof data?.detail === "string" && /autenticaci|credentials/i.test(data.detail)) {
-      window.dispatchEvent(new Event("labstock:unauthenticated"));
-    }
+    if (res.status === 401 && path !== "/auth/me/") window.dispatchEvent(new Event("labstock:unauthenticated"));
     throw new ApiError(res.status, data);
   }
   return data as T;

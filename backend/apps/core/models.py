@@ -67,6 +67,7 @@ class SystemSetting(models.Model):
         "expiry_alert_days": 30,
         "auto_deduct_on_scan": True,
         "duplicate_scan_seconds": 3,
+        "backup_retention_days": 30,
         "setup_completed": False,
     }
     PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed")
@@ -158,3 +159,25 @@ class Notification(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         constraints = [models.UniqueConstraint(fields=["user", "dedupe_key"], name="uniq_notification_per_user")]
+
+
+class BackupRecord(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = "running", "En curso"
+        OK = "ok", "Correcto"
+        FAILED = "failed", "Fallido"
+
+    kind = models.CharField(max_length=10, default="manual")  # manual | scheduled
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RUNNING)
+    filename = models.CharField(max_length=120)
+    media_filename = models.CharField(max_length=120, blank=True)
+    size_bytes = models.BigIntegerField(default=0)
+    sha256 = models.CharField(max_length=64, blank=True)
+    error = models.TextField(blank=True)
+    purged = models.BooleanField(default=False, help_text="Archivo eliminado por la política de retención.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        ordering = ["-created_at"]

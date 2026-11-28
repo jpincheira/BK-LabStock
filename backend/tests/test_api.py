@@ -47,7 +47,7 @@ def test_anonymous_requests_are_rejected(world):
     c = APIClient()
     for url in ("/api/products/", "/api/stock/", "/api/movements/", "/api/users/", "/api/audit-logs/",
                 "/api/dashboard/", "/api/settings/"):
-        assert c.get(url).status_code == 403, url
+        assert c.get(url).status_code == 401, url
 
 
 def test_role_permissions_are_enforced_in_backend(world):
@@ -198,6 +198,6 @@ def test_user_management_rules(world):
 
 
 def test_openapi_schema_is_generated(world):
-    assert APIClient().get("/api/schema/").status_code == 403
+    assert APIClient().get("/api/schema/").status_code == 401
     r = world.client(world.operator).get("/api/schema/?format=json")
     assert r.status_code == 200 and "/api/consume/" in r.data["paths"]

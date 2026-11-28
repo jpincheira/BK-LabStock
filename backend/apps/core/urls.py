@@ -1,16 +1,19 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import views, views_admin
 
 router = DefaultRouter()
 router.register("sections", views.SectionViewSet)
 router.register("option-lists", views.OptionListViewSet)
 router.register("option-items", views.OptionItemViewSet)
 router.register("audit-logs", views.AuditLogViewSet)
+router.register("backups", views_admin.BackupViewSet)
 
 urlpatterns = [
     path("public-info/", views.PublicInfoView.as_view()),
     path("setup/", views.SetupView.as_view()),
     path("settings/", views.SettingsView.as_view()),
+    path("imports/", views_admin.ImportCatalogView.as_view()),
+    path("imports/<slug:entity>/", views_admin.ImportView.as_view()),
 ] + router.urls

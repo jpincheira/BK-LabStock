@@ -1,7 +1,7 @@
 from .models import Role
 from .permissions import ALL_PERMISSIONS
 
-VIEW_ALL = ["dashboard.view", "products.view", "inventory.view", "receipts.view", "movements.view", "suppliers.view"]
+VIEW_ALL = ["reports.view", "dashboard.view", "products.view", "inventory.view", "receipts.view", "movements.view", "suppliers.view"]
 
 DEFAULT_ROLES = {
     "superadmin": ("Superadministrador", "Acceso completo al sistema.", ALL_PERMISSIONS),
@@ -10,7 +10,7 @@ DEFAULT_ROLES = {
         "receipts.create", "consumption.create", "consumption.dispose", "consumption.fefo_override",
         "movements.reverse", "locations.manage", "suppliers.manage", "opened.use", "transfers.view",
         "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
-        "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request", "purchasing.manage"]),
+        "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request", "purchasing.manage", "imports.run"]),
     "supervisor": ("Jefe de sección o supervisor", "Aprobaciones, liberación de lotes y revisión de su sección.", VIEW_ALL + [
         "products.view_prices", "lots.manage", "lots.release", "receipts.create", "consumption.create",
         "consumption.dispose", "consumption.fefo_override", "movements.reverse", "opened.use", "transfers.view",
@@ -24,7 +24,7 @@ DEFAULT_ROLES = {
     "purchasing": ("Usuario de compras", "Existencias, proveedores y precios.",
                    ["dashboard.view", "products.view", "products.view_prices", "inventory.view", "suppliers.view",
                     "suppliers.manage", "purchasing.view", "purchasing.request", "purchasing.manage",
-                    "receipts.view"]),
+                    "receipts.view", "reports.view"]),
     "auditor": ("Auditor o calidad", "Acceso de solo lectura, auditoría y trazabilidad.",
                 VIEW_ALL + ["products.view_prices", "users.view", "audit.view", "transfers.view", "counts.view",
                             "purchasing.view"]),
@@ -48,3 +48,6 @@ PHASE4_ADDITIONS = {
     code: [p for p in perms if p.startswith("purchasing.") or p in ("lots.evaluate", "receipts.view")]
     for code, (_, _, perms) in DEFAULT_ROLES.items()
 }
+
+PHASE5_ADDITIONS = {code: [p for p in perms if p in ("reports.view", "imports.run")]
+                    for code, (_, _, perms) in DEFAULT_ROLES.items()}
