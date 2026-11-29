@@ -16,10 +16,12 @@ mkdirSync(SHOTS, { recursive: true });
 let failed = 0;
 const check = (name, ok, extra = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`); if (!ok) failed++; };
 
-const browser = await chromium.launch();
+// Para probar HTTPS con un nombre interno: CHROMIUM_ARGS="--host-resolver-rules=MAP inventario.bklab.test 127.0.0.1"
+// e IGNORE_HTTPS_ERRORS=1 (la validez del certificado se comprueba aparte con scripts/healthcheck.sh).
+const browser = await chromium.launch({ args: (process.env.CHROMIUM_ARGS || "").split("||").filter(Boolean) });
 // El navegador usa la zona horaria del laboratorio (la misma TZ del servidor); si no, cerca de medianoche
 // la fecha "de hoy" del navegador y la del servidor difieren y se rechazan fechas como "futuras".
-const page = await browser.newPage({ timezoneId: process.env.BROWSER_TZ || "America/Santiago", viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
+const page = await browser.newPage({ ignoreHTTPSErrors: !!process.env.IGNORE_HTTPS_ERRORS, timezoneId: process.env.BROWSER_TZ || "America/Santiago", viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|403|409)/.test(m.text())) errors.push(m.text()); });
@@ -410,7 +412,7 @@ await page.fill('input[name="token_name"]', "Integración LIS (E2E)");
 await page.getByLabel("inventory.view", { exact: true }).check();
 await page.getByRole("button", { name: "Crear token" }).click();
 const key = await page.locator('[data-testid="token-key"]').inputValue();
-const ctx = await (await import("node:module")).createRequire(import.meta.url)("playwright").request.newContext();
+const ctx = await (await import("node:module")).createRequire(import.meta.url)("playwright").request.newContext({ ignoreHTTPSErrors: !!process.env.IGNORE_HTTPS_ERRORS });
 const viaToken = await ctx.get(`${BASE}/api/stock/`, { headers: { Authorization: `Bearer ${key}` } });
 const denied = await ctx.get(`${BASE}/api/movements/`, { headers: { Authorization: `Bearer ${key}` } });
 check("Token de API: accede a lo permitido y se le niega lo demás", viaToken.status() === 200 && denied.status() === 403, `${viaToken.status()}/${denied.status()}`);

@@ -66,11 +66,24 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
+    environment:
+      LABSTOCK_SITE: ${LABSTOCK_SITE:-:80}
+      LABSTOCK_TLS: ${LABSTOCK_TLS:-off}
+      LABSTOCK_DEFAULT_SNI: ${LABSTOCK_DEFAULT_SNI:-localhost}
     ports:
       - "${LABSTOCK_PORT:-8080}:80"
+      - "${LABSTOCK_HTTPS_PORT:-8443}:443"
+    volumes:
+      # Autoridad certificadora interna y certificados emitidos (modo LABSTOCK_TLS=internal).
+      - caddy_data:/data
+      - caddy_config:/config
+      # Certificados propios de la institución (modo LABSTOCK_TLS=files): cert.pem y key.pem.
+      - ./certs:/certs:ro
     depends_on:
       backend: { condition: service_healthy }
 
 volumes:
   db_data:
   media_data:
+  caddy_data:
+  caddy_config:

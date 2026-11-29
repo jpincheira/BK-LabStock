@@ -8,3 +8,5 @@ __pycache__/
 backend/media/
 backend/staticfiles/
 e2e/screenshots/error.png
+certs/
+logs/

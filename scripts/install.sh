@@ -2,10 +2,9 @@
 # Instalación inicial en Linux (o WSL2). Puede ejecutarse varias veces: no sobrescribe .env ni borra datos.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-command -v docker >/dev/null || { echo "ERROR: Docker no está instalado. Vea https://docs.docker.com/engine/install/"; exit 1; }
-docker compose version >/dev/null 2>&1 || { echo "ERROR: falta el complemento Docker Compose v2."; exit 1; }
-docker info >/dev/null 2>&1 || { echo "ERROR: el servicio Docker no está en ejecución o su usuario no tiene permiso para usarlo."; exit 1; }
+source scripts/lib.sh
+require_docker
+command -v curl >/dev/null || fail "falta curl (sudo apt install curl)."
 
 rand() { head -c 96 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 if [ ! -f .env ]; then
@@ -17,28 +16,31 @@ else
   echo "Se conserva el archivo .env existente."
 fi
 
-PORT=$(grep -E '^LABSTOCK_PORT=' .env | cut -d= -f2)
-PORT=${PORT:-8080}
+require_env
+PORT=$(env_get LABSTOCK_PORT); PORT=${PORT:-8080}
+HTTPS_PORT=$(env_get LABSTOCK_HTTPS_PORT); HTTPS_PORT=${HTTPS_PORT:-8443}
 if ! docker compose ps --status running 2>/dev/null | grep -q web; then
-  if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
-    echo "ERROR: el puerto $PORT está ocupado. Cambie LABSTOCK_PORT en .env y vuelva a ejecutar."
-    exit 1
-  fi
+  for p in "$PORT" "$HTTPS_PORT"; do
+    if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then
+      fail "el puerto $p está ocupado. Cambie LABSTOCK_PORT o LABSTOCK_HTTPS_PORT en .env y vuelva a ejecutar."
+    fi
+  done
 fi
+mkdir -p certs
 
 # Carpeta de respaldos: debe poder escribirla el usuario del contenedor (uid 10001).
 mkdir -p backups
 chown 10001:10001 backups 2>/dev/null || chmod 777 backups
 
+info "Construyendo e iniciando los servicios (la primera vez tarda varios minutos)…"
 docker compose up -d --build
-echo "Esperando a que la aplicación responda…"
-for _ in $(seq 1 60); do
-  if curl -sf "http://127.0.0.1:$PORT/api/public-info/" >/dev/null 2>&1; then
-    echo "LabStock Manager está disponible en http://localhost:$PORT"
-    echo "Abra esa dirección para crear la cuenta del administrador (no existen credenciales predeterminadas)."
-    exit 0
-  fi
-  sleep 2
-done
-echo "ERROR: la aplicación no respondió. Revise los registros con: docker compose logs backend web"
-exit 1
+info "Esperando a que la aplicación responda…"
+wait_backend 300 || fail "la aplicación no respondió. Revise los registros con: docker compose logs backend web"
+SITE=$(env_get LABSTOCK_SITE)
+if [ "$(env_get LABSTOCK_TLS)" = "internal" ] || [ "$(env_get LABSTOCK_TLS)" = "files" ]; then
+  info "LabStock Manager está disponible en ${SITE%%,*}$([ "$HTTPS_PORT" != 443 ] && echo ":$HTTPS_PORT")"
+  [ "$(env_get LABSTOCK_TLS)" = "internal" ] && info "Instale en cada computador cliente el certificado raíz: ./scripts/export-ca.sh (vea docs/05_CONFIGURACION_RED.md)."
+else
+  info "LabStock Manager está disponible en http://localhost:$PORT"
+fi
+info "Abra esa dirección para crear la cuenta del administrador (no existen credenciales predeterminadas)."
