@@ -16,10 +16,21 @@ Al abrir la dirección del sistema por primera vez aparece **Configuración inic
 Pulse **Crear administrador y comenzar**. El asistente se ejecuta **una sola vez**: después queda desactivado y nadie
 puede usarlo para crear otro administrador. No existen usuarios ni contraseñas predeterminados.
 
-> Lo que el asistente aún no pide (secciones, ubicaciones, categorías, unidades, reglas de inventario,
-> respaldos) se configura enseguida desde los menús, como se describe abajo. El logotipo institucional,
-> la configuración de correo y la elección de idioma y moneda desde el asistente están pendientes
-> (vea `docs/ESTADO.md`).
+### Asistente de puesta en marcha
+
+Al entrar por primera vez como administrador se abre el **asistente de puesta en marcha**, con seis pasos
+que pueden omitirse y retomarse después desde los menús:
+
+1. **Institución:** nombre del laboratorio y del software, logotipo, color, idioma (español), moneda
+   principal y zona horaria.
+2. **Secciones:** las áreas con inventario propio (al menos una).
+3. **Correo:** servidor SMTP y envío de prueba (detalle en `10_CONFIGURACION_EMAIL`).
+4. **Respaldos:** estado del cifrado y de la copia externa, y un respaldo de prueba.
+5. **Datos iniciales:** enlace a la importación masiva o carga de **datos de demostración** (prefijo DEMO-).
+6. **Listo:** opción de iniciar el recorrido guiado.
+
+Ubicaciones, categorías, unidades y reglas de inventario se configuran como se describe abajo.
+Cada pantalla ofrece un **recorrido guiado** (botón de brújula de la barra superior).
 
 ## 4.2 Proteger la cuenta del administrador
 

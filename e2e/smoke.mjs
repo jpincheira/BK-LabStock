@@ -55,6 +55,17 @@ await shot("01-asistente");
 await page.click('button[type="submit"]');
 await page.getByRole("heading", { name: "Dashboard" }).waitFor();
 check("El asistente crea al administrador e inicia sesión", true);
+await page.getByRole("dialog", { name: "Asistente de puesta en marcha" }).waitFor();
+check("Se abre el asistente de puesta en marcha (institución, secciones, correo, respaldos, datos)", true);
+await shot("01b-puesta-en-marcha");
+await page.getByRole("button", { name: "Omitir asistente" }).click();
+await page.getByRole("dialog", { name: /Recorrido/ }).waitFor();
+check("Recorrido guiado de bienvenida para el usuario nuevo", true);
+await page.getByRole("button", { name: "Omitir", exact: true }).click();
+const csrf = async () => (await page.context().cookies()).find((c) => c.name === "csrftoken")?.value ?? "";
+const apiPut = async (path, data) => page.request.put(`${BASE}/api${path}`, { data, headers: { "X-CSRFToken": await csrf(), Referer: BASE + "/" } });
+// El resto del recorrido usa cuentas nuevas: se desactivan los recorridos para no tapar la pantalla.
+check("Personalización por API: desactivar recorridos", (await apiPut("/personalization/", { tours_enabled: false })).ok());
 
 if (SEED) execSync(SEED, { stdio: "inherit" });
 
@@ -479,6 +490,57 @@ await page.fill('input[name="code"]', totp(secret, 1));
 await page.click('button[type="submit"]');
 await page.getByText("Productos activos").waitFor();
 check("2FA: el inicio de sesión exige el código y lo acepta", true);
+
+// 12b. Personalización sin programar
+await page.goto(`${BASE}/personalizacion`);
+await page.getByRole("button", { name: "Nuevo campo" }).click();
+await page.getByLabel("Nombre visible").fill("Familia de reactivo");
+await page.getByLabel("Columna en listados").check();
+await page.getByLabel("Disponible en filtros").check();
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByText("familia_de_reactivo").waitFor();
+check("Personalización: crear un campo personalizado de producto", true);
+await shot("26-personalizacion-campos");
+await page.goto(`${BASE}/productos`);
+await page.getByRole("columnheader", { name: "Familia de reactivo" }).waitFor();
+await page.getByRole("button", { name: "Editar" }).first().click();
+await page.getByRole("dialog").getByLabel("Familia de reactivo").fill("PCR");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByRole("cell", { name: "PCR", exact: true }).first().waitFor();
+check("Campo personalizado: columna en el listado y valor guardado desde el formulario", true);
+await page.goto(`${BASE}/personalizacion?tab=terminologia`);
+await page.getByRole("button", { name: "Agregar término" }).click();
+await page.getByLabel("Término del sistema").fill("Reactivo");
+await page.getByLabel("Término propio").fill("Insumo");
+await page.getByRole("button", { name: "Guardar terminología" }).click();
+await page.getByRole("link", { name: "Catálogo de insumos" }).waitFor();
+check("Terminología: el menú usa los términos del laboratorio", true);
+check("Terminología: se restablece", (await apiPut("/personalization/", { terminology: {} })).ok());
+await page.goto(`${BASE}/personalizacion?tab=modulos`);
+await page.getByRole("button", { name: "Nuevo módulo" }).click();
+await page.getByLabel("Nombre").first().fill("Mantención de equipos");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByRole("link", { name: "Mantención de equipos" }).first().waitFor();
+await page.goto(`${BASE}/m/mantencion_de_equipos`);
+await page.getByRole("button", { name: "Nuevo registro" }).click();
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByRole("button", { name: "REG-00001" }).click();
+await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).nth(1).click();
+await page.getByText("Estado: Cerrado.").waitFor();
+check("Módulo propio: crear registro numerado y cambiar su estado", true);
+await shot("27-modulo-propio");
+await page.keyboard.press("Escape");
+await page.goto(`${BASE}/tableros`);
+await page.getByRole("button", { name: "Nuevo tablero" }).click();
+await page.getByLabel("Nombre").first().fill("Tablero E2E");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByRole("heading", { name: "Lotes con existencias" }).waitFor();
+await page.waitForTimeout(800);
+check("Tablero propio: indicador calculado", /\d/.test(await page.locator(".card", { hasText: "Lotes con existencias" }).first().innerText()));
+await shot("28-tablero");
+await page.goto(`${BASE}/historial-configuracion`);
+await page.getByRole("cell", { name: "Familia de reactivo v1" }).waitFor();
+check("Historial de configuración: registra los cambios con versión", true);
 
 // 13. Centro de ayuda
 await page.click('a[href="/consumos"]');

@@ -1,15 +1,15 @@
-# Registro de funcionalidades — LabStock Manager 0.5.0
+# Registro de funcionalidades — LabStock Manager 1.0.0
 
 Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que pasan.
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
-Pruebas: 72 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
-57 verificaciones en navegador (`e2e/smoke.mjs`). Con Docker Compose se verificó en la versión 0.5.0:
-construcción de las imágenes, arranque de los cinco servicios, tareas programadas en el contenedor
-`worker`, `backup.sh` y `restore.sh` (se modificaron datos y la restauración los devolvió al estado
-respaldado) y el recorrido de navegador completo contra los contenedores (57 de 57 verificaciones, por HTTPS con la
-autoridad interna; el navegador debe usar la misma zona horaria que el servidor, `TZ` en `.env`),
-`install.sh`, `healthcheck.sh`, `update.sh --local` y `export-ca.sh`.
+Pruebas: 105 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+67 verificaciones en navegador (`e2e/smoke.mjs`). En la versión 1.0.0 se reconstruyeron las imágenes de
+Docker Compose, se aplicaron las migraciones sobre una base vacía y se ejecutó el recorrido de navegador
+completo contra los contenedores (67 de 67). En la 0.5.0 se verificaron además `backup.sh` y
+`restore.sh`, las tareas programadas del contenedor `worker`, `install.sh`, `healthcheck.sh`,
+`update.sh --local` y `export-ca.sh` (el navegador debe usar la misma zona horaria que el servidor, `TZ`
+en `.env`).
 
 ## Verificado
 
@@ -38,6 +38,12 @@ autoridad interna; el navegador debe usar la misma zona horaria que el servidor,
 | Respaldos | Automático diario (hora configurable) y manual; base de datos y adjuntos; verificación, SHA-256, retención, registro en la aplicación y notificación de fallos; `restore.sh` con verificación, confirmación y respaldo previo |
 | API | Tokens con permisos limitados (solo se guarda su huella; revocables; con vencimiento opcional); no alcanzan usuarios, configuración ni respaldos |
 | Dashboard | Indicadores y gráficos calculados de la base de datos; filtros por sección y categoría persistentes |
+| Correo | SMTP configurable desde la aplicación con prueba de envío; alertas por correo según preferencia de cada usuario; resúmenes diarios y semanales; informes programados; envío de órdenes de compra al proveedor |
+| Inventario (fase 3) | Anticipación de vencimiento por producto, categoría o sección; unidades alternativas (caja, pack) con conversión al ingresar y consumir; plantillas de etiqueta editables; conteos cíclicos programados; devolución de transferencias en tránsito; alerta de consumo inusual |
+| Calidad y compras (fase 4) | Formularios de evaluación por tipo de reactivo; evaluación de proveedores; cotizaciones y comparación de precios; adjuntos (facturas, guías, certificados); autorización obligatoria de sobre-recepción; tipos de cambio |
+| Datos y respaldos (fase 5) | Importación de usuarios y de lotes sin stock; estacionalidad en la predicción; consumo por equipo o metodología; respaldos cifrados (AES-256-GCM) y copia externa verificada |
+| Personalización | Campos personalizados en 13 entidades (28 tipos: fórmulas, listas, relaciones, tablas, autonumeración, condiciones de visibilidad y obligatoriedad, permisos por campo), con columnas, filtros, informes, etiquetas, importación y API; diseño de formularios; módulos propios con estados, transiciones, numeración, adjuntos y permisos; automatizaciones (eventos y programadas: avisar, correo, solicitud de compra, webhook con lista permitida, tarea, cambiar estado o campo) con prueba en seco; tareas; tableros e informes diseñados por el usuario; terminología; menú; tema; ajustes por sección; vistas guardadas y columnas por usuario; permisos individuales; historial de configuración con comparación y restauración; exportación e importación de la configuración |
+| Puesta en marcha | Asistente para el primer administrador (institución, logotipo, idioma, moneda, secciones, correo, respaldos, datos de demostración); recorrido de bienvenida y recorridos por pantalla, desactivables |
 | Interfaz | Español, modo claro y oscuro, menú lateral contraíble, colores semánticos con icono y texto, filtros persistentes, paginación |
 | Configuración | Nombre del laboratorio y del software, color institucional, estrategia de rotación, anticipación de vencimiento, ventana anti-duplicados |
 | Despliegue | Docker Compose (PostgreSQL, Redis, backend, worker, Caddy); `install.sh` repetible con claves aleatorias; `start.sh`, `stop.sh`, `backup.sh`, `restore.sh`, `healthcheck.sh`, `update.sh` (respaldo verificado y reversión), `export-ca.sh`; registro en `logs/scripts.log`; datos de demostración (`seed_demo`); esquema OpenAPI en `/api/schema/` |
@@ -66,17 +72,8 @@ autoridad interna; el navegador debe usar la misma zona horaria que el servidor,
 
 ## Pendiente
 
-- **Fase 3 (resto):** envío de alertas por correo y resúmenes periódicos; anticipación de vencimiento por
-  producto, categoría o sección; conversiones entre unidades; plantillas de etiqueta editables; conteos
-  cíclicos programados; devolución de una transferencia en tránsito; alerta de consumo inusual.
-- **Fase 4 (resto):** formularios de evaluación configurables por tipo de reactivo; evaluación de
-  proveedores; cotizaciones y comparación de precios; adjuntar facturas y guías; envío de órdenes por
-  correo; autorización obligatoria cuando se recibe más de lo ordenado (hoy solo advierte).
-- **Fase 5 (resto):** todo el motor de personalización de la sección 36 (campos, formularios, módulos,
-  dashboards e informes configurables, flujos, automatizaciones, terminología); programación y envío de
-  informes por correo; importación de usuarios y de lotes sin stock; adjuntos e imágenes; tipos de cambio;
-  estacionalidad en la predicción; consumo por equipo o metodología; copia de respaldos fuera del servidor
-  y su cifrado (hoy quedan en la carpeta `backups` del servidor: cópiela a otro medio).
-- **Fase 6 (resto):** recorridos guiados y asistentes de configuración dentro del centro de ayuda; asistente
-  inicial completo de la sección 37.7 (logotipo, idioma, moneda, secciones, correo, respaldos); prueba de los
-  scripts PowerShell en Windows; prueba de penetración externa.
+- Prueba de los scripts PowerShell en un Windows real.
+- Prueba de penetración externa.
+- Interfaz en inglés (la opción de idioma existe, pero hoy solo hay textos en español).
+- Correo con OAuth (Microsoft 365 o Google sin contraseña de aplicación); hoy se usa SMTP con usuario y contraseña.
+- `/api/docs/` sin Internet: Swagger UI carga sus recursos desde Internet.

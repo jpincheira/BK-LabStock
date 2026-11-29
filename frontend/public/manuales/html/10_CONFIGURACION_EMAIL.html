@@ -8,13 +8,14 @@ blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;paddin
 .pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
 @media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
 </style></head><body><h1 id="10-correo-electrónico">10. Correo electrónico</h1>
-<h2 id="estado-actual">Estado actual</h2>
-<p><strong>El envío de correos aún no está implementado</strong> en LabStock 0.5.0. Las alertas (vencimientos, stock
-bajo, lotes bloqueados, transferencias, reactivos abiertos) se entregan hoy en el <strong>centro de
-notificaciones</strong> de la aplicación (campana), a cada persona con acceso a la sección.</p>
-<p>No configure credenciales de correo en <code>.env</code>: ninguna variable SMTP es leída todavía.</p>
-<h2 id="lo-que-incluirá-planificado">Lo que incluirá (planificado)</h2>
-<p>Según la especificación (sección 37.14), la configuración SMTP contemplará:</p>
+<p>LabStock envía por correo las alertas, un resumen semanal de consumo, los informes (a pedido o
+programados), las órdenes de compra a los proveedores y los mensajes de las automatizaciones. Todo envío
+queda en el <strong>registro de correos</strong> (Configuración → Correo electrónico), con su resultado y el error si
+falló. Si el correo no está configurado, el sistema sigue funcionando: las alertas se entregan en el
+centro de notificaciones (campana).</p>
+<h2 id="101-configurar-el-servidor-smtp">10.1 Configurar el servidor SMTP</h2>
+<p>Configuración → <strong>Correo electrónico</strong> (permiso <code>settings.manage</code>). También se ofrece en el asistente de
+puesta en marcha.</p>
 <table>
 <thead>
 <tr>
@@ -25,35 +26,104 @@ notificaciones</strong> de la aplicación (campana), a cada persona con acceso a
 <tbody>
 <tr>
 <td>Servidor y puerto</td>
-<td>Gmail/Google Workspace <code>smtp.gmail.com:587</code>; Microsoft 365/Outlook <code>smtp.office365.com:587</code>; servidor institucional</td>
+<td>Google Workspace / Gmail <code>smtp.gmail.com</code>, 587 · Microsoft 365 <code>smtp.office365.com</code>, 587 · servidor institucional</td>
 </tr>
 <tr>
-<td>Cifrado</td>
-<td>STARTTLS (587) o TLS implícito (465)</td>
+<td>Seguridad</td>
+<td><strong>STARTTLS</strong> (puerto 587), <strong>SSL/TLS</strong> (puerto 465) o ninguna (solo en redes internas confiables)</td>
 </tr>
 <tr>
-<td>Autenticación</td>
-<td>Usuario y <strong>contraseña de aplicación</strong> (Gmail con verificación en 2 pasos; Microsoft 365 si la organización lo permite); OAuth cuando corresponda</td>
+<td>Usuario y contraseña</td>
+<td>Para Gmail con verificación en dos pasos use una <strong>contraseña de aplicación</strong>. En Microsoft 365 el administrador debe permitir «SMTP AUTH» para el buzón</td>
 </tr>
 <tr>
 <td>Remitente</td>
-<td>p. ej. <code>inventario@bklab.cl</code></td>
-</tr>
-<tr>
-<td>Destinatarios</td>
-<td>Por sección y por tipo de alerta; grupos de distribución</td>
-</tr>
-<tr>
-<td>Plantillas</td>
-<td>Vencimientos, stock mínimo, resúmenes de consumo</td>
+<td>p. ej. <code>inventario@bklab.cl</code> y el nombre visible «Inventario BK»</td>
 </tr>
 </tbody>
 </table>
-<p>La contraseña SMTP se guardará cifrada y nunca aparecerá en registros. Habrá un botón de envío de
-prueba y un registro de errores de envío. Este documento se completará con capturas y pasos exactos
-cuando la función esté disponible.</p>
-<h2 id="mientras-tanto">Mientras tanto</h2>
-<ul>
-<li>Revise la campana a diario (o encargue a una persona por sección).</li>
-<li>Exporte informes (vencimientos, bajo mínimo) a PDF o Excel y envíelos con su correo habitual.</li>
-</ul><p class="pie">LabStock Manager 0.5.0 · 10. Correo electrónico</p></body></html>
+<ol>
+<li>Complete los datos y marque <strong>Activar el envío</strong>.</li>
+<li>Pulse <strong>Guardar</strong> y luego <strong>Enviar prueba</strong> (a su propio correo o a la dirección que indique).</li>
+<li>Revise el resultado en el registro de correos.</li>
+</ol>
+<p>La contraseña se guarda <strong>cifrada</strong> (con una clave derivada de <code>SECRET_KEY</code>) y nunca se vuelve a mostrar
+ni aparece en los registros. Para cambiarla, escriba la nueva; para quitarla, use «Borrar contraseña».</p>
+<blockquote>
+<p>Si cambia <code>SECRET_KEY</code> en <code>.env</code>, la contraseña guardada deja de poder descifrarse: vuelva a escribirla.</p>
+</blockquote>
+<h2 id="102-qué-se-envía-y-a-quién">10.2 Qué se envía y a quién</h2>
+<table>
+<thead>
+<tr>
+<th>Envío</th>
+<th>Destinatarios</th>
+<th>Cuándo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alertas (vencimientos, stock bajo, lotes bloqueados, transferencias, reactivos abiertos, consumo inusual)</td>
+<td>Cada usuario que lo elija en <strong>Seguridad de la cuenta → Correo</strong>: al generarse (revisión cada hora) o un resumen diario</td>
+<td>Cada hora, a los 5 minutos; el resumen a la hora definida en Configuración</td>
+</tr>
+<tr>
+<td>Alertas de una sección</td>
+<td>Correos de <strong>Catálogo → Secciones → Correos para alertas</strong> (p. ej. un grupo de distribución)</td>
+<td>Cada hora</td>
+</tr>
+<tr>
+<td>Resumen semanal de consumo</td>
+<td>Usuarios que lo activen</td>
+<td>Lunes</td>
+</tr>
+<tr>
+<td>Informe a pedido</td>
+<td>Quien lo indique en <strong>Informes → Enviar por correo</strong></td>
+<td>Inmediato</td>
+</tr>
+<tr>
+<td>Informe programado</td>
+<td>Destinatarios de la programación (Informes → Programar)</td>
+<td>Diario, semanal o mensual a la hora elegida</td>
+</tr>
+<tr>
+<td>Orden de compra</td>
+<td>Correo del proveedor (editable) con el PDF adjunto</td>
+<td>Desde la orden, botón <strong>Enviar por correo</strong></td>
+</tr>
+<tr>
+<td>Automatizaciones</td>
+<td>Roles, usuarios, responsables de sección y correos que defina la regla</td>
+<td>Según la regla (ver 11.5)</td>
+</tr>
+</tbody>
+</table>
+<p>Un administrador puede fijar las preferencias de alertas de cada usuario en <strong>Usuarios y permisos</strong>.</p>
+<h2 id="103-problemas-frecuentes">10.3 Problemas frecuentes</h2>
+<table>
+<thead>
+<tr>
+<th>Mensaje</th>
+<th>Causa probable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>«Authentication failed» / 535</td>
+<td>Usuario o contraseña incorrectos; en Gmail falta la contraseña de aplicación</td>
+</tr>
+<tr>
+<td>«Connection refused» o tiempo agotado</td>
+<td>Puerto bloqueado por el firewall; pruebe 587 con STARTTLS</td>
+</tr>
+<tr>
+<td>«SSL: WRONG_VERSION_NUMBER»</td>
+<td>Seguridad no coincide con el puerto (SSL en 587 o STARTTLS en 465)</td>
+</tr>
+<tr>
+<td>Llega a spam</td>
+<td>Pida al área de TI que autorice el servidor en SPF/DKIM del dominio del remitente</td>
+</tr>
+</tbody>
+</table><p class="pie">LabStock Manager 1.0.0 · 10. Correo electrónico</p></body></html>

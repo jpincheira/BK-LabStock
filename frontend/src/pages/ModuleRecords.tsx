@@ -107,7 +107,7 @@ export default function ModuleRecords() {
               </details>
             )}
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={close}>Cerrar</Button>
+              <Button variant="secondary" onClick={close}>Cancelar</Button>
               {m.can.manage && <Button onClick={() => save.mutate()} disabled={save.isPending}>Guardar</Button>}
             </div>
           </div>

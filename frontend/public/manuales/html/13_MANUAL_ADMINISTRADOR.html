@@ -54,6 +54,14 @@ blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;paddin
 <td><a href="08_CODIGOS_DE_BARRAS.html">08</a>, <a href="09_IMPRESION_ETIQUETAS.html">09</a></td>
 </tr>
 <tr>
+<td>Correo y alertas por correo</td>
+<td><a href="10_CONFIGURACION_EMAIL.html">10</a></td>
+</tr>
+<tr>
+<td>Campos, módulos, automatizaciones, tableros, terminología</td>
+<td><a href="11_PERSONALIZACION.html">11</a></td>
+</tr>
+<tr>
 <td>Respaldos y restauración</td>
 <td><a href="14_RESPALDOS_Y_RESTAURACION.html">14</a></td>
 </tr>
@@ -223,10 +231,24 @@ contraseña de la base de datos. Tras modificarlo, aplique con <code>start.sh</c
 <td>Hora local del respaldo diario; <code>-1</code> lo desactiva</td>
 <td><code>2</code></td>
 </tr>
+<tr>
+<td><code>BACKUP_PASSPHRASE</code></td>
+<td>No</td>
+<td><strong>Sí</strong></td>
+<td>Cifra los respaldos (AES-256-GCM). Guárdela también fuera del servidor: sin ella no se restauran</td>
+<td>vacía (sin cifrar)</td>
+</tr>
+<tr>
+<td><code>BACKUP_OFFSITE_DIR</code></td>
+<td>No</td>
+<td>No</td>
+<td>Carpeta montada (disco externo, recurso de red) donde se copia y verifica cada respaldo</td>
+<td>vacía</td>
+</tr>
 </tbody>
 </table>
 <p>Idioma (español de Chile), moneda principal (CLP), monedas secundarias (USD, EUR) y formato de fecha
-(DD-MM-AAAA) vienen configurados en la aplicación. No hay variables de correo todavía (<a href="10_CONFIGURACION_EMAIL.html">10</a>).
+(DD-MM-AAAA) vienen configurados en la aplicación. El correo se configura desde la aplicación, no en <code>.env</code> (<a href="10_CONFIGURACION_EMAIL.html">10</a>).
 Redis y los directorios de almacenamiento se definen en <code>docker-compose.yml</code> y no necesitan cambios.</p>
 <h2 id="134-comandos-útiles">13.4 Comandos útiles</h2>
 <p>Terminal de Linux (o PowerShell en Windows), en la carpeta del programa:</p>
@@ -276,4 +298,4 @@ Redis y los directorios de almacenamiento se definen en <code>docker-compose.yml
 <li>Copie los respaldos fuera del servidor (regla 3-2-1, <a href="14_RESPALDOS_Y_RESTAURACION.html">14</a>).</li>
 <li>Pruebe una restauración al menos cada seis meses en una instalación de pruebas.</li>
 <li>Antes de cada actualización, lea <code>docs/CAMBIOS.md</code>.</li>
-</ul><p class="pie">LabStock Manager 0.5.0 · 13. Manual del administrador</p></body></html>
+</ul><p class="pie">LabStock Manager 1.0.0 · 13. Manual del administrador</p></body></html>

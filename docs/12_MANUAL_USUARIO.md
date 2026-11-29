@@ -161,3 +161,14 @@ La campana (arriba a la derecha) muestra cuántas hay sin leer. **Operación →
 vencidos y por vencer, stock bajo o agotado, lotes sin liberar o bloqueados con stock, transferencias
 pendientes y reactivos abiertos por vencer. Se generan cada hora, sin repetirse, para las personas con
 acceso a la sección. **Marcar leída** cuando las haya atendido.
+
+## 12.18 Tareas, tableros y vistas guardadas
+
+- **Operación → Tareas** reúne lo que le asignaron (a mano o por una automatización). **Completar** la
+  cierra; **Reabrir** la devuelve a pendientes. Puede crear tareas para usted.
+- **Operación → Mis tableros** muestra los tableros que diseñó usted o que compartió el laboratorio
+  ([11.7](11_PERSONALIZACION.md#117-tableros)).
+- En los listados, **Columnas** elige qué columnas ver y **Vistas** guarda una combinación de filtros con un
+  nombre para volver a ella ([11.10](11_PERSONALIZACION.md#1110-vistas-guardadas-y-columnas)).
+- Si el laboratorio agregó campos o módulos propios, aparecen en los formularios y en el grupo **Módulos**
+  del menú. El botón con la brújula (arriba) repite el recorrido guiado de la pantalla.

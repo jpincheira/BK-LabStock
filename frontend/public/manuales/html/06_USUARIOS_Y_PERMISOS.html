@@ -106,8 +106,16 @@ uno a uno, agrupados por módulo. Ejemplos:</p>
 </ul>
 <h2 id="65-restricción-por-sección">6.5 Restricción por sección</h2>
 <p>Un usuario sin <em>Acceso a todas las secciones</em> solo ve existencias, lotes, movimientos, transferencias e
-informes de sus secciones, y no puede operar sobre otras. La restricción por ubicación, por campo y por
-registro está pendiente (motor de personalización, <code>docs/ESTADO.md</code>).</p>
+informes de sus secciones, y no puede operar sobre otras.</p>
+<p><strong>Permisos individuales.</strong> En la ficha del usuario, <em>Permisos adicionales</em> agrega permisos sin crear un
+rol nuevo y <em>Permisos revocados</em> quita permisos que sus roles otorgan (p. ej. un supervisor que no debe
+revertir movimientos). Ambos quedan en la auditoría.</p>
+<p><strong>Restricción por campo.</strong> Cada campo personalizado puede exigir un permiso para verlo y otro para
+editarlo (11.2). <strong>Módulos personalizados:</strong> cada módulo agrega tres permisos («Ver registros», «Crear y
+editar registros», «Cambiar estados con aprobación») en el grupo <em>Módulos personalizados</em> del editor de
+roles. <strong>Personalización:</strong> <code>custom.manage</code> configura campos, formularios, módulos, automatizaciones y
+apariencia; <code>custom.design</code> crea informes y tableros compartidos; <code>custom.history</code> ve y restaura versiones
+de la configuración; <code>tasks.view</code> permite ver y completar tareas.</p>
 <h2 id="66-verificación-en-dos-pasos">6.6 Verificación en dos pasos</h2>
 <p>Además de la contraseña, pide un código de 6 dígitos que genera una aplicación del teléfono (TOTP,
 estándar RFC 6238). Funciona sin Internet en el servidor.</p>
@@ -142,4 +150,4 @@ borrarse, ni siquiera por SQL.</p>
 <p>Para restablecer además su verificación en dos pasos:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>backend<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>shell<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from apps.accounts.models import User; from apps.accounts.views import disable_2fa; disable_2fa(User.objects.get(username='&lt;usuario&gt;'))"</span>
 </code></pre></div>
-<p>Quien puede ejecutar comandos en el servidor tiene control total del sistema: proteja el acceso al servidor.</p><p class="pie">LabStock Manager 0.5.0 · 06. Usuarios, roles y permisos</p></body></html>
+<p>Quien puede ejecutar comandos en el servidor tiene control total del sistema: proteja el acceso al servidor.</p><p class="pie">LabStock Manager 1.0.0 · 06. Usuarios, roles y permisos</p></body></html>

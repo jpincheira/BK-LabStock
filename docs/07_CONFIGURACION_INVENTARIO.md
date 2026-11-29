@@ -23,8 +23,9 @@ el de la ubicación, el sistema advierte. Cada ubicación puede tener su etiquet
 - **Motivos de egreso**: los que se eligen al consumir o dar de baja. Los usados en movimientos históricos
   se desactivan, no se eliminan.
 
-Las conversiones entre unidades (p. ej. caja de 10 kits) están pendientes; registre el stock en la
-unidad en que se consume y anote la presentación en *Unidades por caja o kit*.
+**Conversiones entre unidades.** En la ficha del producto, *Unidades alternativas* define equivalencias con
+la unidad base (p. ej. 1 caja = 10 kits). Al ingresar o consumir puede elegirse la unidad alternativa y el
+sistema convierte a la unidad base; el stock y los movimientos siempre se guardan en la unidad base.
 
 ## 7.4 Proveedores
 

@@ -25,6 +25,8 @@ Navegadores ──HTTP/HTTPS──▶ web (Caddy) ──/api──▶ backend (D
 | Usuarios, roles, 2FA, auditoría de accesos | [06](06_USUARIOS_Y_PERMISOS.md) |
 | Catálogos e inventario inicial, importación | [07](07_CONFIGURACION_INVENTARIO.md) |
 | Lectores y etiquetas | [08](08_CODIGOS_DE_BARRAS.md), [09](09_IMPRESION_ETIQUETAS.md) |
+| Correo y alertas por correo | [10](10_CONFIGURACION_EMAIL.md) |
+| Campos, módulos, automatizaciones, tableros, terminología | [11](11_PERSONALIZACION.md) |
 | Respaldos y restauración | [14](14_RESPALDOS_Y_RESTAURACION.md) |
 | Actualizaciones | [15](15_ACTUALIZACIONES.md) |
 | Problemas | [16](16_RESOLUCION_DE_PROBLEMAS.md) |
@@ -58,9 +60,11 @@ contraseña de la base de datos. Tras modificarlo, aplique con `start.sh`/`start
 | `PASSWORD_MIN_LENGTH` | No | No | Largo mínimo de contraseñas | `10` |
 | `GUNICORN_WORKERS` | No | No | Procesos del backend (≈ 2 × núcleos + 1) | `3` |
 | `BACKUP_HOUR` | No | No | Hora local del respaldo diario; `-1` lo desactiva | `2` |
+| `BACKUP_PASSPHRASE` | No | **Sí** | Cifra los respaldos (AES-256-GCM). Guárdela también fuera del servidor: sin ella no se restauran | vacía (sin cifrar) |
+| `BACKUP_OFFSITE_DIR` | No | No | Carpeta montada (disco externo, recurso de red) donde se copia y verifica cada respaldo | vacía |
 
 Idioma (español de Chile), moneda principal (CLP), monedas secundarias (USD, EUR) y formato de fecha
-(DD-MM-AAAA) vienen configurados en la aplicación. No hay variables de correo todavía ([10](10_CONFIGURACION_EMAIL.md)).
+(DD-MM-AAAA) vienen configurados en la aplicación. El correo se configura desde la aplicación, no en `.env` ([10](10_CONFIGURACION_EMAIL.md)).
 Redis y los directorios de almacenamiento se definen en `docker-compose.yml` y no necesitan cambios.
 
 ## 13.4 Comandos útiles

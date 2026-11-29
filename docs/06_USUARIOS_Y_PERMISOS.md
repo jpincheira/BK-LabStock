@@ -57,8 +57,18 @@ Permisos sensibles:
 ## 6.5 Restricción por sección
 
 Un usuario sin *Acceso a todas las secciones* solo ve existencias, lotes, movimientos, transferencias e
-informes de sus secciones, y no puede operar sobre otras. La restricción por ubicación, por campo y por
-registro está pendiente (motor de personalización, `docs/ESTADO.md`).
+informes de sus secciones, y no puede operar sobre otras.
+
+**Permisos individuales.** En la ficha del usuario, *Permisos adicionales* agrega permisos sin crear un
+rol nuevo y *Permisos revocados* quita permisos que sus roles otorgan (p. ej. un supervisor que no debe
+revertir movimientos). Ambos quedan en la auditoría.
+
+**Restricción por campo.** Cada campo personalizado puede exigir un permiso para verlo y otro para
+editarlo (11.2). **Módulos personalizados:** cada módulo agrega tres permisos («Ver registros», «Crear y
+editar registros», «Cambiar estados con aprobación») en el grupo *Módulos personalizados* del editor de
+roles. **Personalización:** `custom.manage` configura campos, formularios, módulos, automatizaciones y
+apariencia; `custom.design` crea informes y tableros compartidos; `custom.history` ve y restaura versiones
+de la configuración; `tasks.view` permite ver y completar tareas.
 
 ## 6.6 Verificación en dos pasos
 

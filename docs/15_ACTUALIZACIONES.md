@@ -6,7 +6,7 @@ de datos se aplican automáticamente al iniciar la nueva versión.
 
 ## 15.1 Antes de actualizar
 
-1. **Versión instalada:** aparece en la pantalla de acceso («Versión 0.5.0») y en el centro de ayuda.
+1. **Versión instalada:** aparece en la pantalla de acceso («Versión 1.0.0») y en el centro de ayuda.
 2. **Notas de la versión:** lea `docs/CAMBIOS.md` de la versión nueva, en especial «Cambios que requieren
    acción».
 3. **Compatibilidad:** Docker 24+ y Compose v2 siguen siendo suficientes salvo que las notas indiquen otra cosa.

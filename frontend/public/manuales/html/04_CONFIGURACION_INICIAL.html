@@ -53,12 +53,20 @@ blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;paddin
 </table>
 <p>Pulse <strong>Crear administrador y comenzar</strong>. El asistente se ejecuta <strong>una sola vez</strong>: después queda desactivado y nadie
 puede usarlo para crear otro administrador. No existen usuarios ni contraseñas predeterminados.</p>
-<blockquote>
-<p>Lo que el asistente aún no pide (secciones, ubicaciones, categorías, unidades, reglas de inventario,
-respaldos) se configura enseguida desde los menús, como se describe abajo. El logotipo institucional,
-la configuración de correo y la elección de idioma y moneda desde el asistente están pendientes
-(vea <code>docs/ESTADO.md</code>).</p>
-</blockquote>
+<h3 id="asistente-de-puesta-en-marcha">Asistente de puesta en marcha</h3>
+<p>Al entrar por primera vez como administrador se abre el <strong>asistente de puesta en marcha</strong>, con seis pasos
+que pueden omitirse y retomarse después desde los menús:</p>
+<ol>
+<li><strong>Institución:</strong> nombre del laboratorio y del software, logotipo, color, idioma (español), moneda
+   principal y zona horaria.</li>
+<li><strong>Secciones:</strong> las áreas con inventario propio (al menos una).</li>
+<li><strong>Correo:</strong> servidor SMTP y envío de prueba (detalle en <code>10_CONFIGURACION_EMAIL</code>).</li>
+<li><strong>Respaldos:</strong> estado del cifrado y de la copia externa, y un respaldo de prueba.</li>
+<li><strong>Datos iniciales:</strong> enlace a la importación masiva o carga de <strong>datos de demostración</strong> (prefijo DEMO-).</li>
+<li><strong>Listo:</strong> opción de iniciar el recorrido guiado.</li>
+</ol>
+<p>Ubicaciones, categorías, unidades y reglas de inventario se configuran como se describe abajo.
+Cada pantalla ofrece un <strong>recorrido guiado</strong> (botón de brújula de la barra superior).</p>
 <h2 id="42-proteger-la-cuenta-del-administrador">4.2 Proteger la cuenta del administrador</h2>
 <ol>
 <li>Pulse el icono de <strong>escudo</strong> junto a su nombre (arriba a la derecha) → <strong>Configurar</strong>.</li>
@@ -143,4 +151,4 @@ la configuración de correo y la elección de idioma y moneda desde el asistente
 </code></pre></div>
 <p>Crea secciones, ubicaciones, 7 productos con lotes (uno vencido y uno sin liberar) y movimientos. El
 usuario <code>operador.demo</code> queda inactivo y sin contraseña. <strong>No cargue datos de demostración en la
-instalación de producción</strong>: se mezclarían con los datos reales.</p><p class="pie">LabStock Manager 0.5.0 · 04. Configuración inicial</p></body></html>
+instalación de producción</strong>: se mezclarían con los datos reales.</p><p class="pie">LabStock Manager 1.0.0 · 04. Configuración inicial</p></body></html>

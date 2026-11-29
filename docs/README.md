@@ -1,7 +1,7 @@
 # Documentación de LabStock Manager
 
 Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y dentro de la aplicación
-(menú **Ayuda**). Corresponde a la versión **0.5.0**.
+(menú **Ayuda**). Corresponde a la versión **1.0.0**.
 
 | Documento | Para quién |
 |---|---|

@@ -76,11 +76,11 @@ export const CONTEXT_HELP: Record<string, string> = {
   "/auditoria": "06_USUARIOS_Y_PERMISOS#67-registros-de-acceso",
   "/configuracion": "04_CONFIGURACION_INICIAL#43-configuración-institucional",
   "/seguridad": "06_USUARIOS_Y_PERMISOS#66-verificación-en-dos-pasos",
-  "/personalizacion": "16_PERSONALIZACION",
-  "/historial-configuracion": "16_PERSONALIZACION#169-historial-de-cambios-exportación-e-importación",
-  "/disenar-informes": "16_PERSONALIZACION#166-diseñador-de-informes",
-  "/tableros": "16_PERSONALIZACION#167-tableros",
-  "/tareas": "16_PERSONALIZACION#165-automatizaciones-y-tareas",
+  "/personalizacion": "11_PERSONALIZACION",
+  "/historial-configuracion": "11_PERSONALIZACION#119-historial-de-cambios-exportación-e-importación",
+  "/disenar-informes": "11_PERSONALIZACION#116-diseñador-de-informes",
+  "/tableros": "11_PERSONALIZACION#117-tableros",
+  "/tareas": "11_PERSONALIZACION#115-automatizaciones-y-tareas",
 };
 
 /** Rutas que no pueden desactivarse desde la personalización. */

@@ -49,7 +49,10 @@ Genere con **Hoja A4** marcado e imprima al 100 %, sin márgenes adicionales del
 4. Si salen dos etiquetas por cada una o una en blanco: el tamaño de papel del controlador no coincide
    con la etiqueta, o falta calibrar el sensor de separación.
 
-## 9.5 Pendiente
+## 9.5 Plantillas de etiqueta
 
-Las plantillas de etiqueta editables (elegir campos, márgenes y disposición) están pendientes; hoy el
-diseño es fijo y se adapta al tamaño elegido.
+Catálogo → Categorías y listas → **Plantillas de etiqueta**: tamaño en milímetros, hoja A4 o rollo
+térmico, QR y/o código de barras lineal, tamaño de letra, texto superior (p. ej. el nombre del
+laboratorio) y los datos impresos, en el orden elegido. Además de los datos del lote (vencimiento,
+referencia, proveedor, estado…) pueden imprimirse los **campos personalizados** marcados «En etiquetas»
+(11.2). La plantilla predeterminada se propone al imprimir; puede elegirse otra en el diálogo.

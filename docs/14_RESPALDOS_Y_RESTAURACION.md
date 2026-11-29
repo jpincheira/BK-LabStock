@@ -67,8 +67,28 @@ gpg --symmetric --cipher-algo AES256 -o labstock-AAAAMMDD.dump.gpg backups/labst
 # descifrar:  gpg -o labstock.dump -d labstock-AAAAMMDD.dump.gpg
 ```
 
-En Windows puede usar 7-Zip con cifrado AES-256 o BitLocker To Go en el disco externo. El cifrado y la
-copia automáticos desde la aplicación están pendientes.
+En Windows puede usar 7-Zip con cifrado AES-256 o BitLocker To Go en el disco externo.
+
+### Cifrado y copia externa automáticos (recomendado)
+
+La aplicación puede cifrar cada respaldo y copiarlo a otro disco sin intervención:
+
+| Variable de `.env` | Efecto |
+|---|---|
+| `BACKUP_PASSPHRASE` | Frase de paso (mínimo 12 caracteres). Cada respaldo se cifra con AES-256-GCM (clave derivada con scrypt) y queda como `….dump.enc`; el archivo sin cifrar se elimina. |
+| `BACKUP_OFFSITE_DIR` | Carpeta del servidor donde está montado un NAS, recurso de red o disco externo. Cada respaldo se copia allí y se verifica su SHA-256. |
+
+Después de editar `.env`, reinicie con `scripts/start.sh` (o `start.ps1`). En Configuración → Respaldos
+se indica si el cifrado y la copia externa están activos, y cada fila muestra el resultado de la copia
+externa. Si la copia falla, el respaldo local se conserva y los administradores reciben una notificación.
+
+> **Guarde la frase de paso fuera del servidor** (caja fuerte, gestor de contraseñas institucional).
+> Sin ella, los respaldos cifrados no pueden restaurarse. Cambiarla no afecta a los respaldos ya
+> hechos: conserve también la anterior mientras existan respaldos cifrados con ella.
+
+`restore.sh` y `restore.ps1` reconocen los archivos `.enc` y piden la frase (o la toman de
+`BACKUP_PASSPHRASE`). Para descifrar manualmente:
+`docker compose exec backend python manage.py backup_decrypt /backups/labstock-….dump.enc /backups/labstock.dump`.
 
 ## 14.5 Verificar un respaldo
 

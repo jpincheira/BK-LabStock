@@ -70,8 +70,38 @@ un lugar seguro:</p>
 <div class="highlight"><pre><span></span><code>gpg<span class="w"> </span>--symmetric<span class="w"> </span>--cipher-algo<span class="w"> </span>AES256<span class="w"> </span>-o<span class="w"> </span>labstock-AAAAMMDD.dump.gpg<span class="w"> </span>backups/labstock-AAAAMMDD-….dump
 <span class="c1"># descifrar:  gpg -o labstock.dump -d labstock-AAAAMMDD.dump.gpg</span>
 </code></pre></div>
-<p>En Windows puede usar 7-Zip con cifrado AES-256 o BitLocker To Go en el disco externo. El cifrado y la
-copia automáticos desde la aplicación están pendientes.</p>
+<p>En Windows puede usar 7-Zip con cifrado AES-256 o BitLocker To Go en el disco externo.</p>
+<h3 id="cifrado-y-copia-externa-automáticos-recomendado">Cifrado y copia externa automáticos (recomendado)</h3>
+<p>La aplicación puede cifrar cada respaldo y copiarlo a otro disco sin intervención:</p>
+<table>
+<thead>
+<tr>
+<th>Variable de <code>.env</code></th>
+<th>Efecto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BACKUP_PASSPHRASE</code></td>
+<td>Frase de paso (mínimo 12 caracteres). Cada respaldo se cifra con AES-256-GCM (clave derivada con scrypt) y queda como <code>….dump.enc</code>; el archivo sin cifrar se elimina.</td>
+</tr>
+<tr>
+<td><code>BACKUP_OFFSITE_DIR</code></td>
+<td>Carpeta del servidor donde está montado un NAS, recurso de red o disco externo. Cada respaldo se copia allí y se verifica su SHA-256.</td>
+</tr>
+</tbody>
+</table>
+<p>Después de editar <code>.env</code>, reinicie con <code>scripts/start.sh</code> (o <code>start.ps1</code>). En Configuración → Respaldos
+se indica si el cifrado y la copia externa están activos, y cada fila muestra el resultado de la copia
+externa. Si la copia falla, el respaldo local se conserva y los administradores reciben una notificación.</p>
+<blockquote>
+<p><strong>Guarde la frase de paso fuera del servidor</strong> (caja fuerte, gestor de contraseñas institucional).
+Sin ella, los respaldos cifrados no pueden restaurarse. Cambiarla no afecta a los respaldos ya
+hechos: conserve también la anterior mientras existan respaldos cifrados con ella.</p>
+</blockquote>
+<p><code>restore.sh</code> y <code>restore.ps1</code> reconocen los archivos <code>.enc</code> y piden la frase (o la toman de
+<code>BACKUP_PASSPHRASE</code>). Para descifrar manualmente:
+<code>docker compose exec backend python manage.py backup_decrypt /backups/labstock-….dump.enc /backups/labstock.dump</code>.</p>
 <h2 id="145-verificar-un-respaldo">14.5 Verificar un respaldo</h2>
 <p>En la aplicación: Configuración → Respaldos → <strong>Verificar integridad</strong> en la fila del respaldo.
 Linux, en <code>backups/</code>: <code>sudo sha256sum -c labstock-….dump.sha256</code> → <code>OK</code>.
@@ -104,4 +134,4 @@ los adjuntos si el respaldo los incluye; vuelve a iniciar.</p>
 <li><code>docker compose down</code>, <code>stop.sh</code> o borrar contenedores <strong>no</strong> borra los datos.</li>
 <li><code>docker compose down -v</code>, <code>docker volume rm …</code> o <em>Clean / Purge data</em> en Docker Desktop <strong>borran la
   base de datos de forma irreversible</strong>. No los use sin un respaldo verificado y copiado fuera del servidor.</li>
-</ul><p class="pie">LabStock Manager 0.5.0 · 14. Respaldos y restauración</p></body></html>
+</ul><p class="pie">LabStock Manager 1.0.0 · 14. Respaldos y restauración</p></body></html>

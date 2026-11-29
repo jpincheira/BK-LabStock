@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>Registro de funcionalidades — LabStock Manager 0.5.0 — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>Registro de funcionalidades — LabStock Manager 1.0.0 — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
 h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
 code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
@@ -7,16 +7,16 @@ th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-ali
 blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
 .pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
 @media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
-</style></head><body><h1 id="registro-de-funcionalidades--labstock-manager-050">Registro de funcionalidades — LabStock Manager 0.5.0</h1>
+</style></head><body><h1 id="registro-de-funcionalidades--labstock-manager-100">Registro de funcionalidades — LabStock Manager 1.0.0</h1>
 <p>Leyenda: <strong>Verificado</strong> = implementado y cubierto por pruebas automáticas que pasan.
 <strong>Pendiente</strong> = no implementado. Nada de lo pendiente aparece en la interfaz.</p>
-<p>Pruebas: 72 de backend (<code>backend/tests</code>, incluye concurrencia real sobre PostgreSQL) y un recorrido de
-57 verificaciones en navegador (<code>e2e/smoke.mjs</code>). Con Docker Compose se verificó en la versión 0.5.0:
-construcción de las imágenes, arranque de los cinco servicios, tareas programadas en el contenedor
-<code>worker</code>, <code>backup.sh</code> y <code>restore.sh</code> (se modificaron datos y la restauración los devolvió al estado
-respaldado) y el recorrido de navegador completo contra los contenedores (57 de 57 verificaciones, por HTTPS con la
-autoridad interna; el navegador debe usar la misma zona horaria que el servidor, <code>TZ</code> en <code>.env</code>),
-<code>install.sh</code>, <code>healthcheck.sh</code>, <code>update.sh --local</code> y <code>export-ca.sh</code>.</p>
+<p>Pruebas: 105 de backend (<code>backend/tests</code>, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+67 verificaciones en navegador (<code>e2e/smoke.mjs</code>). En la versión 1.0.0 se reconstruyeron las imágenes de
+Docker Compose, se aplicaron las migraciones sobre una base vacía y se ejecutó el recorrido de navegador
+completo contra los contenedores (67 de 67). En la 0.5.0 se verificaron además <code>backup.sh</code> y
+<code>restore.sh</code>, las tareas programadas del contenedor <code>worker</code>, <code>install.sh</code>, <code>healthcheck.sh</code>,
+<code>update.sh --local</code> y <code>export-ca.sh</code> (el navegador debe usar la misma zona horaria que el servidor, <code>TZ</code>
+en <code>.env</code>).</p>
 <h2 id="verificado">Verificado</h2>
 <table>
 <thead>
@@ -119,6 +119,30 @@ autoridad interna; el navegador debe usar la misma zona horaria que el servidor,
 <td>Indicadores y gráficos calculados de la base de datos; filtros por sección y categoría persistentes</td>
 </tr>
 <tr>
+<td>Correo</td>
+<td>SMTP configurable desde la aplicación con prueba de envío; alertas por correo según preferencia de cada usuario; resúmenes diarios y semanales; informes programados; envío de órdenes de compra al proveedor</td>
+</tr>
+<tr>
+<td>Inventario (fase 3)</td>
+<td>Anticipación de vencimiento por producto, categoría o sección; unidades alternativas (caja, pack) con conversión al ingresar y consumir; plantillas de etiqueta editables; conteos cíclicos programados; devolución de transferencias en tránsito; alerta de consumo inusual</td>
+</tr>
+<tr>
+<td>Calidad y compras (fase 4)</td>
+<td>Formularios de evaluación por tipo de reactivo; evaluación de proveedores; cotizaciones y comparación de precios; adjuntos (facturas, guías, certificados); autorización obligatoria de sobre-recepción; tipos de cambio</td>
+</tr>
+<tr>
+<td>Datos y respaldos (fase 5)</td>
+<td>Importación de usuarios y de lotes sin stock; estacionalidad en la predicción; consumo por equipo o metodología; respaldos cifrados (AES-256-GCM) y copia externa verificada</td>
+</tr>
+<tr>
+<td>Personalización</td>
+<td>Campos personalizados en 13 entidades (28 tipos: fórmulas, listas, relaciones, tablas, autonumeración, condiciones de visibilidad y obligatoriedad, permisos por campo), con columnas, filtros, informes, etiquetas, importación y API; diseño de formularios; módulos propios con estados, transiciones, numeración, adjuntos y permisos; automatizaciones (eventos y programadas: avisar, correo, solicitud de compra, webhook con lista permitida, tarea, cambiar estado o campo) con prueba en seco; tareas; tableros e informes diseñados por el usuario; terminología; menú; tema; ajustes por sección; vistas guardadas y columnas por usuario; permisos individuales; historial de configuración con comparación y restauración; exportación e importación de la configuración</td>
+</tr>
+<tr>
+<td>Puesta en marcha</td>
+<td>Asistente para el primer administrador (institución, logotipo, idioma, moneda, secciones, correo, respaldos, datos de demostración); recorrido de bienvenida y recorridos por pantalla, desactivables</td>
+</tr>
+<tr>
 <td>Interfaz</td>
 <td>Español, modo claro y oscuro, menú lateral contraíble, colores semánticos con icono y texto, filtros persistentes, paginación</td>
 </tr>
@@ -168,18 +192,9 @@ autoridad interna; el navegador debe usar la misma zona horaria que el servidor,
 </ul>
 <h2 id="pendiente">Pendiente</h2>
 <ul>
-<li><strong>Fase 3 (resto):</strong> envío de alertas por correo y resúmenes periódicos; anticipación de vencimiento por
-  producto, categoría o sección; conversiones entre unidades; plantillas de etiqueta editables; conteos
-  cíclicos programados; devolución de una transferencia en tránsito; alerta de consumo inusual.</li>
-<li><strong>Fase 4 (resto):</strong> formularios de evaluación configurables por tipo de reactivo; evaluación de
-  proveedores; cotizaciones y comparación de precios; adjuntar facturas y guías; envío de órdenes por
-  correo; autorización obligatoria cuando se recibe más de lo ordenado (hoy solo advierte).</li>
-<li><strong>Fase 5 (resto):</strong> todo el motor de personalización de la sección 36 (campos, formularios, módulos,
-  dashboards e informes configurables, flujos, automatizaciones, terminología); programación y envío de
-  informes por correo; importación de usuarios y de lotes sin stock; adjuntos e imágenes; tipos de cambio;
-  estacionalidad en la predicción; consumo por equipo o metodología; copia de respaldos fuera del servidor
-  y su cifrado (hoy quedan en la carpeta <code>backups</code> del servidor: cópiela a otro medio).</li>
-<li><strong>Fase 6 (resto):</strong> recorridos guiados y asistentes de configuración dentro del centro de ayuda; asistente
-  inicial completo de la sección 37.7 (logotipo, idioma, moneda, secciones, correo, respaldos); prueba de los
-  scripts PowerShell en Windows; prueba de penetración externa.</li>
-</ul><p class="pie">LabStock Manager 0.5.0 · Registro de funcionalidades — LabStock Manager 0.5.0</p></body></html>
+<li>Prueba de los scripts PowerShell en un Windows real.</li>
+<li>Prueba de penetración externa.</li>
+<li>Interfaz en inglés (la opción de idioma existe, pero hoy solo hay textos en español).</li>
+<li>Correo con OAuth (Microsoft 365 o Google sin contraseña de aplicación); hoy se usa SMTP con usuario y contraseña.</li>
+<li><code>/api/docs/</code> sin Internet: Swagger UI carga sus recursos desde Internet.</li>
+</ul><p class="pie">LabStock Manager 1.0.0 · Registro de funcionalidades — LabStock Manager 1.0.0</p></body></html>

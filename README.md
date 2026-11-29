@@ -1,7 +1,7 @@
 # LabStock Manager
 
-Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 0.5.0: fases 1 a 6 de la
-especificación salvo el motor de personalización (sección 36) y lo indicado como pendiente. Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
+Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.0.0: fases 1 a 6 de la
+especificación, incluido el motor de personalización sin programar (sección 36). Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
 (también en la aplicación, menú Ayuda). Windows: [docs/02_INSTALACION_WINDOWS.md](docs/02_INSTALACION_WINDOWS.md).
 

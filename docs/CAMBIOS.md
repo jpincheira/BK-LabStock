@@ -1,5 +1,31 @@
 # Historial de cambios
 
+## 1.0.0 — 29-11-2026 (especificación completa)
+
+**Nuevo**
+- Correo: SMTP configurable con prueba de envío, alertas por correo según la preferencia de cada usuario,
+  resúmenes diarios y semanales, informes programados y envío de órdenes de compra al proveedor.
+- Inventario: anticipación de vencimiento por producto, categoría o sección; unidades alternativas;
+  plantillas de etiqueta editables; conteos cíclicos programados; devolución de transferencias; alerta de
+  consumo inusual.
+- Calidad y compras: formularios de evaluación por tipo de reactivo, evaluación de proveedores,
+  cotizaciones y comparación de precios, adjuntos, autorización de sobre-recepción y tipos de cambio.
+- Datos: importación de usuarios y de lotes sin stock, estacionalidad en la predicción, consumo por equipo
+  o metodología, respaldos cifrados y copia externa verificada.
+- Personalización sin programar (manual 11): campos personalizados con fórmulas y condiciones, diseño de
+  formularios, módulos propios con estados y numeración, automatizaciones, tareas, tableros e informes
+  propios, terminología, menú, tema, ajustes por sección, vistas guardadas, permisos individuales,
+  historial de configuración y exportación e importación de la configuración.
+- Asistente de puesta en marcha para el primer administrador y recorridos guiados.
+
+**Cambios que requieren acción**
+- `.env` admite `BACKUP_PASSPHRASE` (cifra los respaldos; guárdela fuera del servidor: sin ella no se
+  pueden restaurar) y `BACKUP_OFFSITE_DIR` (carpeta de la copia externa). Sin ellas los respaldos siguen
+  como antes, sin cifrar y solo en `backups/`.
+- Las instalaciones existentes no ven el asistente de puesta en marcha; los usuarios sí ven el recorrido de
+  bienvenida una vez (se puede desactivar en Personalización → Apariencia).
+- Ejecute `update.sh` (o `update.ps1`): aplica las migraciones nuevas después de un respaldo verificado.
+
 ## 0.5.0 — 29-11-2026 (fase 6: seguridad, despliegue y documentación)
 
 **Nuevo**

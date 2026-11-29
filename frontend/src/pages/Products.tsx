@@ -11,7 +11,7 @@ const CUR = ["CLP", "USD", "EUR"].map((c) => ({ value: c, label: c }));
 
 function Conversions({ value, onChange, baseUnit }: { value: any[] | undefined; onChange: (v: any[]) => void; baseUnit: string }) {
   const units = useOptions("units");
-  const rows = value ?? [];
+  const rows = Array.isArray(value) ? value : [];
   const base = units.find((u: any) => String(u.id) === String(baseUnit));
   const set = (i: number, patch: any) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
@@ -54,7 +54,7 @@ export default function Products() {
     { group: "Presentación y stock", name: "presentation", label: "Presentación comercial" },
     { group: "Presentación y stock", name: "units_per_package", label: "Unidades por caja o kit", type: "number", step: "1" },
     { group: "Presentación y stock", name: "tests_per_kit", label: "Determinaciones por kit", type: "number", step: "1" },
-    { group: "Presentación y stock", name: "conversions", label: "Unidades alternativas (para ingresar o consumir por caja, pack, etc.)", type: "custom", render: (v, set, all) => <Conversions value={v} onChange={set} baseUnit={all.unit} /> },
+    { group: "Presentación y stock", name: "conversions", default: [], label: "Unidades alternativas (para ingresar o consumir por caja, pack, etc.)", type: "custom", render: (v, set, all) => <Conversions value={v} onChange={set} baseUnit={all.unit} /> },
     { group: "Presentación y stock", name: "min_stock", label: "Stock mínimo", type: "number", default: "0", required: true },
     { group: "Presentación y stock", name: "max_stock", label: "Stock máximo", type: "number" },
     { group: "Presentación y stock", name: "reorder_point", label: "Punto de reposición", type: "number" },
