@@ -2,4 +2,7 @@
 # Detiene los contenedores. Los datos (volúmenes) se conservan.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-docker compose stop
+source scripts/lib.sh
+require_docker
+info "Deteniendo servicios (los datos se conservan)…"
+docker compose stop || fail "no fue posible detener los servicios."

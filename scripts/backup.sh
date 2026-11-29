@@ -4,4 +4,7 @@
 # (Configuración → Respaldos). Requiere que la aplicación esté en ejecución.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-docker compose exec -T backend python manage.py backup
+source scripts/lib.sh
+require_docker
+docker compose exec -T backend python manage.py backup || fail "el respaldo falló. ¿Está la aplicación en ejecución? (./scripts/start.sh)"
+log "respaldo manual completado"

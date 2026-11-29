@@ -5,6 +5,7 @@
 # Uso:  ./scripts/restore.sh backups/labstock-AAAAMMDD-HHMMSS-N.dump
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib.sh
 
 FILE="${1:-}"
 if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
