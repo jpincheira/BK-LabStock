@@ -44,7 +44,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
+      # La primera vez se aplican todas las migraciones antes de atender solicitudes.
+      start_period: 120s
 
   # Tareas programadas (alertas cada hora). Usa la misma imagen que el backend.
   worker:

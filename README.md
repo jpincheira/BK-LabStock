@@ -1,6 +1,6 @@
 # LabStock Manager
 
-Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 0.3.0: fases 1 a 4
+Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 0.4.0: fases 1 a 4 y la fase 5 salvo el motor de personalización
 de la especificación. Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md).
 
@@ -25,7 +25,8 @@ Para acceder desde otros computadores de la red, agregue la IP o el nombre del s
 |---|---|
 | Iniciar | `./scripts/start.sh` |
 | Detener (conserva los datos) | `./scripts/stop.sh` |
-| Respaldar la base de datos en `backups/` | `./scripts/backup.sh` |
+| Respaldar ahora en `backups/` (además del respaldo automático diario) | `./scripts/backup.sh` |
+| Restaurar un respaldo (reemplaza todos los datos; pide confirmación) | `./scripts/restore.sh backups/<archivo>.dump` |
 | Cargar datos de demostración (opcional, después del asistente) | `docker compose exec backend python manage.py seed_demo` |
 | Ver registros | `docker compose logs -f backend web` |
 
@@ -46,7 +47,7 @@ cd frontend && npm ci && npm run dev      # http://127.0.0.1:5173
 Pruebas:
 
 ```bash
-cd backend && .venv/bin/python -m pytest      # 53 pruebas, incluye concurrencia
+cd backend && .venv/bin/python -m pytest      # 65 pruebas, incluye concurrencia
 ./e2e/run.sh                                  # recorrido en navegador con base de datos temporal
 ```
 

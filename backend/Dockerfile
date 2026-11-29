@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends postgresql-clie
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN useradd --system --uid 10001 labstock && mkdir -p /app/media /app/staticfiles /backups && chown -R labstock /app/media /app/staticfiles /backups
+RUN useradd --system --create-home --uid 10001 labstock && mkdir -p /app/media /app/staticfiles /backups && chown -R labstock /app/media /app/staticfiles /backups
 USER labstock
 EXPOSE 8000
 CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --access-logfile -"]

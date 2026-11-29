@@ -14,6 +14,12 @@ if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
   exit 1
 fi
 
+if [ ! -r "$FILE" ]; then
+  echo "ERROR: su usuario no puede leer $FILE (los respaldos solo son legibles por su propietario)."
+  echo "Ejecute este script con sudo."
+  exit 1
+fi
+
 if [ -f "$FILE.sha256" ]; then
   EXPECTED=$(cut -d' ' -f1 "$FILE.sha256")
   ACTUAL=$(sha256sum "$FILE" | cut -d' ' -f1)

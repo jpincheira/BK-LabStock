@@ -117,7 +117,7 @@ con permiso específico y registro en auditoría. Rechazado y retirado bloquean 
 | 2 | Autenticación, usuarios y permisos, secciones, productos, lotes, ubicaciones, ingresos, egresos, inventario, auditoría | Hecho y probado |
 | 3 | Etiquetas, transferencias, reactivos abiertos por unidad, alertas y notificaciones, inventario físico | Hecho y probado (falta correo y conversiones de unidades) |
 | 4 | Evaluación y liberación de lotes, compras | Hecho y probado (falta evaluación de proveedores, cotizaciones y adjuntos) |
-| 5 | Estadísticas, predicción, informes PDF/Excel, respaldos programados, API con tokens, personalización (sección 36) | Pendiente |
+| 5 | Estadísticas, predicción, informes, importación, respaldos, tokens de API, personalización (sección 36) | Hecho y probado salvo el motor de personalización, que sigue pendiente |
 | 6 | Seguridad (2FA, HTTPS), scripts de Windows, documentación 01–20, centro de ayuda, validación | Pendiente |
 
 ## 7. Decisiones técnicas y justificación

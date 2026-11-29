@@ -47,6 +47,7 @@ def run_backup(*, kind="manual", user=None):
         listing = subprocess.run(["pg_restore", "--list", str(path)], check=True, capture_output=True, timeout=600)
         if b"TABLE DATA" not in listing.stdout:
             raise RuntimeError("El respaldo no contiene datos de tablas.")
+        os.chmod(path, 0o600)  # contiene todos los datos, incluidas las huellas de contraseñas
         record.size_bytes, record.sha256 = path.stat().st_size, _sha256(path)
         (directory / f"{record.filename}.sha256").write_text(f"{record.sha256}  {record.filename}\n")
         media = Path(settings.MEDIA_ROOT)
@@ -54,6 +55,7 @@ def run_backup(*, kind="manual", user=None):
             media_name = f"labstock-{stamp}-{record.pk}-adjuntos.tar.gz"
             with tarfile.open(directory / media_name, "w:gz") as tar:
                 tar.add(media, arcname="media")
+            os.chmod(directory / media_name, 0o600)
             record.media_filename = media_name
         record.status = BackupRecord.Status.OK
         record.finished_at = timezone.now()
