@@ -20,7 +20,7 @@ from apps.core.models import SystemSetting
 from . import tokens, totp
 from .models import ApiToken, Role, User
 from .permissions import PERMISSION_GROUPS, TOKEN_FORBIDDEN
-from .serializers import MeSerializer, RoleSerializer, UserSerializer
+from .serializers import MeSerializer, PreferencesSerializer, RoleSerializer, UserSerializer
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -203,6 +203,25 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(MeSerializer(request.user).data)
+
+
+class PreferencesView(APIView):
+    """Preferencias de notificación por correo del propio usuario."""
+
+    perm_map = {"GET": None, "PATCH": None}
+
+    def get(self, request):
+        return Response(PreferencesSerializer(request.user).data)
+
+    def patch(self, request):
+        ser = PreferencesSerializer(request.user, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        before = {k: getattr(request.user, k) for k in ser.validated_data}
+        ser.save()
+        changes = {k: [before[k], v] for k, v in ser.validated_data.items() if before[k] != v}
+        if changes:
+            audit("preferences_update", request=request, obj=request.user, changes=changes)
+        return Response(ser.data)
 
 
 class PermissionCatalogView(APIView):

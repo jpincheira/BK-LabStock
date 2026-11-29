@@ -36,6 +36,8 @@ class Section(models.Model):
     name = models.CharField("nombre", max_length=120)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
     cost_center = models.CharField("centro de costos", max_length=60, blank=True)
+    alert_emails = models.TextField("correos para alertas de la sección", blank=True,
+                                    help_text="Grupos de distribución u otros destinatarios, separados por coma.")
     responsibles = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="responsible_sections")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -70,6 +72,8 @@ class SystemSetting(models.Model):
         "backup_retention_days": 30,
         "setup_completed": False,
         "require_2fa": False,
+        "email": {},
+        "email_digest_hour": 7,
     }
     PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed")
 
@@ -156,6 +160,7 @@ class Notification(models.Model):
     dedupe_key = models.CharField(max_length=120)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     read_at = models.DateTimeField(null=True, blank=True)
+    emailed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -207,3 +212,33 @@ class HelpArticle(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class EmailLog(models.Model):
+    """Registro de cada correo enviado o fallido (sin el contenido ni credenciales)."""
+
+    class Status(models.TextChoices):
+        OK = "ok", "Enviado"
+        FAILED = "failed", "Fallido"
+
+    kind = models.CharField(max_length=40)
+    to = models.CharField(max_length=1000)
+    subject = models.CharField(max_length=250)
+    status = models.CharField(max_length=10, choices=Status.choices)
+    error = models.CharField(max_length=500, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
+class SectionEmailedAlert(models.Model):
+    """Alertas ya enviadas al correo de grupo de una sección (evita repetirlas)."""
+
+    section = models.ForeignKey(Section, on_delete=models.CASCADE)
+    dedupe_key = models.CharField(max_length=120)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["section", "dedupe_key"], name="uniq_section_emailed_alert")]

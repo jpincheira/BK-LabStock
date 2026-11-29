@@ -94,9 +94,11 @@ BACKUP_HOUR = int(env("BACKUP_HOUR", "2"))  # hora local del respaldo automátic
 CELERY_BEAT_SCHEDULE = {
     "generar-alertas": {"task": "apps.inventory.tasks.generate_alerts_task", "schedule": 3600.0},
 }
-if BACKUP_HOUR >= 0:
-    from celery.schedules import crontab
+from celery.schedules import crontab  # noqa: E402
 
+# Correos (alertas, resúmenes, informes programados): cada hora, a los 5 minutos.
+CELERY_BEAT_SCHEDULE["correo-cada-hora"] = {"task": "apps.core.tasks.hourly_email", "schedule": crontab(minute=5)}
+if BACKUP_HOUR >= 0:
     CELERY_BEAT_SCHEDULE["respaldo-diario"] = {"task": "apps.core.tasks.scheduled_backup",
                                                "schedule": crontab(hour=BACKUP_HOUR, minute=0)}
 

@@ -35,7 +35,8 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["id", "username", "email", "first_name", "last_name", "is_active", "is_superuser", "roles",
-                  "role_names", "sections", "default_section", "all_sections", "last_login", "password", "totp_enabled"]
+                  "role_names", "sections", "default_section", "all_sections", "last_login", "password", "totp_enabled",
+                  "email_alerts", "email_weekly_summary"]
         read_only_fields = ["is_superuser", "last_login", "totp_enabled"]
 
     def validate_password(self, value):
@@ -87,7 +88,8 @@ class MeSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["id", "username", "email", "first_name", "last_name", "is_superuser", "default_section",
-                  "all_sections", "permissions", "section_ids", "totp_enabled", "must_setup_2fa"]
+                  "all_sections", "permissions", "section_ids", "totp_enabled", "must_setup_2fa",
+                  "email_alerts", "email_weekly_summary"]
 
     def get_must_setup_2fa(self, obj):
         return must_setup_2fa(obj)
@@ -98,3 +100,17 @@ class MeSerializer(serializers.ModelSerializer):
     def get_section_ids(self, obj):
         ids = obj.section_ids()
         return None if ids is None else sorted(ids)
+
+
+class PreferencesSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["email", "email_alerts", "email_weekly_summary"]
+        read_only_fields = ["email"]
+
+    def validate(self, attrs):
+        alerts = attrs.get("email_alerts", self.instance.email_alerts)
+        weekly = attrs.get("email_weekly_summary", self.instance.email_weekly_summary)
+        if (alerts != User.EmailAlerts.OFF or weekly) and not self.instance.email:
+            raise serializers.ValidationError("Su usuario no tiene correo registrado; pida a un administrador que lo agregue.")
+        return attrs

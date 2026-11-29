@@ -112,6 +112,8 @@ export default function UsersPage() {
           { name: "roles", label: "Roles", type: "multiselect", resource: "roles" },
           { name: "sections", label: "Secciones a las que accede", type: "multiselect", resource: "sections" },
           { name: "all_sections", label: "Acceso a todas las secciones", type: "checkbox" },
+          { name: "email_alerts", label: "Alertas por correo", type: "select", default: "off", options: [{ value: "off", label: "No enviar" }, { value: "immediate", label: "Inmediatas" }, { value: "daily", label: "Resumen diario" }], hint: "El usuario también puede cambiarlo en Seguridad de la cuenta." },
+          { name: "email_weekly_summary", label: "Resumen semanal de consumo por correo", type: "checkbox" },
           ACTIVE_FIELD,
         ]} />
       <Roles />

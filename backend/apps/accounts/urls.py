@@ -15,5 +15,6 @@ urlpatterns = [
     path("auth/me/", views.MeView.as_view()),
     path("auth/2fa/login/", views.TwoFactorLoginView.as_view()),
     path("auth/2fa/", views.TwoFactorView.as_view()),
+    path("auth/preferences/", views.PreferencesView.as_view()),
     path("permissions/", views.PermissionCatalogView.as_view()),
 ] + router.urls

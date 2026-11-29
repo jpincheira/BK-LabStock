@@ -1,8 +1,97 @@
-import { useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, FileText, FileType } from "lucide-react";
-import { api } from "../api";
-import { useFilters, useOptions } from "../hooks";
-import { Button, ErrorNote, Field, PageHeader } from "../ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarClock, FileSpreadsheet, FileText, FileType, Mail } from "lucide-react";
+import { useState } from "react";
+import { api, fmtDateTime } from "../api";
+import { useAuth } from "../auth";
+import { useFilters, useList, useOptions } from "../hooks";
+import { ActiveBadge, Button, DataTable, ErrorNote, Field, Modal, PageHeader, StateBadge, useToast } from "../ui";
+
+const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+const FREQ: Record<string, string> = { daily: "Diario", weekly: "Semanal", monthly: "Mensual" };
+const when = (r: any) => `${FREQ[r.frequency]}${r.frequency === "weekly" ? `, ${WEEKDAYS[r.weekday]}` : r.frequency === "monthly" ? `, día ${r.day_of_month}` : ""} a las ${String(r.hour).padStart(2, "0")}:05`;
+
+function EmailModal({ report, title, params, onClose }: { report: string; title: string; params: Record<string, any>; onClose: () => void }) {
+  const toast = useToast();
+  const { me } = useAuth();
+  const [v, setV] = useState({ to: me?.email ?? "", output: "pdf", message: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true); setError("");
+    try { const r = await api(`/reports/${report}/email/`, { method: "POST", body: { ...v, filters: params } }); toast("ok", `Informe enviado a ${r.to}.`); onClose(); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={`Enviar por correo: ${title}`} onClose={onClose}>
+      <div className="space-y-3">
+        <Field label="Destinatarios" required hint="Separe varios correos con comas."><input name="email_to" className="input" value={v.to} onChange={(e) => setV({ ...v, to: e.target.value })} /></Field>
+        <Field label="Formato"><select className="input" value={v.output} onChange={(e) => setV({ ...v, output: e.target.value })}><option value="pdf">PDF</option><option value="xlsx">Excel</option><option value="csv">CSV</option></select></Field>
+        <Field label="Mensaje (opcional)"><textarea className="input" rows={3} value={v.message} onChange={(e) => setV({ ...v, message: e.target.value })} /></Field>
+        <ErrorNote>{error}</ErrorNote>
+        <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button disabled={busy || !v.to} onClick={send}>{busy ? "Enviando…" : "Enviar"}</Button></div>
+      </div>
+    </Modal>
+  );
+}
+
+function ScheduleModal({ initial, onClose, onSaved }: { initial: any; onClose: () => void; onSaved: () => void }) {
+  const [v, setV] = useState<any>(initial);
+  const [error, setError] = useState("");
+  const set = (k: string, val: any) => setV((s: any) => ({ ...s, [k]: val }));
+  const save = async () => {
+    try {
+      const body = { ...v, hour: Number(v.hour), weekday: Number(v.weekday), day_of_month: Number(v.day_of_month), period_days: Number(v.period_days || 0) };
+      await api(v.id ? `/report-schedules/${v.id}/` : "/report-schedules/", { method: v.id ? "PATCH" : "POST", body });
+      onSaved();
+    } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <Modal title={v.id ? "Editar envío programado" : "Programar envío por correo"} onClose={onClose} wide>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Nombre" required><input name="schedule_name" className="input" value={v.name} onChange={(e) => set("name", e.target.value)} /></Field>
+        <Field label="Informe"><input className="input" value={v.report_title} disabled /></Field>
+        <Field label="Frecuencia"><select name="frequency" className="input" value={v.frequency} onChange={(e) => set("frequency", e.target.value)}>{Object.entries(FREQ).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+        {v.frequency === "weekly" && <Field label="Día"><select className="input" value={v.weekday} onChange={(e) => set("weekday", e.target.value)}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></Field>}
+        {v.frequency === "monthly" && <Field label="Día del mes" hint="Entre 1 y 28."><input type="number" min="1" max="28" className="input" value={v.day_of_month} onChange={(e) => set("day_of_month", e.target.value)} /></Field>}
+        <Field label="Hora"><select className="input" value={v.hour} onChange={(e) => set("hour", e.target.value)}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:05</option>)}</select></Field>
+        <Field label="Formato"><select className="input" value={v.output} onChange={(e) => set("output", e.target.value)}><option value="pdf">PDF</option><option value="xlsx">Excel</option><option value="csv">CSV</option></select></Field>
+        <Field label="Período cubierto (días hacia atrás)" hint="Para informes con fechas. 0: sin filtro. Ej.: 7 para la última semana."><input type="number" min="0" className="input" value={v.period_days} onChange={(e) => set("period_days", e.target.value)} /></Field>
+        <Field label="Destinatarios" required className="sm:col-span-2" hint="Separe con comas. El informe se genera con sus permisos y secciones."><input name="schedule_recipients" className="input" value={v.recipients} onChange={(e) => set("recipients", e.target.value)} /></Field>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.is_active} onChange={(e) => set("is_active", e.target.checked)} />Activo</label>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="mt-3 flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button disabled={!v.name || !v.recipients} onClick={save}>Guardar</Button></div>
+    </Modal>
+  );
+}
+
+function Schedules({ onEdit }: { onEdit: (r: any) => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const list = useList<any>("report-schedules");
+  const rows = list.data?.results ?? [];
+  if (!rows.length) return null;
+  const run = async (r: any) => {
+    try { await api(`/report-schedules/${r.id}/run/`, { method: "POST" }); toast("ok", `Enviado a ${r.recipients}.`); }
+    catch (e) { toast("error", (e as Error).message); }
+    qc.invalidateQueries({ queryKey: ["report-schedules"] });
+  };
+  const remove = async (r: any) => { await api(`/report-schedules/${r.id}/`, { method: "DELETE" }); qc.invalidateQueries({ queryKey: ["report-schedules"] }); };
+  return (
+    <section className="mt-8">
+      <h2 className="mb-2 flex items-center gap-2 font-semibold"><CalendarClock size={18} />Envíos programados</h2>
+      <DataTable rows={rows} rowKey={(r) => r.id} columns={[
+        { header: "Nombre", cell: (r) => r.name },
+        { header: "Informe", cell: (r) => `${r.report_title} (${r.output.toUpperCase()})` },
+        { header: "Cuándo", cell: (r) => when(r) },
+        { header: "Para", cell: (r) => <span className="text-xs">{r.recipients}</span> },
+        { header: "Último envío", cell: (r) => (r.last_run_at ? <span title={r.last_error}>{fmtDateTime(r.last_run_at)} <StateBadge state={r.last_status === "ok" ? "approved" : "rejected"} label={r.last_status === "ok" ? "Enviado" : "Falló"} /></span> : "—") },
+        { header: "Estado", cell: (r) => <ActiveBadge active={r.is_active} /> },
+        { header: "", className: "text-right whitespace-nowrap", cell: (r) => <><Button variant="ghost" onClick={() => run(r)}>Enviar ahora</Button><Button variant="ghost" onClick={() => onEdit(r)}>Editar</Button><Button variant="ghost" onClick={() => remove(r)}>Eliminar</Button></> },
+      ]} />
+    </section>
+  );
+}
 
 export default function Reports() {
   const [f, setF] = useFilters("reports", { report: "inventory", section: "", category: "", date_from: "", date_to: "", days: "", lot: "" });
@@ -16,6 +105,11 @@ export default function Reports() {
   const preview = useQuery({ queryKey: ["report", f.report, params], queryFn: () => api(`/reports/${f.report}/`, { params }), enabled: !!spec });
   const download = (output: string) => window.open(`/api/reports/${f.report}/?${new URLSearchParams({ ...params, output })}`, "_blank", "noopener");
   const d = preview.data;
+  const { can, me } = useAuth();
+  const qc = useQueryClient();
+  const [emailing, setEmailing] = useState(false);
+  const [schedule, setSchedule] = useState<any>(null);
+  const newSchedule = () => setSchedule({ name: spec?.title ?? "", report: f.report, report_title: spec?.title, output: "pdf", filters: Object.fromEntries(Object.entries(params).filter(([k]) => !k.startsWith("date_"))), frequency: "weekly", hour: 7, weekday: 0, day_of_month: 1, period_days: has("date_from") ? 7 : 0, recipients: me?.email ?? "", is_active: true });
   return (
     <div>
       <PageHeader title="Informes" subtitle="Vista previa y exportación a PDF, Excel y CSV. Cada exportación queda registrada en auditoría." />
@@ -38,6 +132,8 @@ export default function Reports() {
           <Button variant="secondary" disabled={!d} onClick={() => download("pdf")}><FileText size={15} />PDF</Button>
           <Button variant="secondary" disabled={!d} onClick={() => download("xlsx")}><FileSpreadsheet size={15} />Excel</Button>
           <Button variant="secondary" disabled={!d} onClick={() => download("csv")}><FileType size={15} />CSV</Button>
+          <Button variant="secondary" disabled={!d} onClick={() => setEmailing(true)}><Mail size={15} />Enviar por correo</Button>
+          {can("reports.schedule") && <Button variant="secondary" disabled={!spec} onClick={newSchedule}><CalendarClock size={15} />Programar envío</Button>}
         </div>
       </div>
       {(catalog.isError || preview.isError) && <ErrorNote>{((catalog.error || preview.error) as Error).message}</ErrorNote>}
@@ -52,6 +148,9 @@ export default function Reports() {
           </table>
         </div>
       )}
+      <Schedules onEdit={setSchedule} />
+      {emailing && spec && <EmailModal report={f.report} title={spec.title} params={params} onClose={() => setEmailing(false)} />}
+      {schedule && <ScheduleModal initial={schedule} onClose={() => setSchedule(null)} onSaved={() => { setSchedule(null); qc.invalidateQueries({ queryKey: ["report-schedules"] }); }} />}
     </div>
   );
 }

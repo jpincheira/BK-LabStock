@@ -6,9 +6,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Product, Supplier
-from apps.core import pdf
+from apps.core import mailer, pdf
 from apps.core.audit import audit
-from apps.core.models import Section
+from apps.core.exceptions import BusinessError
+from apps.core.models import Section, SystemSetting
 
 from . import services
 from .models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestItem
@@ -123,6 +124,7 @@ class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     supplier_name = serializers.CharField(source="supplier.__str__", read_only=True)
+    supplier_email = serializers.CharField(source="supplier.email", read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True, default=None)
     created_by_name = serializers.CharField(source="created_by.username", read_only=True)
     approved_by_name = serializers.CharField(source="approved_by.username", read_only=True, default=None)
@@ -131,8 +133,8 @@ class OrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PurchaseOrder
-        fields = ["id", "number", "supplier", "supplier_name", "section", "section_name", "status", "status_label",
-                  "currency", "expected_date", "quotation_reference", "notes", "created_by_name", "approved_by_name",
+        fields = ["id", "number", "supplier", "supplier_name", "supplier_email", "section", "section_name", "status",
+                  "status_label", "currency", "expected_date", "quotation_reference", "notes", "created_by_name", "approved_by_name",
                   "created_at", "approved_at", "sent_at", "closed_at", "total", "is_late", "items"]
 
     def get_is_late(self, obj):
@@ -161,7 +163,7 @@ class OrderInput(serializers.Serializer):
 class PurchaseOrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = OrderSerializer
     perm_map = {"list": "purchasing.view", "retrieve": "purchasing.view", "create": "purchasing.manage",
-                "transition": "purchasing.view", "pdf": "purchasing.view", "receivable": "receipts.create"}
+                "transition": "purchasing.view", "pdf": "purchasing.view", "email": "purchasing.manage", "receivable": "receipts.create"}
     filterset_fields = ["status", "supplier", "section"]
     search_fields = ["number", "supplier__legal_name", "supplier__trade_name", "items__product__name"]
 
@@ -193,35 +195,69 @@ class PurchaseOrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSe
     @action(detail=True, methods=["get"])
     def pdf(self, request, pk=None):
         order = self.get_object()
-        show_prices = request.user.has_code("products.view_prices")
-        s = order.supplier
-        story = [
-            pdf.field_grid([
-                ("Proveedor", s.legal_name), ("RUT", s.tax_id), ("Contacto", s.contact_name), ("Correo", s.email),
-                ("Estado", order.get_status_display()), ("Entrega estimada",
-                                                         order.expected_date.strftime("%d-%m-%Y") if order.expected_date else ""),
-                ("Sección de destino", order.section.name if order.section else "Varias"),
-                ("Cotización", order.quotation_reference),
-            ]),
-            pdf.Paragraph("Detalle", pdf.H2),
-        ]
-        header = ["Código", "Producto", "Referencia", "Cantidad"] + (["Precio unit.", "Subtotal"] if show_prices else [])
-        rows = []
-        for i in order.items.all():
-            row = [i.product.internal_code, i.product.name, i.product.catalog_number, f"{i.quantity.normalize():f}"]
-            if show_prices:
-                row += [money(i.unit_price, order.currency),
-                        money(i.quantity * i.unit_price if i.unit_price is not None else None, order.currency)]
-            rows.append(row)
-        widths = [22, 62, 28, 18, 22, 22] if show_prices else [25, 95, 34, 20]
-        story.append(pdf.data_table(header, rows, col_widths=[w * pdf.mm for w in widths]))
-        if show_prices:
-            story += [pdf.Spacer(1, 6), pdf.p(f"Total: {money(order.total, order.currency)}")]
-        if order.notes:
-            story += [pdf.Paragraph("Observaciones", pdf.H2), pdf.p(order.notes)]
-        story.append(pdf.signatures("Solicitado por", "Aprobado por"))
-        data = pdf.build(f"Orden de compra {order.number}", story, user=request.user)
+        data = order_pdf(order, request.user)
         audit("export", request=request, obj=order, entity="purchaseorder", detail="PDF de orden de compra")
         response = HttpResponse(data, content_type="application/pdf")
         response["Content-Disposition"] = f'inline; filename="{order.number}.pdf"'
         return response
+
+    @action(detail=True, methods=["post"])
+    def email(self, request, pk=None):
+        """Envía la orden en PDF al proveedor (u otros destinatarios). Opcionalmente la marca como enviada."""
+        order = self.get_object()
+        if order.status not in (PurchaseOrder.Status.APPROVED, PurchaseOrder.Status.SENT,
+                                PurchaseOrder.Status.CONFIRMED, PurchaseOrder.Status.PARTIALLY_RECEIVED):
+            raise BusinessError("Solo se envían órdenes aprobadas.")
+        to = request.data.get("to") or order.supplier.email
+        if not to:
+            raise BusinessError("El proveedor no tiene correo registrado. Indique el destinatario.")
+        app = SystemSetting.get("app_name") or "LabStock Manager"
+        lab = SystemSetting.get("lab_name") or app
+        message = str(request.data.get("message") or "").strip() or (
+            f"Estimados {order.supplier.trade_name or order.supplier.legal_name}:\n\n"
+            f"Adjuntamos la orden de compra {order.number} de {lab}.\n"
+            "Les agradeceremos confirmar su recepción y la fecha estimada de entrega.\n\nSaludos cordiales.")
+        signer = request.user.get_full_name() or request.user.username
+        try:
+            entry = mailer.send(kind="purchase_order", to=to, user=request.user,
+                                subject=f"Orden de compra {order.number} — {lab}",
+                                body=f"{message}\n\n{signer}\n{lab}",
+                                attachments=[(f"{order.number}.pdf", order_pdf(order, request.user), "application/pdf")])
+        except mailer.MailError as exc:
+            raise BusinessError(str(exc))
+        audit("purchase_order_emailed", request=request, obj=order, entity="purchaseorder", detail=f"Para: {entry.to}")
+        if request.data.get("mark_sent") and order.status == PurchaseOrder.Status.APPROVED:
+            order = services.transition_order(order=order, user=request.user, action="mark_sent")
+            audit("purchase_order_mark_sent", request=request, obj=order, entity="purchaseorder")
+        return Response({**self.get_serializer(self.get_queryset().get(pk=order.pk)).data, "emailed_to": entry.to})
+
+
+def order_pdf(order, user):
+    show_prices = user.has_code("products.view_prices")
+    s = order.supplier
+    story = [
+        pdf.field_grid([
+            ("Proveedor", s.legal_name), ("RUT", s.tax_id), ("Contacto", s.contact_name), ("Correo", s.email),
+            ("Estado", order.get_status_display()), ("Entrega estimada",
+                                                     order.expected_date.strftime("%d-%m-%Y") if order.expected_date else ""),
+            ("Sección de destino", order.section.name if order.section else "Varias"),
+            ("Cotización", order.quotation_reference),
+        ]),
+        pdf.Paragraph("Detalle", pdf.H2),
+    ]
+    header = ["Código", "Producto", "Referencia", "Cantidad"] + (["Precio unit.", "Subtotal"] if show_prices else [])
+    rows = []
+    for i in order.items.all():
+        row = [i.product.internal_code, i.product.name, i.product.catalog_number, f"{i.quantity.normalize():f}"]
+        if show_prices:
+            row += [money(i.unit_price, order.currency),
+                    money(i.quantity * i.unit_price if i.unit_price is not None else None, order.currency)]
+        rows.append(row)
+    widths = [22, 62, 28, 18, 22, 22] if show_prices else [25, 95, 34, 20]
+    story.append(pdf.data_table(header, rows, col_widths=[w * pdf.mm for w in widths]))
+    if show_prices:
+        story += [pdf.Spacer(1, 6), pdf.p(f"Total: {money(order.total, order.currency)}")]
+    if order.notes:
+        story += [pdf.Paragraph("Observaciones", pdf.H2), pdf.p(order.notes)]
+    story.append(pdf.signatures("Solicitado por", "Aprobado por"))
+    return pdf.build(f"Orden de compra {order.number}", story, user=user)

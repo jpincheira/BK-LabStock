@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Lightbulb, Plus, Trash2 } from "lucide-react";
+import { FileText, Lightbulb, Mail, Plus, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { api, fmtDate, fmtDateTime, fmtMoney, fmtQty } from "../api";
 import { useAuth } from "../auth";
@@ -108,12 +108,35 @@ function NewOrder({ onClose, onDone }: { onClose: () => void; onDone: () => void
   );
 }
 
+function EmailOrder({ order, onClose, onSent }: { order: any; onClose: () => void; onSent: (o: any) => void }) {
+  const [v, setV] = useState({ to: order.supplier_email || "", message: "", mark_sent: order.status === "approved" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true); setError("");
+    try { onSent(await api(`/purchase-orders/${order.id}/email/`, { method: "POST", body: v })); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={`Enviar ${order.number} al proveedor`} onClose={onClose}>
+      <div className="space-y-3">
+        <Field label="Para" required hint="Correo del proveedor registrado. Puede agregar otros separados por comas."><input name="order_email_to" className="input" value={v.to} onChange={(e) => setV({ ...v, to: e.target.value })} /></Field>
+        <Field label="Mensaje" hint="Vacío: se usa un mensaje estándar. La orden va adjunta en PDF."><textarea className="input" rows={4} value={v.message} onChange={(e) => setV({ ...v, message: e.target.value })} /></Field>
+        {order.status === "approved" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.mark_sent} onChange={(e) => setV({ ...v, mark_sent: e.target.checked })} />Marcar la orden como enviada</label>}
+        <ErrorNote>{error}</ErrorNote>
+        <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button disabled={busy || !v.to} onClick={send}>{busy ? "Enviando…" : "Enviar"}</Button></div>
+      </div>
+    </Modal>
+  );
+}
+
 function OrderDetail({ id, onClose, onDone }: { id: number; onClose: () => void; onDone: () => void }) {
   const { can } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["purchase-order", id], queryFn: () => api(`/purchase-orders/${id}/`) });
   const [error, setError] = useState("");
+  const [emailing, setEmailing] = useState(false);
   const o = q.data;
   const act = async (action: string, msg: string) => { try { qc.setQueryData(["purchase-order", id], await api(`/purchase-orders/${id}/transition/`, { method: "POST", body: { action } })); toast("ok", msg); setError(""); onDone(); } catch (e) { setError((e as Error).message); } };
   if (!o) return <Modal title="Orden de compra" onClose={onClose} wide>Cargando…</Modal>;
@@ -137,6 +160,7 @@ function OrderDetail({ id, onClose, onDone }: { id: number; onClose: () => void;
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Cerrar</Button>
           <Button variant="secondary" onClick={() => window.open(`/api/purchase-orders/${id}/pdf/`, "_blank", "noopener")}><FileText size={15} />PDF</Button>
+          {m && ["approved", "sent", "confirmed", "partially_received"].includes(o.status) && <Button variant="secondary" onClick={() => setEmailing(true)}><Mail size={15} />Enviar por correo</Button>}
           {m && ["draft", "pending_approval", "approved", "sent", "confirmed"].includes(o.status) && <Button variant="secondary" onClick={() => act("cancel", "Orden cancelada.")}>Cancelar orden</Button>}
           {m && o.status === "draft" && <Button onClick={() => act("submit", "Orden enviada a aprobación.")}>Enviar a aprobación</Button>}
           {a && o.status === "pending_approval" && <Button variant="secondary" onClick={() => act("return_to_draft", "Orden devuelta a borrador.")}>Devolver a borrador</Button>}
@@ -145,6 +169,7 @@ function OrderDetail({ id, onClose, onDone }: { id: number; onClose: () => void;
           {m && o.status === "sent" && <Button onClick={() => act("confirm", "Orden confirmada por el proveedor.")}>Marcar como confirmada</Button>}
         </div>
       </div>
+      {emailing && <EmailOrder order={o} onClose={() => setEmailing(false)} onSent={(r) => { setEmailing(false); qc.setQueryData(["purchase-order", id], r); toast("ok", `Orden enviada a ${r.emailed_to}.`); onDone(); }} />}
     </Modal>
   );
 }

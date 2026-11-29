@@ -35,6 +35,75 @@ function Backups() {
   );
 }
 
+const MAIL_KINDS: Record<string, string> = { test: "Prueba", alerts: "Alertas", alerts_digest: "Resumen diario", section_alerts: "Alertas de sección", weekly_summary: "Resumen semanal", scheduled_report: "Informe programado", report: "Informe", purchase_order: "Orden de compra" };
+
+function EmailSettings({ digestHour, onDigestHour }: { digestHour: number; onDigestHour: (h: number) => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["email-settings"], queryFn: () => api("/email-settings/") });
+  const logs = useList<any>("email-logs", { page_size: 10 });
+  const [v, setV] = useState<any>(null);
+  const [password, setPassword] = useState("");
+  const [testTo, setTestTo] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (q.data && !v) setV(q.data); }, [q.data, v]);
+  if (!v) return null;
+  const set = (k: string, val: any) => setV((s: any) => ({ ...s, [k]: val }));
+  const save = async () => {
+    try {
+      const saved = await api("/email-settings/", { method: "PUT", body: { ...v, port: Number(v.port), ...(password ? { password } : {}) } });
+      await api("/settings/", { method: "PUT", body: { email_digest_hour: Number(digestHour) } });
+      setV(saved); setPassword(""); setError(""); toast("ok", "Configuración de correo guardada.");
+    } catch (e) { setError((e as Error).message); }
+  };
+  const test = async () => {
+    setBusy(true);
+    try { const r = await api("/email-settings/test/", { method: "POST", body: { to: testTo } }); toast("ok", `Correo de prueba enviado a ${r.to}.`); }
+    catch (e) { toast("error", (e as Error).message); }
+    finally { setBusy(false); qc.invalidateQueries({ queryKey: ["email-logs"] }); }
+  };
+  const presets: Record<string, [string, number, string]> = { "Google Workspace / Gmail": ["smtp.gmail.com", 587, "starttls"], "Microsoft 365": ["smtp.office365.com", 587, "starttls"], "Otro (SSL)": ["", 465, "ssl"] };
+  return (
+    <section className="mt-8 max-w-4xl" id="correo">
+      <PageHeader title="Correo electrónico" subtitle="Servidor SMTP para alertas, resúmenes, informes programados y envío de órdenes de compra. La contraseña se guarda cifrada y no vuelve a mostrarse." />
+      <div className="card space-y-4 p-5">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v.enabled} onChange={(e) => set("enabled", e.target.checked)} />Habilitar el envío de correo</label>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="text-slate-500">Valores sugeridos:</span>
+          {Object.entries(presets).map(([name, [host, port, security]]) => <button type="button" key={name} className="rounded border px-2 py-0.5 hover:bg-slate-50" onClick={() => setV((s: any) => ({ ...s, host: host || s.host, port, security }))}>{name}</button>)}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Servidor SMTP"><input name="smtp_host" className="input" value={v.host} onChange={(e) => set("host", e.target.value)} placeholder="smtp.institucion.cl" /></Field>
+          <Field label="Puerto"><input name="smtp_port" type="number" className="input" value={v.port} onChange={(e) => set("port", e.target.value)} /></Field>
+          <Field label="Cifrado"><select className="input" value={v.security} onChange={(e) => set("security", e.target.value)}><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">Ninguno (solo red interna)</option></select></Field>
+          <Field label="Usuario"><input name="smtp_user" className="input" autoComplete="off" value={v.username} onChange={(e) => set("username", e.target.value)} /></Field>
+          <Field label="Contraseña" hint={v.has_password ? "Guardada. Escriba solo para cambiarla." : "Para Gmail/Microsoft 365 use una contraseña de aplicación."}><input name="smtp_password" type="password" autoComplete="new-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={v.has_password ? "••••••••" : ""} /></Field>
+          <Field label="Hora del resumen diario" hint="Resumen de alertas y, los lunes, resumen semanal."><select className="input" value={digestHour} onChange={(e) => onDigestHour(Number(e.target.value))}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:05</option>)}</select></Field>
+          <Field label="Remitente (correo)"><input name="smtp_from" className="input" value={v.from_email} onChange={(e) => set("from_email", e.target.value)} placeholder="inventario@institucion.cl" /></Field>
+          <Field label="Remitente (nombre)"><input className="input" value={v.from_name} onChange={(e) => set("from_name", e.target.value)} placeholder="Inventario del laboratorio" /></Field>
+        </div>
+        <ErrorNote>{error}</ErrorNote>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex items-end gap-2">
+            <Field label="Enviar prueba a"><input name="test_to" className="input" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="Su correo" /></Field>
+            <Button variant="secondary" disabled={busy} onClick={test}>{busy ? "Enviando…" : "Enviar correo de prueba"}</Button>
+          </div>
+          <Button onClick={save}>Guardar correo</Button>
+        </div>
+      </div>
+      <h3 className="mb-2 mt-5 text-sm font-semibold text-slate-600">Últimos envíos</h3>
+      <DataTable rows={logs.data?.results ?? []} loading={logs.isLoading} rowKey={(r) => r.id} empty="Aún no se han enviado correos." columns={[
+        { header: "Fecha", cell: (r) => fmtDateTime(r.created_at) },
+        { header: "Tipo", cell: (r) => MAIL_KINDS[r.kind] ?? r.kind },
+        { header: "Para", cell: (r) => <span className="text-xs">{r.to}</span> },
+        { header: "Asunto", cell: (r) => r.subject },
+        { header: "Estado", cell: (r) => (r.status === "ok" ? <StateBadge state="approved" label="Enviado" /> : <span title={r.error}><StateBadge state="rejected" label="Fallido" /><span className="block text-xs text-red-700">{r.error}</span></span>) },
+      ]} />
+    </section>
+  );
+}
+
 function Tokens() {
   const { me } = useAuth();
   const toast = useToast();
@@ -142,6 +211,7 @@ export default function SettingsPage() {
         <div className="flex justify-end"><Button type="submit">Guardar configuración</Button></div>
       </div>
     </form>
+    {can("settings.manage") && <EmailSettings digestHour={v.email_digest_hour ?? 7} onDigestHour={(h) => set("email_digest_hour", h)} />}
     {can("backups.manage") && <Backups />}
     {can("api_tokens.manage") && <Tokens />}
     </div>

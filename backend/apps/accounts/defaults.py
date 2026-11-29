@@ -10,13 +10,13 @@ DEFAULT_ROLES = {
         "receipts.create", "consumption.create", "consumption.dispose", "consumption.fefo_override",
         "movements.reverse", "locations.manage", "suppliers.manage", "opened.use", "transfers.view",
         "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
-        "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request", "purchasing.manage", "imports.run"]),
+        "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request", "purchasing.manage", "imports.run", "reports.schedule"]),
     "supervisor": ("Jefe de sección o supervisor", "Aprobaciones, liberación de lotes y revisión de su sección.", VIEW_ALL + [
         "products.view_prices", "lots.manage", "lots.release", "receipts.create", "consumption.create",
         "consumption.dispose", "consumption.fefo_override", "movements.reverse", "opened.use", "transfers.view",
         "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
         "counts.approve", "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request",
-        "purchasing.approve"]),
+        "purchasing.approve", "reports.schedule"]),
     "operator": ("Usuario operador", "Consulta de inventario autorizado y registro de consumos.",
                  ["dashboard.view", "products.view", "inventory.view", "consumption.create", "movements.view",
                   "opened.use", "transfers.view", "transfers.request", "counts.view", "counts.count",
@@ -53,3 +53,6 @@ PHASE5_ADDITIONS = {code: [p for p in perms if p in ("reports.view", "imports.ru
                     for code, (_, _, perms) in DEFAULT_ROLES.items()}
 
 PHASE6_ADDITIONS = {code: [p for p in perms if p == "help.manage"] for code, (_, _, perms) in DEFAULT_ROLES.items()}
+
+PHASE7_ADDITIONS = {code: [p for p in perms if p in ("reports.schedule",)]
+                    for code, (_, _, perms) in DEFAULT_ROLES.items()}

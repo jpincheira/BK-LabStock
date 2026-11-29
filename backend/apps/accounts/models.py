@@ -32,6 +32,15 @@ class User(AbstractUser):
     totp_last_step = models.BigIntegerField(null=True, blank=True)
     totp_recovery_hashes = models.JSONField(default=list, blank=True)
 
+    class EmailAlerts(models.TextChoices):
+        OFF = "off", "No recibir"
+        IMMEDIATE = "immediate", "Al generarse (cada hora)"
+        DAILY = "daily", "Resumen diario"
+
+    email_alerts = models.CharField("alertas por correo", max_length=10, choices=EmailAlerts.choices,
+                                    default=EmailAlerts.OFF)
+    email_weekly_summary = models.BooleanField("resumen semanal de consumo por correo", default=False)
+
     class Meta:
         ordering = ["username"]
 

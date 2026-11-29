@@ -7,3 +7,10 @@ def scheduled_backup():
 
     record = run_backup(kind="scheduled")
     return f"{record.filename}: {record.status}"
+
+
+@shared_task
+def hourly_email():
+    from .emails import hourly
+
+    return hourly()

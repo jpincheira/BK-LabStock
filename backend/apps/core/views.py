@@ -188,3 +188,76 @@ class HelpArticleViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         audit("delete", request=self.request, obj=instance, detail=instance.title)
         instance.delete()
+
+
+class EmailSettingsView(APIView):
+    """Servidor SMTP. La contraseña es de solo escritura: se guarda cifrada y nunca se devuelve."""
+
+    perm_map = {"GET": "settings.manage", "PUT": "settings.manage"}
+    session_only = True
+
+    def get(self, request):
+        from . import mailer
+
+        return Response(mailer.public_config())
+
+    def put(self, request):
+        from . import mailer
+
+        before = mailer.public_config()
+        try:
+            mailer.save_config(request.data, request.user)
+        except mailer.MailError as exc:
+            raise BusinessError(str(exc))
+        after = mailer.public_config()
+        changes = {k: [before[k], after[k]] for k in after if before.get(k) != after[k]}
+        if request.data.get("password"):
+            changes["password"] = ["***", "*** (cambiada)"]
+        audit("email_settings_update", request=request, entity="systemsetting", changes=changes)
+        return Response(after)
+
+
+class EmailTestView(APIView):
+    perm_map = {"POST": "settings.manage"}
+
+    def post(self, request):
+        from . import mailer
+
+        to = request.data.get("to") or request.user.email
+        if not to:
+            raise BusinessError("Indique un destinatario (su usuario no tiene correo).")
+        app = SystemSetting.get("app_name") or "LabStock Manager"
+        try:
+            entry = mailer.send(kind="test", to=to, user=request.user, subject=f"{app}: correo de prueba",
+                                body="Este es un correo de prueba. Si lo recibió, el envío de correo está bien configurado.")
+        except mailer.MailError as exc:
+            raise BusinessError(str(exc))
+        return Response({"ok": True, "to": entry.to})
+
+
+class EmailLogSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source="user.username", default=None, read_only=True)
+    kind_label = serializers.SerializerMethodField()
+    KINDS = {"test": "Prueba", "alerts": "Alertas", "alerts_digest": "Resumen diario de alertas",
+             "section_alerts": "Alertas de sección", "weekly_summary": "Resumen semanal",
+             "scheduled_report": "Informe programado", "report": "Informe", "purchase_order": "Orden de compra"}
+
+    class Meta:
+        from .models import EmailLog
+
+        model = EmailLog
+        fields = ["id", "kind", "kind_label", "to", "subject", "status", "error", "username", "created_at"]
+
+    def get_kind_label(self, obj):
+        return self.KINDS.get(obj.kind, obj.kind)
+
+
+class EmailLogViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = EmailLogSerializer
+    perm_map = {"list": "settings.manage", "retrieve": "settings.manage"}
+    filterset_fields = ["status", "kind"]
+
+    def get_queryset(self):
+        from .models import EmailLog
+
+        return EmailLog.objects.select_related("user")

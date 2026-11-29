@@ -47,6 +47,7 @@ PERMISSION_GROUPS = [
     ]),
     ("Análisis", [
         ("reports.view", "Ver informes, estadísticas y predicción; exportar"),
+        ("reports.schedule", "Programar envío periódico de informes por correo"),
     ]),
     ("Administración", [
         ("imports.run", "Importar datos masivamente"),

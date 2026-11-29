@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
+import { Mail, ShieldCheck } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -24,6 +24,34 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       </ul>
       <div className="flex gap-2"><Button variant="secondary" type="button" onClick={download}>Descargar</Button><Button type="button" onClick={onDone}>Ya los guardé</Button></div>
     </div>
+  );
+}
+
+function EmailPreferences() {
+  const toast = useToast();
+  const q = useQuery({ queryKey: ["preferences"], queryFn: () => api("/auth/preferences/") });
+  const [error, setError] = useState("");
+  const p = q.data;
+  if (!p) return null;
+  const save = async (body: any) => {
+    setError("");
+    try { await api("/auth/preferences/", { method: "PATCH", body }); await q.refetch(); toast("ok", "Preferencias guardadas."); }
+    catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <section className="card space-y-3 p-5">
+      <h2 className="flex items-center gap-2 font-semibold"><Mail size={18} />Notificaciones por correo</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{p.email ? <>Se envían a <strong>{p.email}</strong>.</> : "Su usuario no tiene correo registrado: pida a un administrador que lo agregue."} Requiere que la institución haya configurado el envío de correo.</p>
+      <Field label="Alertas (vencimientos, stock bajo, lotes bloqueados…)">
+        <select className="input max-w-md" name="email_alerts" value={p.email_alerts} disabled={!p.email} onChange={(e) => save({ email_alerts: e.target.value })}>
+          <option value="off">No enviar (solo en la aplicación)</option>
+          <option value="immediate">Inmediatas (revisión cada hora)</option>
+          <option value="daily">Un resumen diario</option>
+        </select>
+      </Field>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="email_weekly_summary" checked={p.email_weekly_summary} disabled={!p.email} onChange={(e) => save({ email_weekly_summary: e.target.checked })} />Resumen semanal de consumo (lunes)</label>
+      <ErrorNote>{error}</ErrorNote>
+    </section>
   );
 }
 
@@ -111,6 +139,7 @@ export default function Security() {
           </div>
         )}
       </section>
+      {!me?.must_setup_2fa && <EmailPreferences />}
     </div>
   );
 }
