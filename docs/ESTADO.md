@@ -4,10 +4,11 @@ Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que p
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
 Pruebas: 65 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
-53 verificaciones en navegador (`e2e/smoke.mjs`). Con Docker Compose se verificó en la versión 0.4.0:
+50 verificaciones en navegador (`e2e/smoke.mjs`). Con Docker Compose se verificó en la versión 0.4.0:
 construcción de las imágenes, arranque de los cinco servicios, tareas programadas en el contenedor
 `worker`, `backup.sh` y `restore.sh` (se modificaron datos y la restauración los devolvió al estado
-respaldado). El recorrido de navegador completo contra los contenedores solo se ejecutó en la 0.1.0.
+respaldado) y el recorrido de navegador completo contra los contenedores (50 de 50 verificaciones;
+el navegador debe usar la misma zona horaria que el servidor, `TZ` en `.env`).
 
 ## Verificado
 
