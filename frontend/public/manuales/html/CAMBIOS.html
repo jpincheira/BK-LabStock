@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>Historial de cambios — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="historial-de-cambios">Historial de cambios</h1>
+<h2 id="050--29-11-2026-fase-6-seguridad-despliegue-y-documentación">0.5.0 — 29-11-2026 (fase 6: seguridad, despliegue y documentación)</h2>
+<p><strong>Nuevo</strong>
+- Verificación en dos pasos (TOTP) opcional u obligatoria por configuración, con QR, 10 códigos de
+  recuperación de un solo uso y restablecimiento por un administrador.
+- HTTPS con autoridad certificadora interna (Caddy) o certificados de la institución; HSTS.
+- Scripts <code>healthcheck</code>, <code>update</code> (con respaldo verificado y reversión) y <code>export-ca</code> para Linux, y
+  versiones PowerShell de todos los scripts para Windows. Registro común en <code>logs/scripts.log</code>.
+- Documentación 01–20, guía de inicio rápido, protocolo de validación descargable (Excel), manuales en
+  HTML y PDF, y centro de ayuda dentro de la aplicación con buscador y artículos propios del laboratorio.</p>
+<p><strong>Cambios que requieren acción</strong>
+- <code>.env</code> admite nuevas variables (<code>LABSTOCK_SITE</code>, <code>LABSTOCK_TLS</code>, <code>LABSTOCK_DEFAULT_SNI</code>,
+  <code>LABSTOCK_HTTPS_PORT</code>). Si no las agrega, todo sigue funcionando por HTTP como antes.
+- El servicio <code>web</code> publica además el puerto <code>LABSTOCK_HTTPS_PORT</code> (8443 por defecto). Si está ocupado,
+  cámbielo en <code>.env</code> antes de actualizar.</p>
+<p><strong>Sin probar todavía:</strong> los scripts PowerShell en un Windows real.</p>
+<h2 id="040--28-11-2026-fase-5">0.4.0 — 28-11-2026 (fase 5)</h2>
+<p>Informes PDF/Excel/CSV, estadísticas y predicción, importación masiva, respaldos programados y
+restauración, tokens de API.</p>
+<h2 id="030--28-11-2026-fase-4">0.3.0 — 28-11-2026 (fase 4)</h2>
+<p>Evaluación y liberación de lotes, solicitudes y órdenes de compra, recepción contra orden.</p>
+<h2 id="020--28-11-2026-fase-3">0.2.0 — 28-11-2026 (fase 3)</h2>
+<p>Transferencias, inventario físico, reactivos abiertos, alertas y notificaciones, etiquetas.</p>
+<h2 id="010--28-11-2026-fases-1-y-2">0.1.0 — 28-11-2026 (fases 1 y 2)</h2>
+<p>Núcleo: autenticación, usuarios y permisos, secciones, productos, lotes, ubicaciones, ingresos, consumos,
+inventario y auditoría.</p><p class="pie">LabStock Manager 0.5.0 · Historial de cambios</p></body></html>

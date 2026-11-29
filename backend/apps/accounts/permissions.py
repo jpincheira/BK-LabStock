@@ -57,6 +57,7 @@ PERMISSION_GROUPS = [
         ("users.manage", "Administrar usuarios y roles"),
         ("audit.view", "Ver auditoría"),
         ("settings.manage", "Modificar configuración institucional"),
+        ("help.manage", "Administrar artículos del centro de ayuda"),
     ]),
 ]
 ALL_PERMISSIONS = [code for _, perms in PERMISSION_GROUPS for code, _ in perms]

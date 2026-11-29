@@ -1,0 +1,153 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>19. API REST — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="19-api-rest">19. API REST</h1>
+<p>LabStock expone una API REST en <code>/api/</code> (JSON). La interfaz web usa la misma API, por lo que todo lo que
+se hace en pantalla puede hacerse por API con los mismos permisos y validaciones.</p>
+<h2 id="191-documentación-interactiva">19.1 Documentación interactiva</h2>
+<ul>
+<li>Esquema OpenAPI 3: <code>GET /api/schema/</code> (requiere sesión iniciada con permisos).</li>
+<li>Interfaz Swagger: <code>/api/docs/</code>. Carga sus recursos desde Internet; en una red sin salida no se mostrará:
+  descargue entonces <code>/api/schema/</code> y ábralo con cualquier visor OpenAPI.</li>
+</ul>
+<h2 id="192-autenticación-para-integraciones-tokens">19.2 Autenticación para integraciones (tokens)</h2>
+<ol>
+<li>Configuración → Tokens de API → <strong>Nuevo token</strong> (permiso <code>api_tokens.manage</code>).</li>
+<li>Nombre (p. ej. «LIS Hematología»), <strong>permisos</strong> (solo los que la integración necesita), vencimiento opcional.</li>
+<li>Copie la clave (<code>lsk_…</code>): <strong>se muestra una sola vez</strong>; solo se guarda su huella. Pulse <strong>Ya la copié</strong>.</li>
+</ol>
+<p>Uso:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer lsk_XXXXXXXX"</span><span class="w"> </span>https://inventario.bklab.test/api/stock/
+</code></pre></div>
+<p>Un token actúa con las secciones de su usuario y <strong>únicamente</strong> con los permisos marcados. Nunca puede
+administrar usuarios, roles, configuración, secciones, respaldos ni otros tokens. Revóquelo desde la misma
+pantalla. Cada uso actualiza «último uso».</p>
+<h2 id="193-endpoints-principales">19.3 Endpoints principales</h2>
+<table>
+<thead>
+<tr>
+<th>Método y ruta</th>
+<th>Permiso</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/public-info/</code></td>
+<td>ninguno</td>
+<td>Nombre, versión, estado del asistente</td>
+</tr>
+<tr>
+<td><code>GET /api/products/</code></td>
+<td><code>products.view</code></td>
+<td>Catálogo (filtros <code>search</code>, <code>category</code>, <code>is_active</code>)</td>
+</tr>
+<tr>
+<td><code>GET /api/stock/</code></td>
+<td><code>inventory.view</code></td>
+<td>Existencias por lote y ubicación</td>
+</tr>
+<tr>
+<td><code>GET /api/lots/</code></td>
+<td><code>inventory.view</code></td>
+<td>Lotes, estados de calidad y vencimientos</td>
+</tr>
+<tr>
+<td><code>GET /api/movements/</code></td>
+<td><code>movements.view</code></td>
+<td>Libro de movimientos</td>
+</tr>
+<tr>
+<td><code>POST /api/scan/</code></td>
+<td><code>consumption.create</code></td>
+<td>Interpreta un código (<code>{"code": "..."}</code>) y devuelve los lotes candidatos</td>
+</tr>
+<tr>
+<td><code>POST /api/consume/</code></td>
+<td><code>consumption.create</code></td>
+<td>Consumo (ver abajo)</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/receipts/</code></td>
+<td><code>receipts.view</code> / <code>receipts.create</code></td>
+<td>Ingresos</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/transfers/</code></td>
+<td><code>transfers.*</code></td>
+<td>Transferencias y sus acciones</td>
+</tr>
+<tr>
+<td><code>GET /api/notifications/</code></td>
+<td>autenticado</td>
+<td>Notificaciones del usuario</td>
+</tr>
+<tr>
+<td><code>GET /api/labels/?lots=1,2</code></td>
+<td><code>inventory.view</code></td>
+<td>PDF de etiquetas</td>
+</tr>
+<tr>
+<td><code>GET /api/dashboard/</code></td>
+<td><code>dashboard.view</code></td>
+<td>Indicadores</td>
+</tr>
+</tbody>
+</table>
+<h3 id="consumo-por-api">Consumo por API</h3>
+<div class="highlight"><pre><span></span><code><span class="err">POST /api/consume/</span>
+<span class="err">Authorization: Bearer lsk_…</span>
+<span class="err">Content-Type: application/json</span>
+
+<span class="err">{"lot": 12, "location": 3, "quantity": 1, "reason": 5,</span>
+<span class="err"> "idempotency_key": "lis-2026-11-28-000123"}</span>
+</code></pre></div>
+<ul>
+<li><code>idempotency_key</code>: use un valor único por operación. Si la integración reintenta la misma solicitud
+  (p. ej. por un corte de red), no se descuenta dos veces.</li>
+<li>Respuesta <code>409</code> con <code>confirm: "fefo"</code> o <code>"duplicate"</code>: el sistema pide confirmación; reenvíe con
+  <code>confirm_fefo: true</code> + <code>justification</code>, o <code>confirm_duplicate: true</code>, solo si corresponde y el token tiene el permiso.</li>
+<li><code>400</code>: regla de negocio (stock insuficiente, lote vencido o bloqueado); el mensaje explica el motivo.</li>
+</ul>
+<h2 id="194-errores">19.4 Errores</h2>
+<table>
+<thead>
+<tr>
+<th>Código</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400</td>
+<td>Datos inválidos o regla de negocio; <code>detail</code> explica el motivo</td>
+</tr>
+<tr>
+<td>401</td>
+<td>Sin autenticación o token inválido/vencido/revocado</td>
+</tr>
+<tr>
+<td>403</td>
+<td>Sin permiso, fuera de las secciones del usuario, o recurso no delegable a tokens</td>
+</tr>
+<tr>
+<td>404</td>
+<td>No existe o no es visible para el usuario</td>
+</tr>
+<tr>
+<td>409</td>
+<td>Requiere confirmación (FEFO, duplicado)</td>
+</tr>
+<tr>
+<td>429</td>
+<td>Demasiados intentos (inicio de sesión)</td>
+</tr>
+</tbody>
+</table>
+<p>Las listas son paginadas: <code>count</code>, <code>next</code>, <code>previous</code>, <code>results</code>; parámetro <code>page</code> y <code>page_size</code>.</p><p class="pie">LabStock Manager 0.5.0 · 19. API REST</p></body></html>

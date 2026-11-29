@@ -9,6 +9,7 @@ router.register("option-lists", views.OptionListViewSet)
 router.register("option-items", views.OptionItemViewSet)
 router.register("audit-logs", views.AuditLogViewSet)
 router.register("backups", views_admin.BackupViewSet)
+router.register("help-articles", views.HelpArticleViewSet, basename="help-article")
 
 urlpatterns = [
     path("public-info/", views.PublicInfoView.as_view()),

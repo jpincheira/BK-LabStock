@@ -1,0 +1,145 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>06. Usuarios, roles y permisos — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="06-usuarios-roles-y-permisos">06. Usuarios, roles y permisos</h1>
+<p>Menú <strong>Administración → Usuarios y permisos</strong> (permiso <code>users.view</code> para ver, <code>users.manage</code> para modificar).
+Todos los permisos se validan en el servidor en cada operación; ocultar un botón no es la única barrera.</p>
+<h2 id="61-roles-predeterminados">6.1 Roles predeterminados</h2>
+<table>
+<thead>
+<tr>
+<th>Rol</th>
+<th>Pensado para</th>
+<th>Puede</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Superadministrador</td>
+<td>Responsable del sistema</td>
+<td>Todo. Solo otro superadministrador puede modificar su cuenta.</td>
+</tr>
+<tr>
+<td>Administrador de inventario</td>
+<td>Encargado de bodega</td>
+<td>Productos, ingresos, egresos, bajas, ajustes, proveedores, ubicaciones, transferencias, compras, importación</td>
+</tr>
+<tr>
+<td>Jefe de sección o supervisor</td>
+<td>Jefe de sección</td>
+<td>Aprobaciones, liberación de lotes, aprobación de inventario físico y de compras de su sección</td>
+</tr>
+<tr>
+<td>Usuario operador</td>
+<td>Tecnólogo/técnico</td>
+<td>Consultar inventario de sus secciones, consumir, abrir reactivos, solicitar transferencias y compras</td>
+</tr>
+<tr>
+<td>Usuario de compras</td>
+<td>Abastecimiento</td>
+<td>Existencias, proveedores, precios, solicitudes y órdenes de compra</td>
+</tr>
+<tr>
+<td>Auditor o calidad</td>
+<td>Calidad/auditoría</td>
+<td>Solo lectura, auditoría y trazabilidad</td>
+</tr>
+</tbody>
+</table>
+<p>Los roles predeterminados pueden ajustarse, salvo el Superadministrador, que está protegido.</p>
+<h2 id="62-crear-un-usuario">6.2 Crear un usuario</h2>
+<ol>
+<li><strong>Nuevo usuario</strong>.</li>
+<li>Complete nombre de usuario, nombre, correo y una contraseña inicial (mínimo 10 caracteres, no común).</li>
+<li><strong>Roles</strong>: uno o varios (los permisos se suman).</li>
+<li><strong>Secciones a las que accede</strong>: el usuario solo verá y operará el stock de esas secciones. Marque
+   <strong>Acceso a todas las secciones</strong> para jefaturas o calidad.</li>
+<li><strong>Sección predeterminada</strong>: la que aparece preseleccionada en ingresos y consumos.</li>
+<li><strong>Guardar</strong>. Entregue la contraseña por un medio seguro.</li>
+</ol>
+<p><strong>Resultado esperado:</strong> el usuario aparece en la lista con estado <em>Activo</em> y puede ingresar.</p>
+<h2 id="63-modificar-restablecer-contraseña-y-desactivar">6.3 Modificar, restablecer contraseña y desactivar</h2>
+<ul>
+<li><strong>Editar</strong> (lápiz) → cambie lo necesario. Para restablecer la contraseña escriba una nueva en
+  <em>Contraseña</em>; déjela vacía para no cambiarla. El cambio queda en auditoría, sin la contraseña.</li>
+<li><strong>Desactivar</strong>: desmarque <em>Activo</em>. El usuario no puede ingresar, pero su historial se conserva.
+  Los usuarios nunca se eliminan. Nadie puede desactivar su propia cuenta.</li>
+</ul>
+<h2 id="64-roles-personalizados">6.4 Roles personalizados</h2>
+<p>En <strong>Roles y matriz de permisos</strong> → <strong>Nuevo rol</strong>: código, nombre, descripción y los permisos marcados
+uno a uno, agrupados por módulo. Ejemplos:</p>
+<table>
+<thead>
+<tr>
+<th>Rol de ejemplo</th>
+<th>Permisos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operador con bajas</td>
+<td>Los de <em>Usuario operador</em> + <code>consumption.dispose</code></td>
+</tr>
+<tr>
+<td>Supervisor sin precios</td>
+<td>Los de <em>Supervisor</em> sin <code>products.view_prices</code></td>
+</tr>
+<tr>
+<td>Responsable de calidad</td>
+<td><code>lots.release</code>, <code>lots.evaluate</code>, <code>audit.view</code>, <code>movements.view</code>, <code>inventory.view</code>, <code>reports.view</code></td>
+</tr>
+</tbody>
+</table>
+<p>Permisos sensibles:</p>
+<ul>
+<li><code>products.view_prices</code>: sin él, precios y valorizaciones se ocultan en pantallas, informes y API.</li>
+<li><code>consumption.fefo_override</code>: continuar un consumo pese a la advertencia FEFO (con justificación).</li>
+<li><code>movements.reverse</code>: revertir movimientos (con justificación; nunca se borran).</li>
+<li><code>lots.release</code>: liberar, rechazar o retirar lotes.</li>
+<li><code>lots.edit_expiry</code>: cambiar vencimientos (queda en auditoría).</li>
+</ul>
+<h2 id="65-restricción-por-sección">6.5 Restricción por sección</h2>
+<p>Un usuario sin <em>Acceso a todas las secciones</em> solo ve existencias, lotes, movimientos, transferencias e
+informes de sus secciones, y no puede operar sobre otras. La restricción por ubicación, por campo y por
+registro está pendiente (motor de personalización, <code>docs/ESTADO.md</code>).</p>
+<h2 id="66-verificación-en-dos-pasos">6.6 Verificación en dos pasos</h2>
+<p>Además de la contraseña, pide un código de 6 dígitos que genera una aplicación del teléfono (TOTP,
+estándar RFC 6238). Funciona sin Internet en el servidor.</p>
+<p><strong>Activarla (cada usuario, para su cuenta):</strong></p>
+<ol>
+<li>Icono de <strong>escudo</strong> (arriba a la derecha) → <strong>Configurar</strong>.</li>
+<li>Instale en el teléfono Google Authenticator, Microsoft Authenticator, FreeOTP o Aegis.</li>
+<li>Escanee el QR (o escriba la clave manual) e ingrese el código de 6 dígitos → <strong>Activar</strong>.</li>
+<li>Guarde los 10 <strong>códigos de recuperación</strong> (<strong>Descargar</strong> o imprimir). Cada uno sirve una sola vez si
+   pierde el teléfono. Pulse <strong>Ya los guardé</strong>.</li>
+</ol>
+<p>Desde entonces, al ingresar se pide el código después de la contraseña. Los intentos fallidos cuentan
+para el bloqueo temporal igual que las contraseñas.</p>
+<p><strong>Exigirla a todos:</strong> Configuración → Seguridad → <em>Exigir verificación en dos pasos</em>. El administrador
+debe tenerla activa antes. Quien no la tenga verá solo la pantalla de configuración al ingresar.</p>
+<p><strong>Usuario que perdió el teléfono y los códigos:</strong> en la lista de usuarios, columna <em>2 pasos</em> →
+<strong>Restablecer</strong> → <strong>Confirmar</strong>. La próxima vez ingresará solo con contraseña (y si es obligatoria, deberá
+configurarla de nuevo). Queda en auditoría.</p>
+<p><strong>Generar nuevos códigos de recuperación:</strong> escudo → ingrese el código actual → <em>Generar nuevos códigos</em>.
+Los anteriores dejan de servir.</p>
+<p>Si el reloj del teléfono está desfasado más de 30 segundos, los códigos serán rechazados: active la hora automática.</p>
+<h2 id="67-registros-de-acceso">6.7 Registros de acceso</h2>
+<p><strong>Administración → Auditoría</strong> muestra inicios y cierres de sesión, intentos fallidos, bloqueos,
+uso de códigos de recuperación, activación o restablecimiento de la verificación en dos pasos, cambios de
+permisos y de configuración. Filtre por acción, usuario o fecha. La auditoría no puede modificarse ni
+borrarse, ni siquiera por SQL.</p>
+<h2 id="68-contraseña-del-administrador-olvidada">6.8 Contraseña del administrador olvidada</h2>
+<p>Si queda otro superadministrador, que la restablezca desde <em>Usuarios</em>. Si no, en el servidor
+(terminal de Linux o PowerShell, carpeta del programa):</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>backend<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>changepassword<span class="w"> </span>&lt;usuario&gt;
+</code></pre></div>
+<p>Para restablecer además su verificación en dos pasos:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>backend<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>shell<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from apps.accounts.models import User; from apps.accounts.views import disable_2fa; disable_2fa(User.objects.get(username='&lt;usuario&gt;'))"</span>
+</code></pre></div>
+<p>Quien puede ejecutar comandos en el servidor tiene control total del sistema: proteja el acceso al servidor.</p><p class="pie">LabStock Manager 0.5.0 · 06. Usuarios, roles y permisos</p></body></html>

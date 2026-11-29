@@ -1,14 +1,15 @@
-# Registro de funcionalidades — LabStock Manager 0.4.0
+# Registro de funcionalidades — LabStock Manager 0.5.0
 
 Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que pasan.
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
-Pruebas: 71 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
-53 verificaciones en navegador (`e2e/smoke.mjs`). Con Docker Compose se verificó en la versión 0.4.0:
+Pruebas: 72 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+57 verificaciones en navegador (`e2e/smoke.mjs`). Con Docker Compose se verificó en la versión 0.5.0:
 construcción de las imágenes, arranque de los cinco servicios, tareas programadas en el contenedor
 `worker`, `backup.sh` y `restore.sh` (se modificaron datos y la restauración los devolvió al estado
-respaldado) y el recorrido de navegador completo contra los contenedores (53 de 53 verificaciones;
-el navegador debe usar la misma zona horaria que el servidor, `TZ` en `.env`).
+respaldado) y el recorrido de navegador completo contra los contenedores (57 de 57 verificaciones, por HTTPS con la
+autoridad interna; el navegador debe usar la misma zona horaria que el servidor, `TZ` en `.env`),
+`install.sh`, `healthcheck.sh`, `update.sh --local` y `export-ca.sh`.
 
 ## Verificado
 
@@ -39,9 +40,16 @@ el navegador debe usar la misma zona horaria que el servidor, `TZ` en `.env`).
 | Dashboard | Indicadores y gráficos calculados de la base de datos; filtros por sección y categoría persistentes |
 | Interfaz | Español, modo claro y oscuro, menú lateral contraíble, colores semánticos con icono y texto, filtros persistentes, paginación |
 | Configuración | Nombre del laboratorio y del software, color institucional, estrategia de rotación, anticipación de vencimiento, ventana anti-duplicados |
-| Despliegue | Docker Compose (PostgreSQL, Redis, backend, Caddy); `install.sh` repetible con claves aleatorias; `start.sh`, `stop.sh`; `backup.sh` con verificación; datos de demostración (`seed_demo`); esquema OpenAPI en `/api/schema/` |
+| Despliegue | Docker Compose (PostgreSQL, Redis, backend, worker, Caddy); `install.sh` repetible con claves aleatorias; `start.sh`, `stop.sh`, `backup.sh`, `restore.sh`, `healthcheck.sh`, `update.sh` (respaldo verificado y reversión), `export-ca.sh`; registro en `logs/scripts.log`; datos de demostración (`seed_demo`); esquema OpenAPI en `/api/schema/` |
+| HTTPS | Caddy con autoridad certificadora interna (exportable para los clientes) o certificados propios; acceso por nombre e IP; HSTS; redirección de HTTP a HTTPS en el puerto 443 |
+| Documentación | Manuales 00–20, historial de cambios, protocolo de validación (34 pruebas, Excel descargable); HTML y PDF generados con `scripts/build-docs.py` |
+| Centro de ayuda | Manuales dentro de la aplicación con buscador (sin tildes), ayuda contextual por pantalla, descarga de PDF y del protocolo, versión instalada e historial de cambios; artículos propios del laboratorio (crear, editar, ocultar, eliminar; permiso `help.manage`) |
 
 ## Implementado sin prueba automática
+
+- Scripts PowerShell (`scripts/*.ps1`): escritos siguiendo los de Linux, pero no ejecutados en Windows.
+- Certificados propios (`LABSTOCK_TLS=files`): la configuración de Caddy se validó, pero no se probó con un certificado institucional real.
+- `update.sh` con git (`git pull`) y `--rollback`: se probó `--local`.
 
 - `/api/docs/` (Swagger UI): carga sus recursos desde Internet; en una red sin salida no se mostrará.
 - El respaldo automático diario: la tarea se ejecutó a pedido dentro del contenedor `worker`; no se esperó
@@ -69,4 +77,6 @@ el navegador debe usar la misma zona horaria que el servidor, `TZ` en `.env`).
   informes por correo; importación de usuarios y de lotes sin stock; adjuntos e imágenes; tipos de cambio;
   estacionalidad en la predicción; consumo por equipo o metodología; copia de respaldos fuera del servidor
   y su cifrado (hoy quedan en la carpeta `backups` del servidor: cópiela a otro medio).
-- **Fase 6:** HTTPS con certificados internos; scripts PowerShell y `update`, `healthcheck`; manuales 01–20 en Markdown, PDF y HTML; centro de ayuda integrado; protocolo de validación.
+- **Fase 6 (resto):** recorridos guiados y asistentes de configuración dentro del centro de ayuda; asistente
+  inicial completo de la sección 37.7 (logotipo, idioma, moneda, secciones, correo, respaldos); prueba de los
+  scripts PowerShell en Windows; prueba de penetración externa.

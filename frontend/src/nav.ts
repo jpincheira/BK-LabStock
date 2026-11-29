@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
+import { ArrowLeftRight, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string }
 
@@ -38,4 +38,36 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/auditoria", label: "Auditoría", icon: ShieldCheck, perm: "audit.view" },
     { to: "/configuracion", label: "Configuración", icon: Settings, perm: "settings.manage" },
   ] },
+  { group: "Ayuda", items: [
+    { to: "/ayuda", label: "Ayuda", icon: LifeBuoy, perm: "" },
+  ] },
 ];
+
+/** Ayuda contextual: pantalla → manual y sección (anclas de los títulos de docs/). */
+export const CONTEXT_HELP: Record<string, string> = {
+  "/": "12_MANUAL_USUARIO",
+  "/consumos": "12_MANUAL_USUARIO#122-registrar-un-consumo",
+  "/ingresos": "12_MANUAL_USUARIO#121-registrar-el-ingreso-de-un-reactivo-y-un-lote-nuevo",
+  "/inventario": "07_CONFIGURACION_INVENTARIO#78-verificar-la-consistencia",
+  "/lotes": "12_MANUAL_USUARIO#129-liberar-rechazar-o-retirar-un-lote",
+  "/abiertos": "12_MANUAL_USUARIO#124-registrar-la-apertura-de-un-reactivo",
+  "/transferencias": "12_MANUAL_USUARIO#127-transferir-reactivos-entre-secciones",
+  "/inventario-fisico": "12_MANUAL_USUARIO#1212-realizar-un-inventario-físico-y-conciliar-diferencias",
+  "/calidad": "12_MANUAL_USUARIO#128-control-de-calidad-de-un-lote",
+  "/movimientos": "12_MANUAL_USUARIO#1211-corregir-un-movimiento-incorrecto",
+  "/notificaciones": "12_MANUAL_USUARIO#1217-alertas-y-notificaciones",
+  "/estadisticas": "12_MANUAL_USUARIO#1214-consultar-estadísticas",
+  "/informes": "12_MANUAL_USUARIO#1215-exportar-informes",
+  "/solicitudes": "12_MANUAL_USUARIO#1213-generar-solicitudes-de-compra",
+  "/ordenes": "12_MANUAL_USUARIO#1213-generar-solicitudes-de-compra",
+  "/proveedores": "07_CONFIGURACION_INVENTARIO#74-proveedores",
+  "/productos": "07_CONFIGURACION_INVENTARIO#75-productos",
+  "/ubicaciones": "07_CONFIGURACION_INVENTARIO#72-ubicaciones",
+  "/secciones": "07_CONFIGURACION_INVENTARIO#71-secciones",
+  "/listas": "07_CONFIGURACION_INVENTARIO#73-categorías-unidades-y-listas",
+  "/usuarios": "06_USUARIOS_Y_PERMISOS",
+  "/importar": "07_CONFIGURACION_INVENTARIO#77-carga-del-inventario-inicial",
+  "/auditoria": "06_USUARIOS_Y_PERMISOS#67-registros-de-acceso",
+  "/configuracion": "04_CONFIGURACION_INICIAL#43-configuración-institucional",
+  "/seguridad": "06_USUARIOS_Y_PERMISOS#66-verificación-en-dos-pasos",
+};

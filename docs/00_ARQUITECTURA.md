@@ -118,7 +118,7 @@ con permiso específico y registro en auditoría. Rechazado y retirado bloquean 
 | 3 | Etiquetas, transferencias, reactivos abiertos por unidad, alertas y notificaciones, inventario físico | Hecho y probado (falta correo y conversiones de unidades) |
 | 4 | Evaluación y liberación de lotes, compras | Hecho y probado (falta evaluación de proveedores, cotizaciones y adjuntos) |
 | 5 | Estadísticas, predicción, informes, importación, respaldos, tokens de API, personalización (sección 36) | Hecho y probado salvo el motor de personalización, que sigue pendiente |
-| 6 | Seguridad (2FA, HTTPS), scripts de Windows, documentación 01–20, centro de ayuda, validación | Pendiente |
+| 6 | Seguridad (2FA, HTTPS), scripts de Windows, documentación 01–20, centro de ayuda, validación | Hecho y probado salvo los scripts de Windows (sin probar) y los recorridos guiados |
 
 ## 7. Decisiones técnicas y justificación
 
@@ -151,5 +151,5 @@ con permiso específico y registro en auditoría. Rechazado y retirado bloquean 
 - **Monedas.** Los valores se muestran por moneda, sin conversión, hasta implementar tipos de cambio.
 - **Cumplimiento ISO 15189:2022.** El software aporta trazabilidad y controles; no garantiza por sí solo
   el cumplimiento. Antes de usarlo con datos reales debe ejecutarse la validación de la sección 37.21.
-- **HTTPS y Windows.** La instalación verificada es Linux con Docker por HTTP en red interna. HTTPS con
-  certificados internos y los scripts PowerShell están pendientes y no se han probado.
+- **HTTPS y Windows.** La instalación verificada es Linux con Docker, por HTTP y por HTTPS con autoridad
+  interna. Los scripts PowerShell existen pero no se han ejecutado en Windows.

@@ -182,3 +182,28 @@ class BackupRecord(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class HelpArticle(models.Model):
+    """Artículo de ayuda propio del laboratorio (procedimientos internos, preguntas frecuentes)."""
+
+    class Kind(models.TextChoices):
+        PROCEDURE = "procedure", "Procedimiento"
+        FAQ = "faq", "Pregunta frecuente"
+        TUTORIAL = "tutorial", "Tutorial"
+
+    title = models.CharField("título", max_length=200)
+    kind = models.CharField("tipo", max_length=20, choices=Kind.choices, default=Kind.PROCEDURE)
+    module = models.CharField("módulo", max_length=80, blank=True, help_text="p. ej. Consumos, Ingresos")
+    body = models.TextField("contenido")
+    position = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+
+    class Meta:
+        ordering = ["module", "position", "title"]
+
+    def __str__(self):
+        return self.title

@@ -51,3 +51,5 @@ PHASE4_ADDITIONS = {
 
 PHASE5_ADDITIONS = {code: [p for p in perms if p in ("reports.view", "imports.run")]
                     for code, (_, _, perms) in DEFAULT_ROLES.items()}
+
+PHASE6_ADDITIONS = {code: [p for p in perms if p == "help.manage"] for code, (_, _, perms) in DEFAULT_ROLES.items()}

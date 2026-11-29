@@ -27,3 +27,21 @@ body { @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text
   .th { @apply whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400; }
   .td { @apply px-3 py-2 text-sm align-middle; }
 }
+
+/* Manuales del centro de ayuda (HTML generado desde docs/). */
+.manual { @apply text-sm leading-relaxed; }
+.manual h1 { @apply mb-4 border-b border-primary/40 pb-2 text-2xl font-semibold text-primary; }
+.manual h2 { @apply mb-2 mt-8 scroll-mt-4 border-b border-slate-200 pb-1 text-lg font-semibold dark:border-slate-700; }
+.manual h3 { @apply mb-2 mt-5 scroll-mt-4 font-semibold; }
+.manual p, .manual ul, .manual ol, .manual pre, .manual table, .manual blockquote { @apply my-3; }
+.manual ul { @apply list-disc pl-6; }
+.manual ol { @apply list-decimal pl-6; }
+.manual li { @apply my-1; }
+.manual a { @apply text-primary underline; }
+.manual code { @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.85em] dark:bg-slate-800; }
+.manual pre { @apply overflow-x-auto rounded bg-slate-900 p-3 text-slate-100; }
+.manual pre code { @apply bg-transparent p-0 text-inherit; }
+.manual table { @apply w-full border-collapse text-[0.85rem]; }
+.manual th, .manual td { @apply border border-slate-200 px-2 py-1 text-left align-top dark:border-slate-700; }
+.manual th { @apply bg-slate-50 dark:bg-slate-800; }
+.manual blockquote { @apply border-l-4 border-amber-400 bg-amber-50 px-3 py-2 dark:bg-amber-950/40; }

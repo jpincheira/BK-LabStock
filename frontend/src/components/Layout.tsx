@@ -1,15 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, LogOut, Menu, Moon, ShieldCheck, Sun } from "lucide-react";
+import { Bell, CircleHelp, LogOut, Menu, Moon, ShieldCheck, Sun } from "lucide-react";
 import { ReactNode, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { NAV } from "../nav";
+import { CONTEXT_HELP, NAV } from "../nav";
 
 // minimal: solo encabezado (p. ej. mientras la cuenta debe configurar la verificación en dos pasos).
 export default function Layout({ children, minimal }: { children: ReactNode; minimal?: boolean }) {
   const { me, info, can } = useAuth();
   const qc = useQueryClient();
+  const { pathname } = useLocation();
+  const helpTarget = CONTEXT_HELP[pathname];
   const [open, setOpen] = useState(() => localStorage.getItem("labstock:sidebar") !== "closed");
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const unread = useQuery({ queryKey: ["unread"], queryFn: () => api<{ count: number }>("/notifications/unread-count/"), refetchInterval: 60_000, enabled: !minimal });
@@ -55,6 +57,7 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
               <Bell size={17} />
               {!!unread.data?.count && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread.data.count > 99 ? "99+" : unread.data.count}</span>}
             </Link>}
+            {!minimal && helpTarget && <Link to={`/ayuda/${helpTarget}`} aria-label="Ayuda de esta pantalla" title="Ayuda de esta pantalla" className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><CircleHelp size={17} /></Link>}
             <button onClick={toggleDark} aria-label={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} title={dark ? "Modo claro" : "Modo oscuro"} className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
             <span className="px-2 text-sm font-medium">{me?.first_name ? `${me.first_name} ${me.last_name}` : me?.username}</span>
             {!minimal && <Link to="/seguridad" aria-label="Seguridad de la cuenta" title="Seguridad de la cuenta (verificación en dos pasos)" className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><ShieldCheck size={17} /></Link>}

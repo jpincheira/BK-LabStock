@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>14. Respaldos y restauración — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="14-respaldos-y-restauración">14. Respaldos y restauración</h1>
+<h2 id="141-qué-se-respalda">14.1 Qué se respalda</h2>
+<p>Cada respaldo genera en la carpeta <code>backups/</code> del servidor:</p>
+<table>
+<thead>
+<tr>
+<th>Archivo</th>
+<th>Contenido</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>labstock-AAAAMMDD-HHMMSS-N.dump</code></td>
+<td><strong>Toda la base de datos</strong>: inventario, lotes, movimientos, auditoría, usuarios, roles y permisos, configuración institucional, listas, informes y plantillas guardadas</td>
+</tr>
+<tr>
+<td><code>….dump.sha256</code></td>
+<td>Huella para verificar que el archivo no se dañó</td>
+</tr>
+<tr>
+<td><code>…-adjuntos.tar.gz</code></td>
+<td>Archivos adjuntos (solo si existen)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>No incluye</strong> <code>.env</code> (claves) ni <code>certs/</code> (certificados). Respáldelos aparte, en un medio protegido,
+cada vez que cambien: sin <code>DJANGO_SECRET_KEY</code> y <code>POSTGRES_PASSWORD</code> originales se puede restaurar igual,
+pero conviene conservarlos.</p>
+<p>Los archivos de respaldo contienen todos los datos (incluidas las huellas de contraseñas): en Linux quedan
+legibles solo por su propietario (permiso 600).</p>
+<h2 id="142-respaldo-automático-diario">14.2 Respaldo automático diario</h2>
+<p>Lo ejecuta el servicio <code>worker</code> a la hora <code>BACKUP_HOUR</code> de <code>.env</code> (por defecto 02:00). Cada respaldo se
+<strong>verifica</strong> (que el archivo pueda leerse y contenga datos), se registra en <strong>Configuración → Respaldos</strong>
+y, si falla, genera una notificación. Los respaldos automáticos más antiguos que la <strong>retención</strong>
+(Configuración, 30 días por defecto) se eliminan.</p>
+<h2 id="143-respaldo-manual">14.3 Respaldo manual</h2>
+<ul>
+<li>Desde la aplicación: Configuración → Respaldos → <strong>Respaldar ahora</strong>.</li>
+<li>Linux: <code>./scripts/backup.sh</code> · Windows: <code>.\scripts\backup.ps1</code></li>
+</ul>
+<p>Haga uno antes de cualquier operación delicada (importación grande, actualización, restauración).</p>
+<h2 id="144-estrategia-3-2-1-recomendada">14.4 Estrategia 3-2-1 (recomendada)</h2>
+<p><strong>3</strong> copias de los datos, en <strong>2</strong> medios distintos, <strong>1</strong> fuera del servidor (o del edificio).</p>
+<ol>
+<li>Copia 1: la base de datos en uso.</li>
+<li>Copia 2: <code>backups/</code> en el servidor (automático).</li>
+<li>Copia 3: copia diaria de <code>backups/</code> a otro medio. Ejemplos:</li>
+</ol>
+<p><strong>Disco externo (Linux)</strong>, montado en <code>/mnt/respaldo</code>:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>rsync<span class="w"> </span>-a<span class="w"> </span>/opt/bklab/labstock/backups/<span class="w"> </span>/mnt/respaldo/labstock/
+</code></pre></div>
+<p>Programe la copia con <code>sudo crontab -e</code> y la línea:</p>
+<div class="highlight"><pre><span></span><code>30 3 * * * rsync -a /opt/bklab/labstock/backups/ /mnt/respaldo/labstock/
+</code></pre></div>
+<p><strong>Carpeta de red (Windows)</strong>, PowerShell (administrador):</p>
+<div class="highlight"><pre><span></span><code><span class="n">robocopy</span> <span class="n">C</span><span class="p">:\</span><span class="n">BKLab</span><span class="p">\</span><span class="n">LabStock</span><span class="p">\</span><span class="n">backups</span> <span class="p">\\</span><span class="n">servidor-archivos</span><span class="p">\</span><span class="n">respaldos</span><span class="p">\</span><span class="n">labstock</span> <span class="p">/</span><span class="n">E</span> <span class="p">/</span><span class="n">Z</span> <span class="p">/</span><span class="n">R</span><span class="p">:</span><span class="n">2</span> <span class="p">/</span><span class="n">W</span><span class="p">:</span><span class="n">5</span>
+</code></pre></div>
+<p>y prográmelo en el Programador de tareas (diario, 03:30, «Ejecutar tanto si el usuario inició sesión como si no»).</p>
+<p><strong>Cifrar la copia externa</strong> (recomendado si sale del edificio). Linux, con una frase de paso guardada en
+un lugar seguro:</p>
+<div class="highlight"><pre><span></span><code>gpg<span class="w"> </span>--symmetric<span class="w"> </span>--cipher-algo<span class="w"> </span>AES256<span class="w"> </span>-o<span class="w"> </span>labstock-AAAAMMDD.dump.gpg<span class="w"> </span>backups/labstock-AAAAMMDD-….dump
+<span class="c1"># descifrar:  gpg -o labstock.dump -d labstock-AAAAMMDD.dump.gpg</span>
+</code></pre></div>
+<p>En Windows puede usar 7-Zip con cifrado AES-256 o BitLocker To Go en el disco externo. El cifrado y la
+copia automáticos desde la aplicación están pendientes.</p>
+<h2 id="145-verificar-un-respaldo">14.5 Verificar un respaldo</h2>
+<p>En la aplicación: Configuración → Respaldos → <strong>Verificar integridad</strong> en la fila del respaldo.
+Linux, en <code>backups/</code>: <code>sudo sha256sum -c labstock-….dump.sha256</code> → <code>OK</code>.
+Windows: <code>Get-FileHash -Algorithm SHA256 backups\labstock-….dump</code> y compare con el contenido del <code>.sha256</code>.</p>
+<h2 id="146-restaurar">14.6 Restaurar</h2>
+<blockquote>
+<p><strong>La restauración reemplaza TODOS los datos actuales</strong> por los del respaldo. Antes de restaurar, el
+script crea automáticamente un respaldo de seguridad del estado actual.</p>
+</blockquote>
+<p>Linux, en la carpeta del programa:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>./scripts/restore.sh<span class="w"> </span>backups/labstock-20261128-020000-41.dump
+</code></pre></div>
+<p>Windows (el archivo debe estar en la carpeta <code>backups</code>):</p>
+<div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">restore</span><span class="p">.</span><span class="n">ps1</span> <span class="n">backups</span><span class="p">\</span><span class="n">labstock</span><span class="p">-</span><span class="n">20261128</span><span class="p">-</span><span class="n">020000</span><span class="p">-</span><span class="n">41</span><span class="p">.</span><span class="n">dump</span>
+</code></pre></div>
+<p>Pasos que realiza: verifica la huella SHA-256 y que el archivo sea un respaldo válido; pide escribir
+<strong>RESTAURAR</strong>; respalda el estado actual; detiene la aplicación; reemplaza la base de datos; restaura
+los adjuntos si el respaldo los incluye; vuelve a iniciar.</p>
+<p>Después: ingrese, revise el inventario y la auditoría y avise a los usuarios.</p>
+<h2 id="147-prueba-de-recuperación-cada-6-meses">14.7 Prueba de recuperación (cada 6 meses)</h2>
+<ol>
+<li>En <strong>otro</strong> computador, instale LabStock (03 o 02).</li>
+<li>Copie un respaldo reciente a su carpeta <code>backups/</code> y restáurelo.</li>
+<li>Verifique: ingreso con un usuario real, totales del inventario iguales a los de producción en esa fecha,
+   trazabilidad de un lote y auditoría.</li>
+<li>Registre el resultado (fecha, respaldo usado, responsable) en el protocolo de validación (prueba VAL-R03).</li>
+</ol>
+<h2 id="148-volúmenes-docker-advertencia">14.8 Volúmenes Docker: advertencia</h2>
+<ul>
+<li><code>docker compose down</code>, <code>stop.sh</code> o borrar contenedores <strong>no</strong> borra los datos.</li>
+<li><code>docker compose down -v</code>, <code>docker volume rm …</code> o <em>Clean / Purge data</em> en Docker Desktop <strong>borran la
+  base de datos de forma irreversible</strong>. No los use sin un respaldo verificado y copiado fuera del servidor.</li>
+</ul><p class="pie">LabStock Manager 0.5.0 · 14. Respaldos y restauración</p></body></html>

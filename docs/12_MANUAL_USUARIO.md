@@ -1,0 +1,163 @@
+# 12. Manual de usuario (operación diaria)
+
+Cada procedimiento indica **dónde**, **pasos**, **resultado esperado** y **advertencias**. Lo que ve cada
+persona depende de su rol y de sus secciones; si falta un menú, pida el permiso al administrador.
+
+Reglas que el sistema aplica siempre:
+
+- El stock **nunca** queda negativo, ni con dos personas consumiendo a la vez.
+- Los movimientos **no se editan ni se borran**: se corrigen con una reversión justificada.
+- No se puede consumir un lote **vencido**, **en cuarentena/sin liberar**, **rechazado** o **retirado**.
+- Todo queda registrado: quién, cuándo, qué, stock anterior y posterior.
+
+## 12.1 Registrar el ingreso de un reactivo (y un lote nuevo)
+
+**Dónde:** Operación → Ingresos → **Nuevo ingreso**.
+
+1. Encabezado: sección, proveedor, número de documento (factura o guía), n.º de orden de compra si
+   corresponde, fecha, temperatura de recepción, condiciones de transporte, embalaje en buen estado.
+2. Por cada producto recibido agregue una línea: producto, ubicación, **número de lote**, **vencimiento**,
+   cantidad y precio unitario. Un mismo ingreso puede tener varios lotes.
+3. **Guardar**.
+
+**Resultado esperado:** el lote aparece en Inventario y en Lotes y vencimientos, con un movimiento de
+ingreso. Si el producto exige cuarentena, el lote queda *En cuarentena* y no se puede consumir hasta
+liberarlo (12.9).
+
+**Advertencias:** el sistema avisa si el lote viene vencido o si la temperatura de la ubicación no calza
+con la del producto. El ingreso se guarda completo o no se guarda.
+
+Ejemplo: 5 kits de «Control hematológico nivel normal», lote HC7781, vence 26-02-2027, en HEM-REF01.
+
+## 12.2 Registrar un consumo
+
+**Dónde:** Operación → Consumos.
+
+1. Elija sección y motivo (p. ej. *Consumo rutinario*).
+2. Lea la etiqueta o el código del fabricante, o escríbalo y presione Enter.
+3. Si el código corresponde a varios lotes, elija uno (aparecen en orden de rotación).
+
+**Resultado esperado:** confirmación verde con sonido, el producto en la lista de la sesión y 1 unidad
+menos. La lista se puede descargar en CSV o limpiar (limpiar no borra movimientos).
+
+**Advertencias:**
+
+- Si existe un lote que debería usarse antes (FEFO/FIFO), aparece una advertencia. Solo con permiso
+  puede continuar, escribiendo una justificación.
+- Si lee el mismo código dos veces en pocos segundos, se pide confirmar el duplicado.
+- Si el descuento automático está desactivado, confirme cada lectura.
+
+## 12.3 Consumir por código de barras
+
+Es el mismo procedimiento de 12.2 con el lector (vea [08](08_CODIGOS_DE_BARRAS.md)). El código GS1 del
+fabricante identifica el lote exacto; la etiqueta interna de LabStock también.
+
+## 12.4 Registrar la apertura de un reactivo
+
+**Dónde:** Operación → Reactivos abiertos → **Registrar apertura**.
+
+1. Sección y unidad que se abre (lote).
+2. Contenido inicial y su unidad (p. ej. 5 mL, o vacío para usar las determinaciones por kit del producto).
+3. Fecha de apertura (no puede ser futura) y observaciones.
+
+**Resultado esperado:** se descuenta 1 unidad del stock cerrado y se crea un envase abierto `AB-n` con su
+**vencimiento efectivo** (el menor entre el vencimiento del lote y la apertura + estabilidad del producto).
+
+## 12.5 Registrar consumos parciales
+
+**Dónde:** Reactivos abiertos → en la fila del envase **Registrar uso** → cantidad (p. ej. 1,5 mL).
+
+**Resultado esperado:** el remanente baja (p. ej. 3,5 / 5 mL) y queda en el historial del envase.
+Al abrir el detalle del envase, **Marcar terminado** cuando se acabe; si se descarta antes, escriba el motivo en Observaciones y pulse **Descartar**.
+
+## 12.6 Registrar una reconstitución
+
+**Dónde:** Reactivos abiertos → detalle del envase → **Registrar reconstitución hoy**. El vencimiento efectivo
+pasa a considerar la *estabilidad tras reconstitución* del producto. Un envase vencido queda bloqueado.
+
+## 12.7 Transferir reactivos entre secciones
+
+**Dónde:** Operación → Transferencias → **Solicitar transferencia**: origen, destino (sección o
+ubicación), lote y cantidad.
+
+Flujo: *Solicitada* → **Aprobar** o **Rechazar** (supervisor) → **Despachar** (origen) → **Recibir**
+(destino). Mientras está *En tránsito* el stock no figura en ninguna ubicación, para no duplicarlo. Puede
+cancelarse antes del despacho.
+
+## 12.8 Control de calidad de un lote
+
+**Dónde:** Operación → Control de calidad. Para lotes sin liberar: registre metodología, lote de
+referencia, criterios y resultados, y **Enviar a revisión**. El supervisor revisa y libera o rechaza.
+Mientras está en evaluación, el lote solo puede consumirse con el motivo «Evaluación de reactivo». El
+informe se descarga en PDF con espacio para firmas.
+
+## 12.9 Liberar, rechazar o retirar un lote
+
+**Dónde:** Lotes y vencimientos → lote → cambio de estado (permiso `lots.release`).
+
+- **Liberar (aprobado):** permite consumirlo.
+- **Rechazar:** bloquea su consumo (p. ej. falló el control de calidad).
+- **Retirar:** bloquea su consumo y el de sus envases abiertos (p. ej. alerta del fabricante).
+
+Se pide motivo; queda en auditoría y en la trazabilidad del lote.
+
+## 12.10 Registrar un reactivo vencido (baja)
+
+**Dónde:** Consumos, eligiendo el motivo de baja (*Vencimiento*, *Deterioro*, *Pérdida*…), con permiso
+`consumption.dispose`. El lote vencido no puede consumirse para uso normal, pero sí darse de baja.
+
+## 12.11 Corregir un movimiento incorrecto
+
+**Dónde:** Operación → Movimientos → fila → **Revertir** → escriba la justificación → **Revertir movimiento**.
+
+**Resultado esperado:** se crea un movimiento compensatorio y el stock vuelve al valor anterior. El
+movimiento original sigue visible. Cada movimiento puede revertirse una sola vez. Requiere
+`movements.reverse`.
+
+## 12.12 Realizar un inventario físico y conciliar diferencias
+
+**Dónde:** Operación → Inventario físico → **Iniciar conteo**: alcance (sección, ubicación o categoría)
+y si es **ciego** (sin mostrar el stock esperado).
+
+1. Cuente y registre cada lote; agregue lotes encontrados que no estaban en el sistema.
+2. Si hay diferencias, puede hacer un segundo conteo; cada diferencia exige justificación.
+3. **Enviar a aprobación**. El supervisor **Aprueba y ajusta**: se generan ajustes auditables.
+
+Los movimientos hechos durante el conteo se conservan y se consideran al ajustar.
+
+## 12.13 Generar solicitudes de compra
+
+**Dónde:** Abastecimiento → Solicitudes de compra → **Crear solicitud**. El sistema sugiere productos
+bajo el punto de reposición, explicando el cálculo y descontando lo pendiente de recibir. El supervisor
+aprueba o rechaza. Compras consolida solicitudes en **órdenes de compra** (borrador → aprobación →
+enviada → confirmada → recepción parcial o total). Al recibir, elija la orden en el ingreso.
+
+## 12.14 Consultar estadísticas
+
+**Dónde:** Análisis → Estadísticas. Consumo diario, semanal y mensual; por sección, categoría, usuario
+y motivo; rotación, cobertura, clasificación ABC y XYZ, pérdidas, y la **predicción** por producto
+(consumo promedio, fecha de agotamiento, fecha y cantidad de pedido sugeridas). Cada indicador muestra
+su fórmula. La predicción no genera compras por sí sola. **Exportar datos** descarga lo mostrado.
+
+## 12.15 Exportar informes
+
+**Dónde:** Análisis → Informes. Elija el informe (inventario, valorizado, vencimientos, bajo mínimo,
+ingresos, egresos, consumos, pérdidas, transferencias, ajustes, trazabilidad por lote, evaluaciones,
+inventario físico, solicitudes, auditoría), aplique filtros, revise la vista previa y exporte a **PDF,
+Excel o CSV**. El PDF incluye encabezado institucional, filtros, usuario, fecha y espacio de firmas.
+
+**Enviar listados por correo:** aún no disponible en la aplicación. Exporte el archivo y envíelo con su
+correo habitual.
+
+## 12.16 Historial de movimientos
+
+**Dónde:** Operación → Movimientos. Filtre por producto, lote, sección, tipo, usuario o fechas; cada fila
+muestra stock anterior y posterior. Exportación CSV. La trazabilidad completa de un lote está en
+Lotes y vencimientos → lote.
+
+## 12.17 Alertas y notificaciones
+
+La campana (arriba a la derecha) muestra cuántas hay sin leer. **Operación → Notificaciones** lista:
+vencidos y por vencer, stock bajo o agotado, lotes sin liberar o bloqueados con stock, transferencias
+pendientes y reactivos abiertos por vencer. Se generan cada hora, sin repetirse, para las personas con
+acceso a la sección. **Marcar leída** cuando las haya atendido.

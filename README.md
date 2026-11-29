@@ -1,8 +1,9 @@
 # LabStock Manager
 
-Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 0.4.0: fases 1 a 4 y la fase 5 salvo el motor de personalización
-de la especificación. Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
-y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md).
+Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 0.5.0: fases 1 a 6 de la
+especificación salvo el motor de personalización (sección 36) y lo indicado como pendiente. Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
+y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
+(también en la aplicación, menú Ayuda). Windows: [docs/02_INSTALACION_WINDOWS.md](docs/02_INSTALACION_WINDOWS.md).
 
 ## Inicio rápido (Linux o WSL2 con Docker)
 
@@ -28,6 +29,9 @@ Para acceder desde otros computadores de la red, agregue la IP o el nombre del s
 | Respaldar ahora en `backups/` (además del respaldo automático diario) | `./scripts/backup.sh` |
 | Restaurar un respaldo (reemplaza todos los datos; pide confirmación) | `./scripts/restore.sh backups/<archivo>.dump` |
 | Cargar datos de demostración (opcional, después del asistente) | `docker compose exec backend python manage.py seed_demo` |
+| Diagnóstico | `./scripts/healthcheck.sh` |
+| Actualizar (respalda, reconstruye y verifica) | `./scripts/update.sh` |
+| HTTPS: exportar el certificado raíz para los clientes | `./scripts/export-ca.sh` |
 | Ver registros | `docker compose logs -f backend web` |
 
 Los datos viven en los volúmenes Docker `db_data` y `media_data`. Eliminar contenedores no los borra;
@@ -47,8 +51,9 @@ cd frontend && npm ci && npm run dev      # http://127.0.0.1:5173
 Pruebas:
 
 ```bash
-cd backend && .venv/bin/python -m pytest      # 65 pruebas, incluye concurrencia
+cd backend && .venv/bin/python -m pytest      # 72 pruebas, incluye concurrencia
 ./e2e/run.sh                                  # recorrido en navegador con base de datos temporal
+backend/.venv/bin/python scripts/build-docs.py  # regenera HTML, PDF, índice de ayuda y protocolo de validación
 ```
 
 ## Estructura
@@ -57,6 +62,6 @@ cd backend && .venv/bin/python -m pytest      # 65 pruebas, incluye concurrencia
 backend/    API Django (apps/core, accounts, catalog, inventory) y pruebas
 frontend/   Interfaz React + TypeScript + Tailwind, Dockerfile y Caddyfile
 e2e/        Prueba de extremo a extremo y capturas reales de la aplicación
-scripts/    Instalación, inicio, detención y respaldo
-docs/       Arquitectura y registro de estado
+scripts/    Instalación, inicio, detención, respaldo, restauración, actualización y diagnóstico (.sh y .ps1)
+docs/       Manuales 00–20, arquitectura, estado, cambios y protocolo de validación
 ```

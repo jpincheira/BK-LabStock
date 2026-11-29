@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import AuditLog, OptionItem, OptionList, Section
+from .models import HelpArticle, AuditLog, OptionItem, OptionList, Section
 
 
 class SectionSerializer(serializers.ModelSerializer):
@@ -39,3 +39,12 @@ class AuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AuditLog
         fields = "__all__"
+
+
+class HelpArticleSerializer(serializers.ModelSerializer):
+    updated_by_name = serializers.CharField(source="updated_by.username", read_only=True, default="")
+
+    class Meta:
+        model = HelpArticle
+        fields = ["id", "title", "kind", "module", "body", "position", "is_active", "updated_at", "updated_by_name"]
+        read_only_fields = ["updated_at"]

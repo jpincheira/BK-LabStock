@@ -10,8 +10,8 @@ from rest_framework.views import APIView
 
 from .audit import AuditedViewSetMixin, audit
 from .exceptions import BusinessError
-from .models import AuditLog, OptionItem, OptionList, Section, SystemSetting
-from .serializers import AuditLogSerializer, OptionItemSerializer, OptionListSerializer, SectionSerializer
+from .models import AuditLog, HelpArticle, OptionItem, OptionList, Section, SystemSetting
+from .serializers import AuditLogSerializer, HelpArticleSerializer, OptionItemSerializer, OptionListSerializer, SectionSerializer
 
 
 class NoDeleteModelViewSet(
@@ -162,3 +162,29 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_fields = {"action": ["exact"], "entity": ["exact"], "user": ["exact"], "object_id": ["exact"],
                         "created_at": ["gte", "lte"]}
     search_fields = ["username", "object_repr", "detail", "action"]
+
+
+class HelpArticleViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
+    """Artículos de ayuda del laboratorio. Todos los usuarios leen los activos; `help.manage` los administra."""
+
+    serializer_class = HelpArticleSerializer
+    perm_map = {**crud_perms(None, "help.manage"), "destroy": "help.manage"}
+    pagination_class = None
+    search_fields = ["title", "module", "body"]
+    audit_exclude = ("updated_by",)
+
+    def get_queryset(self):
+        qs = HelpArticle.objects.select_related("updated_by")
+        return qs if self.request.user.has_code("help.manage") else qs.filter(is_active=True)
+
+    def perform_create(self, serializer):
+        serializer.validated_data["updated_by"] = self.request.user
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        serializer.validated_data["updated_by"] = self.request.user
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        audit("delete", request=self.request, obj=instance, detail=instance.title)
+        instance.delete()

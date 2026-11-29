@@ -138,3 +138,19 @@ def test_disable_and_admin_reset(world):
     assert AuditLog.objects.filter(action="2fa_reset").exists()
     _, r = _login("operador")
     assert r.status_code == 200
+
+
+def test_help_articles_managed_by_admin_and_read_by_everyone(world):
+    admin, op = world.client(world.admin), world.client(world.operator)
+    body = {"title": "Recepción de reactivos refrigerados", "kind": "procedure", "module": "Ingresos",
+            "body": "1. Verificar la temperatura.\n2. Registrar el ingreso."}
+    assert op.post("/api/help-articles/", body, format="json").status_code == 403
+    r = admin.post("/api/help-articles/", body, format="json")
+    assert r.status_code == 201 and r.data["updated_by_name"] == "admin"
+    art = r.data["id"]
+    hidden = admin.post("/api/help-articles/", {**body, "title": "Borrador", "is_active": False}, format="json").data["id"]
+    titles = [a["title"] for a in op.get("/api/help-articles/").data]
+    assert titles == ["Recepción de reactivos refrigerados"]  # el inactivo no se muestra
+    assert op.delete(f"/api/help-articles/{art}/").status_code == 403
+    assert admin.delete(f"/api/help-articles/{hidden}/").status_code == 204
+    assert AuditLog.objects.filter(action="create", entity__icontains="help").exists()

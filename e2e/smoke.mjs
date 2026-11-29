@@ -480,6 +480,29 @@ await page.click('button[type="submit"]');
 await page.getByText("Productos activos").waitFor();
 check("2FA: el inicio de sesión exige el código y lo acepta", true);
 
+// 13. Centro de ayuda
+await page.click('a[href="/consumos"]');
+await page.getByRole("link", { name: "Ayuda de esta pantalla" }).click();
+await page.locator('[id="122-registrar-un-consumo"]').waitFor();
+check("Ayuda contextual: abre el manual en la sección de la pantalla", page.url().includes("/ayuda/12_MANUAL_USUARIO"));
+await page.fill('input[aria-label="Buscar en la ayuda"]', "codigos recuperacion");
+await page.getByText(/resultado\(s\) para/).waitFor();
+check("Ayuda: el buscador encuentra secciones (sin tildes)", (await page.locator('section a', { hasText: "Verificación en dos pasos" }).count()) > 0);
+await page.locator('section a', { hasText: "Verificación en dos pasos" }).first().click();
+await page.locator('[id="66-verificación-en-dos-pasos"]').waitFor();
+await page.getByRole("button", { name: "Nuevo artículo" }).click();
+await page.fill('input[name="title"]', "Recepción de reactivos refrigerados");
+await page.fill('input[name="module"]', "Ingresos");
+await page.fill('textarea[name="body"]', "1. Medir la temperatura del contenedor.\n2. Registrar el ingreso antes de 30 minutos.");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByRole("link", { name: "Recepción de reactivos refrigerados" }).click();
+await page.getByText("Medir la temperatura del contenedor.").waitFor();
+check("Ayuda: el administrador publica un procedimiento propio", true);
+const xlsx = await ctx.get(`${BASE}/manuales/protocolo_validacion.xlsx`);
+const pdfDoc = await ctx.get(`${BASE}/manuales/pdf/12_MANUAL_USUARIO.pdf`);
+check("Ayuda: protocolo de validación y manuales PDF descargables", xlsx.status() === 200 && pdfDoc.status() === 200 && (await pdfDoc.body()).subarray(0, 4).toString() === "%PDF");
+await shot("25-ayuda");
+
 } catch (e) {
   await shot("error");
   check("Ejecución completa del recorrido", false, String(e).split("\n")[0]);
