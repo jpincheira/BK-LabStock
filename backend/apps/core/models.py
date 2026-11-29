@@ -84,6 +84,7 @@ class SystemSetting(models.Model):
         "section_overrides": {},  # {"<id de sección>": {"expiry_alert_days": 15, "duplicate_scan_seconds": 5, ...}}
         "language": "es",
         "tours_enabled": True,
+        "setup_wizard_done": False,  # asistente de puesta en marcha (tras crear el administrador)
         "webhook_allowlist": [],  # hosts autorizados para las acciones «webhook» de las automatizaciones
     }
     PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed", "theme", "language")
@@ -280,6 +281,7 @@ class Attachment(models.Model):
         SUPPLIER = "supplier", "Proveedor"
         QUOTATION = "quotation", "Cotización"
         EVALUATION = "evaluation", "Evaluación de lote"
+        RECORD = "record", "Registro de módulo personalizado"
 
     class Kind(models.TextChoices):
         INVOICE = "invoice", "Factura"

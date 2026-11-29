@@ -398,7 +398,11 @@ class TaskViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
-        serializer.save(source=f"Creada por {self.request.user.username}")
+        d = serializer.validated_data
+        extra = {} if d.get("assignee") or d.get("role") else {"assignee": self.request.user}
+        if not self.request.user.has_code("users.view"):
+            extra = {"assignee": self.request.user, "role": None}
+        serializer.save(source=f"Creada por {self.request.user.username}", **extra)
 
     @action(detail=True, methods=["post"])
     def complete(self, request, pk=None):

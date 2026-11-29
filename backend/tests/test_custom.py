@@ -321,3 +321,26 @@ def test_import_with_custom_columns(world):
     rows.pop()
     result = importer.run("products", upload(rows), user=w.admin, commit=True)
     assert result["committed"] and Product.objects.get(internal_code="N-1").custom == {"familia": "pcr"}
+
+
+def test_record_attachments_tasks_and_demo_wizard(world, settings, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    settings.MEDIA_ROOT = str(tmp_path)
+    w = world
+    c = w.client(w.admin)
+    c.post("/api/custom-modules/", {"code": "nc", "name": "No conformidades", "section_scoped": False}, format="json")
+    c = w.client(type(w.admin).objects.get(pk=w.admin.pk))  # permisos del módulo recién creado
+    rec = c.post("/api/custom-records/?module=nc", {"data": {}}, format="json").data
+    f = SimpleUploadedFile("acta.pdf", b"%PDF-1.4 prueba", content_type="application/pdf")
+    r = c.post("/api/attachments/", {"entity": "record", "object_id": rec["id"], "file": f}, format="multipart")
+    assert r.status_code == 201, r.data
+    assert w.client(w.operator).get(f"/api/attachments/?entity=record&object_id={rec['id']}").status_code == 403
+    # una tarea creada por quien no gestiona usuarios queda asignada a sí mismo
+    r = w.client(w.operator).post("/api/tasks/", {"title": "Revisar refrigerador"}, format="json")
+    assert r.data["assignee"] == w.operator.pk
+    assert SystemSetting.get("setup_wizard_done") is False
+    assert c.post("/api/setup/demo/").status_code == 200
+    assert Product.objects.filter(internal_code__startswith="DEMO-").exists()
+    assert c.post("/api/setup/demo/").status_code == 400
+    c.put("/api/settings/", {"setup_wizard_done": True}, format="json")
+    assert SystemSetting.get("setup_wizard_done") is True

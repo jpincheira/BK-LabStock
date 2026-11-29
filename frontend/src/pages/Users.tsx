@@ -69,6 +69,30 @@ function Roles() {
   );
 }
 
+function PermPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const catalog = useQuery({ queryKey: ["permissions"], queryFn: () => api<any[]>("/permissions/") });
+  const [open, setOpen] = useState(false);
+  const labels = Object.fromEntries((catalog.data ?? []).flatMap((g) => g.permissions.map((p: any) => [p.code, p.label])));
+  return (
+    <div className="text-sm">
+      <div className="flex flex-wrap gap-1">
+        {value.map((c) => <span key={c} className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{labels[c] ?? c} <button type="button" aria-label={`Quitar ${c}`} onClick={() => onChange(value.filter((x) => x !== c))}>×</button></span>)}
+        {!value.length && <span className="text-slate-500">Ninguno.</span>}
+        <button type="button" className="text-xs text-primary hover:underline" onClick={() => setOpen(!open)}>{open ? "Cerrar" : "Elegir…"}</button>
+      </div>
+      {open && (
+        <div className="mt-2 grid max-h-56 grid-cols-1 gap-x-4 overflow-y-auto rounded-md border border-slate-300 p-2 sm:grid-cols-2 dark:border-slate-700">
+          {(catalog.data ?? []).map((g) => (
+            <fieldset key={g.group}><legend className="text-xs font-semibold text-slate-500">{g.group}</legend>
+              {g.permissions.map((p: any) => <label key={p.code} className="flex items-center gap-2 py-0.5"><input type="checkbox" checked={value.includes(p.code)} onChange={(e) => onChange(e.target.checked ? [...value, p.code] : value.filter((x) => x !== p.code))} />{p.label}</label>)}
+            </fieldset>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TwoFactorCell({ user }: { user: any }) {
   const { can } = useAuth();
   const qc = useQueryClient();
@@ -92,7 +116,7 @@ function TwoFactorCell({ user }: { user: any }) {
 export default function UsersPage() {
   return (
     <div className="space-y-10">
-      <CrudPage<any> title="Usuarios" subtitle="Los usuarios se desactivan, nunca se eliminan, para conservar su historial." resource="users" managePerm="users.manage" filterKey="users" newLabel="Nuevo usuario" extraFilters={activeFilter} wide
+      <CrudPage<any> title="Usuarios" subtitle="Los usuarios se desactivan, nunca se eliminan, para conservar su historial." resource="users" managePerm="users.manage" filterKey="users" customEntity="user" newLabel="Nuevo usuario" extraFilters={activeFilter} wide
         columns={[
           { header: "Usuario", cell: (r) => <span className="font-medium">{r.username}</span> },
           { header: "Nombre", cell: (r) => `${r.first_name} ${r.last_name}`.trim() || "—" },
@@ -114,6 +138,8 @@ export default function UsersPage() {
           { name: "all_sections", label: "Acceso a todas las secciones", type: "checkbox" },
           { name: "email_alerts", label: "Alertas por correo", type: "select", default: "off", options: [{ value: "off", label: "No enviar" }, { value: "immediate", label: "Inmediatas" }, { value: "daily", label: "Resumen diario" }], hint: "El usuario también puede cambiarlo en Seguridad de la cuenta." },
           { name: "email_weekly_summary", label: "Resumen semanal de consumo por correo", type: "checkbox" },
+          { name: "extra_permissions", label: "Permisos adicionales a los de sus roles", type: "custom", default: [], group: "Ajustes individuales de permisos", render: (v, set) => <PermPicker value={v ?? []} onChange={set} /> },
+          { name: "revoked_permissions", label: "Permisos revocados aunque sus roles los otorguen", type: "custom", default: [], group: "Ajustes individuales de permisos", render: (v, set) => <PermPicker value={v ?? []} onChange={set} /> },
           ACTIVE_FIELD,
         ]} />
       <Roles />

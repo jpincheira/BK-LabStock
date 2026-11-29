@@ -103,6 +103,22 @@ class SetupView(APIView):
         return Response({"ok": True}, status=201)
 
 
+class DemoDataView(APIView):
+    """Carga los datos ficticios de demostración desde el asistente de puesta en marcha."""
+
+    perm_map = {"POST": "settings.manage"}
+    session_only = True
+
+    def post(self, request):
+        from django.core.management import CommandError, call_command
+        try:
+            call_command("seed_demo", admin_user=request.user.username)
+        except CommandError as exc:
+            raise BusinessError(str(exc))
+        audit("demo_data_loaded", request=request, detail="Datos de demostración cargados desde el asistente.")
+        return Response({"ok": True})
+
+
 class SettingsView(APIView):
     perm_map = {"GET": None, "PUT": "settings.manage"}
 

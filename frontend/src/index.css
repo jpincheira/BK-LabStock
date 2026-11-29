@@ -28,6 +28,17 @@ body { @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text
   .td { @apply px-3 py-2 text-sm align-middle; }
 }
 
+/* Densidad de la interfaz (Personalización › Apariencia). */
+.density-compact .td { @apply py-1; }
+.density-compact .th { @apply py-1.5; }
+.density-compact .input { @apply py-1; }
+.density-comfortable .td { @apply py-3.5; }
+.density-comfortable .th { @apply py-3; }
+.density-comfortable .input { @apply py-2.5; }
+
+/* Recorridos guiados */
+.tour-target { position: relative; z-index: 45; box-shadow: 0 0 0 4px rgb(var(--primary) / 0.6); border-radius: 0.5rem; }
+
 /* Manuales del centro de ayuda (HTML generado desde docs/). */
 .manual { @apply text-sm leading-relaxed; }
 .manual h1 { @apply mb-4 border-b border-primary/40 pb-2 text-2xl font-semibold text-primary; }

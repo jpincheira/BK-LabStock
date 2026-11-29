@@ -1,4 +1,4 @@
-import { ArrowLeftRight, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
+import { ArrowLeftRight, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string }
 
@@ -6,6 +6,8 @@ export interface NavItem { to: string; label: string; icon: LucideIcon; perm: st
 export const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Operación", items: [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard.view" },
+    { to: "/tableros", label: "Mis tableros", icon: Gauge, perm: "dashboard.view" },
+    { to: "/tareas", label: "Tareas", icon: CheckSquare, perm: "tasks.view" },
     { to: "/consumos", label: "Consumos", icon: ScanBarcode, perm: "consumption.create" },
     { to: "/ingresos", label: "Ingresos", icon: ArrowDownToLine, perm: "receipts.view" },
     { to: "/inventario", label: "Inventario", icon: Boxes, perm: "inventory.view" },
@@ -20,6 +22,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Análisis", items: [
     { to: "/estadisticas", label: "Estadísticas", icon: BarChart3, perm: "reports.view" },
     { to: "/informes", label: "Informes", icon: FileBarChart, perm: "reports.view" },
+    { to: "/disenar-informes", label: "Diseñador de informes", icon: PencilRuler, perm: "custom.design" },
   ] },
   { group: "Abastecimiento", items: [
     { to: "/solicitudes", label: "Solicitudes de compra", icon: ClipboardList, perm: "purchasing.view" },
@@ -38,6 +41,8 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/importar", label: "Importación masiva", icon: FileUp, perm: "imports.run" },
     { to: "/auditoria", label: "Auditoría", icon: ShieldCheck, perm: "audit.view" },
     { to: "/configuracion", label: "Configuración", icon: Settings, perm: "settings.manage" },
+    { to: "/personalizacion", label: "Personalización", icon: SlidersHorizontal, perm: "custom.manage" },
+    { to: "/historial-configuracion", label: "Historial de configuración", icon: GitCompare, perm: "custom.history" },
   ] },
   { group: "Ayuda", items: [
     { to: "/ayuda", label: "Ayuda", icon: LifeBuoy, perm: "" },
@@ -71,4 +76,12 @@ export const CONTEXT_HELP: Record<string, string> = {
   "/auditoria": "06_USUARIOS_Y_PERMISOS#67-registros-de-acceso",
   "/configuracion": "04_CONFIGURACION_INICIAL#43-configuración-institucional",
   "/seguridad": "06_USUARIOS_Y_PERMISOS#66-verificación-en-dos-pasos",
+  "/personalizacion": "16_PERSONALIZACION",
+  "/historial-configuracion": "16_PERSONALIZACION#169-historial-de-cambios-exportación-e-importación",
+  "/disenar-informes": "16_PERSONALIZACION#166-diseñador-de-informes",
+  "/tableros": "16_PERSONALIZACION#167-tableros",
+  "/tareas": "16_PERSONALIZACION#165-automatizaciones-y-tareas",
 };
+
+/** Rutas que no pueden desactivarse desde la personalización. */
+export const LOCKED_ROUTES = ["/configuracion", "/personalizacion", "/ayuda"];

@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, ReactNode, useContext, useEffect } from "react";
 import { api } from "./api";
 
-export interface Me { id: number; username: string; email: string; first_name: string; last_name: string; is_superuser: boolean; permissions: string[]; default_section: number | null; section_ids: number[] | null; totp_enabled: boolean; must_setup_2fa: boolean }
-export interface PublicInfo { app_name: string; lab_name: string; primary_color: string; needs_setup: boolean; version: string }
+export interface Me { id: number; username: string; email: string; first_name: string; last_name: string; is_superuser: boolean; permissions: string[]; default_section: number | null; section_ids: number[] | null; totp_enabled: boolean; must_setup_2fa: boolean; roles?: string[] }
+export interface PublicInfo { app_name: string; lab_name: string; primary_color: string; needs_setup: boolean; version: string; setup_completed?: boolean; theme?: { logo?: string; favicon?: string; density?: string; font_scale?: number; secondary_color?: string; dark_default?: boolean } }
 
 interface Ctx { me: Me | null; info: PublicInfo; can: (perm: string) => boolean; refresh: () => Promise<void> }
 const AuthContext = createContext<Ctx>(null as any);

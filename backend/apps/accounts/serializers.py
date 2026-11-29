@@ -96,12 +96,13 @@ class MeSerializer(serializers.ModelSerializer):
     permissions = serializers.SerializerMethodField()
     section_ids = serializers.SerializerMethodField()
     must_setup_2fa = serializers.SerializerMethodField()
+    roles = serializers.SlugRelatedField(slug_field="code", many=True, read_only=True)
 
     class Meta:
         model = User
         fields = ["id", "username", "email", "first_name", "last_name", "is_superuser", "default_section",
                   "all_sections", "permissions", "section_ids", "totp_enabled", "must_setup_2fa",
-                  "email_alerts", "email_weekly_summary"]
+                  "email_alerts", "email_weekly_summary", "roles"]
 
     def get_must_setup_2fa(self, obj):
         return must_setup_2fa(obj)

@@ -85,7 +85,7 @@ export default function Products() {
         <Attachments entity="product" id={docs.id} canManage={can("products.manage")} kinds={["image", "datasheet", "sds", "coa", "other"]} title="Imágenes, fichas técnicas, insertos y hojas de seguridad" />
       </Modal>
     )}
-    <CrudPage<any> title="Catálogo de reactivos" subtitle="Catálogo maestro de productos. Las existencias se gestionan por lote en Inventario." resource="products"
+    <CrudPage<any> title="Catálogo de reactivos" subtitle="Catálogo maestro de productos. Las existencias se gestionan por lote en Inventario." resource="products" customEntity="product" customScope={(v) => ({ category: v.category })}
       managePerm="products.manage" filterKey="products" newLabel="Nuevo producto" wide searchPlaceholder="Nombre, código, referencia o código de barras"
       filterDefaults={{ category: "", is_active: "" }}
       extraFilters={(v, set) => (<>

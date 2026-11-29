@@ -1,6 +1,8 @@
 import { AlertTriangle, Ban, CheckCircle2, ChevronLeft, ChevronRight, Clock, MinusCircle, X, XCircle } from "lucide-react";
 import { ButtonHTMLAttributes, createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
+import { useTerm } from "./custom";
+
 const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(" ");
 
 export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" | "ghost" }) {
@@ -14,6 +16,8 @@ export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttri
 }
 
 export function Field({ label, children, hint, required, className }: { label: string; children: ReactNode; hint?: string; required?: boolean; className?: string }) {
+  const t = useTerm();
+  label = t(label);
   return (
     <label className={cx("block text-sm", className)}>
       <span className="mb-1 block font-medium text-slate-700 dark:text-slate-300">{label}{required && <span className="text-red-600"> *</span>}</span>
@@ -24,6 +28,7 @@ export function Field({ label, children, hint, required, className }: { label: s
 }
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  title = useTerm()(title);
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
@@ -71,6 +76,9 @@ export function stockState(state: string, days: number | null | undefined, alert
 }
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
+  const t = useTerm();
+  title = t(title);
+  subtitle = subtitle && t(subtitle);
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -84,10 +92,11 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
 
 export interface Column<T> { header: string; cell: (row: T) => ReactNode; className?: string }
 export function DataTable<T>({ columns, rows, loading, empty = "No hay registros que coincidan con los filtros.", rowKey }: { columns: Column<T>[]; rows: T[]; loading?: boolean; empty?: string; rowKey: (r: T) => string | number }) {
+  const t = useTerm();
   return (
     <div className="card overflow-x-auto">
       <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
-        <thead className="bg-slate-50 dark:bg-slate-900/60"><tr>{columns.map((c) => <th key={c.header} className={cx("th", c.className)}>{c.header}</th>)}</tr></thead>
+        <thead className="bg-slate-50 dark:bg-slate-900/60"><tr>{columns.map((c) => <th key={c.header} className={cx("th", c.className)}>{t(c.header)}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {rows.map((r) => <tr key={rowKey(r)} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">{columns.map((c) => <td key={c.header} className={cx("td", c.className)}>{c.cell(r)}</td>)}</tr>)}
           {!rows.length && <tr><td colSpan={columns.length} className="td py-8 text-center text-slate-500">{loading ? "Cargando…" : empty}</td></tr>}

@@ -9,7 +9,7 @@ import { ActiveBadge, Button, DataTable, ErrorNote, Field, Modal, useToast } fro
 
 export function Sections() {
   return (
-    <CrudPage<any> title="Secciones" subtitle="Áreas del laboratorio con inventario independiente." resource="sections" managePerm="sections.manage" filterKey="sections"
+    <CrudPage<any> title="Secciones" subtitle="Áreas del laboratorio con inventario independiente." resource="sections" managePerm="sections.manage" filterKey="sections" customEntity="section"
       extraFilters={activeFilter} newLabel="Nueva sección" invalidate={["locations"]}
       columns={[
         { header: "Código", cell: (r) => <span className="font-mono">{r.code}</span> },
@@ -36,7 +36,7 @@ const LOCATION_TYPES = [["warehouse", "Bodega"], ["fridge", "Refrigerador"], ["f
 export function Locations() {
   const sections = useOptions("sections");
   return (
-    <CrudPage<any> title="Ubicaciones" subtitle="Ubicaciones jerárquicas de almacenamiento." resource="locations" managePerm="locations.manage" filterKey="locations"
+    <CrudPage<any> title="Ubicaciones" subtitle="Ubicaciones jerárquicas de almacenamiento." resource="locations" managePerm="locations.manage" filterKey="locations" customEntity="location" customScope={(v) => ({ section: v.section })}
       newLabel="Nueva ubicación" filterDefaults={{ section: "", is_active: "" }}
       extraFilters={(v, set) => (<>
         <select className="input w-auto" value={v.section} onChange={(e) => set({ section: e.target.value })} aria-label="Sección">
@@ -127,7 +127,7 @@ export function Suppliers() {
   return (
     <>
     {review && <SupplierReview s={review} onClose={() => setReview(null)} />}
-    <CrudPage<any> title="Proveedores" resource="suppliers" managePerm="suppliers.manage" filterKey="suppliers" newLabel="Nuevo proveedor" extraFilters={activeFilter} wide
+    <CrudPage<any> title="Proveedores" resource="suppliers" managePerm="suppliers.manage" filterKey="suppliers" customEntity="supplier" newLabel="Nuevo proveedor" extraFilters={activeFilter} wide
       columns={[
         { header: "Razón social", cell: (r) => r.legal_name },
         { header: "Nombre comercial", cell: (r) => r.trade_name || "—" },

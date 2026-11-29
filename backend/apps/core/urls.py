@@ -16,6 +16,7 @@ router.register("help-articles", views.HelpArticleViewSet, basename="help-articl
 urlpatterns = [
     path("public-info/", views.PublicInfoView.as_view()),
     path("setup/", views.SetupView.as_view()),
+    path("setup/demo/", views.DemoDataView.as_view()),
     path("settings/", views.SettingsView.as_view()),
     path("email-settings/", views.EmailSettingsView.as_view()),
     path("email-settings/test/", views.EmailTestView.as_view()),

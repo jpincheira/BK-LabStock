@@ -5,6 +5,8 @@ import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { useFilters, useList, useOptions } from "../hooks";
 import { Button, Column, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, useToast } from "../ui";
+import { CustomFilters, customColumns, customFieldDef, filterKeysFor, useCustomFields, useTerm } from "../custom";
+import { ColumnChooser, SavedViews, useColumnPrefs } from "../custom/views";
 
 export interface FieldDef {
   name: string;
@@ -125,13 +127,22 @@ interface Props<T> {
   newLabel?: string;
   wide?: boolean;
   invalidate?: string[];
+  /** Entidad de campos personalizados (agrega columnas, filtros y la sección del formulario). */
+  customEntity?: string;
+  customScope?: (values: Record<string, any>) => { section?: number | null; category?: number | null };
 }
 
-export function CrudPage<T extends { id: number }>({ title, subtitle, resource, columns, fields, managePerm, filterKey, searchPlaceholder = "Buscar…", extraFilters, filterDefaults = {}, canCreate = true, newLabel = "Nuevo", wide, invalidate = [] }: Props<T>) {
+export function CrudPage<T extends { id: number }>({ title, subtitle, resource, columns, fields, managePerm, filterKey, searchPlaceholder = "Buscar…", extraFilters, filterDefaults = {}, canCreate = true, newLabel = "Nuevo", wide, invalidate = [], customEntity, customScope }: Props<T>) {
   const { can } = useAuth();
+  const t = useTerm();
   const toast = useToast();
   const qc = useQueryClient();
-  const [filters, setFilters] = useFilters(filterKey, { search: "", page: "1", ...filterDefaults });
+  const defs = useCustomFields(customEntity);
+  if (defs.length) {
+    fields = [...fields, customFieldDef(customEntity!, "Campos personalizados", customScope)];
+    columns = [...columns, ...customColumns<any>(defs)];
+  }
+  const [filters, setFilters] = useFilters(filterKey, { search: "", page: "1", ...filterDefaults, ...filterKeysFor(defs) });
   const list = useList<T>(resource, filters);
   const [editing, setEditing] = useState<Partial<T> | null>(null);
   const [values, setValues] = useState<Record<string, any>>({});
@@ -141,6 +152,7 @@ export function CrudPage<T extends { id: number }>({ title, subtitle, resource, 
   const open = (row?: T) => {
     const init: Record<string, any> = {};
     for (const f of fields) init[f.name] = row ? (row as any)[f.name] : f.default ?? (f.type === "checkbox" ? false : f.type === "multiselect" ? [] : "");
+    if (row) init.id = row.id;
     setValues(init);
     setError("");
     setEditing(row ?? {});
@@ -159,14 +171,17 @@ export function CrudPage<T extends { id: number }>({ title, subtitle, resource, 
     onError: (e) => setError(e instanceof ApiError ? e.message : "No fue posible guardar."),
   });
 
+  const prefs = useColumnPrefs(filterKey, columns);
   const cols: Column<T>[] = manage
-    ? [...columns, { header: "", className: "w-10 text-right", cell: (r) => <button onClick={() => open(r)} aria-label="Editar" title="Editar" className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-primary dark:hover:bg-slate-800"><Pencil size={15} /></button> }]
-    : columns;
+    ? [...prefs.visible, { header: "", className: "w-10 text-right", cell: (r) => <button onClick={() => open(r)} aria-label="Editar" title="Editar" className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-primary dark:hover:bg-slate-800"><Pencil size={15} /></button> }]
+    : prefs.visible;
 
   return (
     <div>
       <PageHeader title={title} subtitle={subtitle}>
-        {manage && canCreate && <Button onClick={() => open()}><Plus size={16} />{newLabel}</Button>}
+        <SavedViews page={filterKey} filters={filters} apply={(f) => setFilters({ ...Object.fromEntries(Object.keys(filters).map((k) => [k, ""])), ...f } as any)} hidden={prefs.hidden} setHidden={prefs.setHidden} />
+        <ColumnChooser columns={columns} hidden={prefs.hidden} setHidden={prefs.setHidden} />
+        {manage && canCreate && <Button onClick={() => open()}><Plus size={16} />{t(newLabel)}</Button>}
       </PageHeader>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
@@ -174,12 +189,13 @@ export function CrudPage<T extends { id: number }>({ title, subtitle, resource, 
           <input className="input pl-8" placeholder={searchPlaceholder} value={filters.search} onChange={(e) => setFilters({ search: e.target.value })} aria-label="Buscar" />
         </div>
         {extraFilters?.(filters, setFilters as any)}
+        <CustomFilters defs={defs} values={filters} set={setFilters as any} />
       </div>
       {list.isError && <ErrorNote>{(list.error as Error).message}</ErrorNote>}
       <DataTable columns={cols} rows={list.data?.results ?? []} loading={list.isLoading} rowKey={(r) => r.id} />
       <Pagination page={Number(filters.page)} count={list.data?.count ?? 0} onPage={(p) => setFilters({ page: String(p) } as any)} />
       {editing && (
-        <Modal title={editing.id ? `Editar ${title.toLowerCase()}` : newLabel} onClose={() => setEditing(null)} wide={wide}>
+        <Modal title={t(editing.id ? `Editar ${title.toLowerCase()}` : newLabel)} onClose={() => setEditing(null)} wide={wide}>
           <form onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
             <FormFields fields={fields} values={values} editing={!!editing.id} onChange={(n, v) => setValues((s) => ({ ...s, [n]: v }))} />
             <ErrorNote>{error}</ErrorNote>

@@ -52,8 +52,20 @@ def _registry():
     }
 
 
+def _record_entry(object_id):
+    from apps.custom.models import CustomRecord
+    rec = CustomRecord.objects.select_related("module").filter(pk=object_id).first()
+    if rec is None:
+        return None
+
+    def scope(qs, user):
+        ids = user.section_ids()
+        return qs if ids is None or not rec.module.section_scoped or rec.section_id is None else qs.filter(section_id__in=ids)
+    return (CustomRecord, rec.module.perm("view"), rec.module.perm("manage"), scope)
+
+
 def check_access(user, entity, object_id, manage=False):
-    reg = _registry().get(entity)
+    reg = _record_entry(object_id) if entity == "record" else _registry().get(entity)
     if reg is None:
         raise BusinessError("Tipo de registro no válido.")
     model, view_perm, manage_perm, scope = reg

@@ -1,7 +1,19 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import Layout from "./components/Layout";
-import { NAV } from "./nav";
+import { PersonalizationProvider } from "./custom";
+import { useNavGroups } from "./custom/nav";
+import Personalization from "./pages/admin/Personalization";
+import ConfigHistory from "./pages/admin/ConfigHistory";
+import ModuleRecords from "./pages/ModuleRecords";
+import Tasks from "./pages/Tasks";
+import Dashboards from "./pages/Dashboards";
+import ReportBuilder from "./pages/ReportBuilder";
+import Tour from "./components/Tour";
+import SetupWizard from "./components/SetupWizard";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { api } from "./api";
 import Audit from "./pages/Audit";
 import Consume from "./pages/Consume";
 import Counts from "./pages/Counts";
@@ -35,19 +47,31 @@ const PAGES: Record<string, React.ComponentType> = {
   "/secciones": Sections, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
   "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": PurchaseRequests, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,
   "/estadisticas": Stats, "/informes": Reports, "/importar": ImportPage, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
+  "/personalizacion": Personalization, "/historial-configuracion": ConfigHistory, "/tareas": Tasks, "/tableros": Dashboards,
+  "/disenar-informes": ReportBuilder,
 };
 
 export default function App() {
-  const { me, info, can } = useAuth();
+  const { me, info } = useAuth();
   if (info.needs_setup) return <Setup />;
   if (!me) return <Login />;
   if (me.must_setup_2fa) return <Layout minimal><Security /></Layout>;
-  const allowed = NAV.flatMap((g) => g.items).filter((i) => !i.perm || can(i.perm));
-  const home = allowed[0]?.to;
+  return <PersonalizationProvider enabled><Main /></PersonalizationProvider>;
+}
+
+function Main() {
+  const { me, can } = useAuth();
+  const allowed = useNavGroups().flatMap((g) => g.items);
+  const settings = useQuery({ queryKey: ["settings"], queryFn: () => api("/settings/"), enabled: can("settings.manage") });
+  const [wizardClosed, setWizardClosed] = useState(false);
+  const wizard = !!me?.is_superuser && settings.data && settings.data.setup_wizard_done === false && !wizardClosed;
+  const home = allowed.find((i) => PAGES[i.to])?.to;
   return (
     <Layout>
+      {wizard ? <SetupWizard onDone={() => setWizardClosed(true)} /> : <Tour />}
       <Routes>
         {allowed.filter((i) => PAGES[i.to]).map((i) => { const C = PAGES[i.to]; return <Route key={i.to} path={i.to} element={<C />} />; })}
+        <Route path="/m/:code" element={<ModuleRecords />} />
         <Route path="/ayuda" element={<Help />} />
         <Route path="/ayuda/:slug" element={<Help />} />
         <Route path="/seguridad" element={<Security />} />
