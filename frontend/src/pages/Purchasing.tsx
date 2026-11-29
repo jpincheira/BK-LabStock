@@ -3,6 +3,7 @@ import { FileText, Lightbulb, Mail, Plus, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { api, fmtDate, fmtDateTime, fmtMoney, fmtQty } from "../api";
 import { useAuth } from "../auth";
+import { Attachments } from "../components/Attachments";
 import { useFilters, useList, useOptions } from "../hooks";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, StateBadge, useToast } from "../ui";
 
@@ -155,6 +156,7 @@ function OrderDetail({ id, onClose, onDone }: { id: number; onClose: () => void;
           { header: "Pendiente", className: "text-right", cell: (i: any) => fmtQty(i.pending_quantity) },
           ...(prices ? [{ header: "Precio unit.", className: "text-right", cell: (i: any) => fmtMoney(i.unit_price, o.currency) }] : []),
         ]} />
+        <Attachments entity="purchase_order" id={o.id} canManage={m} kinds={["quote", "invoice", "delivery_note", "other"]} />
         {["approved", "sent", "confirmed", "partially_received"].includes(o.status) && <p className="text-slate-500">Para recibir esta orden, registre un ingreso y selecciónela en «Orden de compra».</p>}
         <ErrorNote>{error}</ErrorNote>
         <div className="flex flex-wrap justify-end gap-2">

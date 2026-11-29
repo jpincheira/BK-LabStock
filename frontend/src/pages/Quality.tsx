@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { api, fmtDate, fmtDateTime } from "../api";
 import { useAuth } from "../auth";
 import { useFilters, useList, useOptions } from "../hooks";
+import { Attachments } from "../components/Attachments";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, StateBadge, useToast } from "../ui";
 
 const STATUS: Record<string, [string, string]> = { draft: ["in_evaluation", "En evaluación"], pending_review: ["warning", "Pendiente de revisión"], approved: ["approved", "Aprobada: lote liberado"], rejected: ["rejected", "Rechazada: lote rechazado"] };
@@ -20,7 +21,10 @@ function Evaluation({ ev, onClose, onDone }: { ev: any; onClose: () => void; onD
   const [review, setReview] = useState("");
   const [error, setError] = useState("");
   const editable = isNew || (ev.status === "draft" && can("lots.evaluate"));
-  const body = () => ({ ...Object.fromEntries(["methodology", "evaluated_at", ...TEXTS.map((t) => t[0])].map((k) => [k, v[k]])), reference_lot: v.reference_lot || null });
+  const [answers, setAnswers] = useState<Record<string, any>>(ev.answers ?? {});
+  const criteria: any[] = ev.criteria ?? [];
+  const body = () => ({ ...Object.fromEntries(["methodology", "evaluated_at", ...TEXTS.map((t) => t[0])].map((k) => [k, v[k]])), reference_lot: v.reference_lot || null, ...(criteria.length ? { answers } : {}) });
+  const RES: Record<string, [string, string]> = { pass: ["approved", "Cumple"], fail: ["rejected", "No cumple"] };
   const run = async (fn: () => Promise<any>, msg: string, close = true) => { try { await fn(); toast("ok", msg); onDone(); if (close) onClose(); } catch (e) { setError((e as Error).message); } };
   const save = (e: FormEvent) => { e.preventDefault(); run(() => (isNew ? api("/quality-evaluations/", { method: "POST", body: { lot: v.lot, ...body() } }) : api(`/quality-evaluations/${ev.id}/`, { method: "PATCH", body: body() })), isNew ? "Evaluación iniciada: el lote quedó «En evaluación»." : "Evaluación guardada."); };
   const submit = () => run(async () => { await api(`/quality-evaluations/${ev.id}/`, { method: "PATCH", body: body() }); await api(`/quality-evaluations/${ev.id}/submit/`, { method: "POST" }); }, "Evaluación enviada a revisión.");
@@ -43,8 +47,37 @@ function Evaluation({ ev, onClose, onDone }: { ev: any; onClose: () => void; onD
               <option value="">— Sin lote de referencia —</option>{refs.map((l: any) => <option key={l.id} value={l.id}>Lote {l.lot_number} (vence {fmtDate(l.expiry_date)})</option>)}
             </select>
           </Field>
+          {criteria.length > 0 && (
+            <fieldset className="sm:col-span-2 rounded border border-slate-200 p-3 dark:border-slate-700">
+              <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Formulario «{ev.form_name}»</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {criteria.map((c) => {
+                  const val = answers[c.key];
+                  const set = (x: any) => setAnswers({ ...answers, [c.key]: x });
+                  const limits = c.type === "number" && (c.min != null || c.max != null) ? `Aceptación: ${c.min ?? "…"} – ${c.max ?? "…"}${c.unit ? ` ${c.unit}` : ""}` : c.type === "choice" && c.accept?.length ? `Aceptación: ${c.accept.join(", ")}` : undefined;
+                  return (
+                    <Field key={c.key} label={c.label} required={c.required} hint={limits}>
+                      <div className="flex items-center gap-2">
+                        {c.type === "bool" ? (
+                          <select className="input" disabled={!editable} value={val === true ? "true" : val === false ? "false" : ""} onChange={(e) => set(e.target.value === "" ? null : e.target.value === "true")}><option value="">—</option><option value="true">Sí</option><option value="false">No</option></select>
+                        ) : c.type === "choice" ? (
+                          <select className="input" disabled={!editable} value={val ?? ""} onChange={(e) => set(e.target.value)}><option value="">—</option>{c.options.map((o: string) => <option key={o}>{o}</option>)}</select>
+                        ) : (
+                          <input className="input" type={c.type === "number" ? "number" : "text"} step="any" disabled={!editable} value={val ?? ""} onChange={(e) => set(e.target.value)} />
+                        )}
+                        {c.unit && c.type === "number" && <span className="text-xs text-slate-500">{c.unit}</span>}
+                        {ev.results?.[c.key] && <StateBadge state={RES[ev.results[c.key]][0]} label={RES[ev.results[c.key]][1]} />}
+                      </div>
+                    </Field>
+                  );
+                })}
+              </div>
+              {ev.auto_result && <p className="mt-2 text-xs">Resultado automático: <b>{ev.auto_result === "pass" ? "cumple todos los criterios con límites" : "al menos un criterio no cumple"}</b>. La decisión final es del supervisor.</p>}
+            </fieldset>
+          )}
           {TEXTS.map(([k, label]) => <Field key={k} label={label} className={k === "notes" ? "sm:col-span-2" : ""}><textarea name={k} className="input" rows={2} disabled={!editable} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></Field>)}
         </div>
+        {!isNew && <Attachments entity="evaluation" id={ev.id} canManage={can("lots.evaluate") && ev.status === "draft"} kinds={["coa", "other", "image", "datasheet"]} title="Evidencia adjunta" />}
         {!isNew && ev.reviewed_by_name && <p>Revisó <b>{ev.reviewed_by_name}</b> el {fmtDateTime(ev.reviewed_at)}{ev.review_notes && `: ${ev.review_notes}`}</p>}
         {ev.status === "pending_review" && can("lots.release") && <Field label="Observaciones de la revisión (obligatorias para rechazar)"><input name="review" className="input" value={review} onChange={(e) => setReview(e.target.value)} /></Field>}
         <ErrorNote>{error}</ErrorNote>
@@ -58,6 +91,84 @@ function Evaluation({ ev, onClose, onDone }: { ev: any; onClose: () => void; onD
         </div>
       </form>
     </Modal>
+  );
+}
+
+const CTYPES: Record<string, string> = { number: "Número (con rango)", bool: "Sí / No", choice: "Opción", text: "Texto" };
+
+function CriteriaEditor({ value, onChange }: { value: any[]; onChange: (v: any[]) => void }) {
+  const set = (i: number, patch: any) => onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  return (
+    <div className="space-y-2">
+      {value.map((c, i) => (
+        <div key={i} className="grid grid-cols-2 gap-2 rounded border border-slate-200 p-2 text-sm dark:border-slate-700 sm:grid-cols-6">
+          <input className="input sm:col-span-2" placeholder="Criterio" aria-label="Nombre del criterio" value={c.label} onChange={(e) => set(i, { label: e.target.value })} />
+          <select className="input" aria-label="Tipo" value={c.type} onChange={(e) => set(i, { type: e.target.value })}>{Object.entries(CTYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          {c.type === "number" ? (<>
+            <input className="input" type="number" step="any" placeholder="Mín." aria-label="Mínimo" value={c.min ?? ""} onChange={(e) => set(i, { min: e.target.value === "" ? null : e.target.value })} />
+            <input className="input" type="number" step="any" placeholder="Máx." aria-label="Máximo" value={c.max ?? ""} onChange={(e) => set(i, { max: e.target.value === "" ? null : e.target.value })} />
+            <input className="input" placeholder="Unidad" aria-label="Unidad" value={c.unit ?? ""} onChange={(e) => set(i, { unit: e.target.value })} />
+          </>) : c.type === "choice" ? (<>
+            <input className="input sm:col-span-2" placeholder="Opciones, separadas por coma" aria-label="Opciones" value={(c.options ?? []).join(", ")} onChange={(e) => set(i, { options: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} />
+            <input className="input" placeholder="Aceptables" aria-label="Opciones aceptables" value={(c.accept ?? []).join(", ")} onChange={(e) => set(i, { accept: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} />
+          </>) : <span className="sm:col-span-3 self-center text-xs text-slate-500">{c.type === "bool" ? "Cumple si la respuesta es «Sí»." : "Se registra sin evaluación automática."}</span>}
+          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!c.required} onChange={(e) => set(i, { required: e.target.checked })} />Obligatorio</label>
+          <button type="button" className="text-xs text-red-700 hover:underline sm:col-span-5 sm:justify-self-end" onClick={() => onChange(value.filter((_, j) => j !== i))}>Quitar criterio</button>
+        </div>
+      ))}
+      <button type="button" className="text-sm text-primary hover:underline" onClick={() => onChange([...value, { label: "", type: "number", required: true }])}>+ Agregar criterio</button>
+    </div>
+  );
+}
+
+function Forms() {
+  const { can } = useAuth();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const list = useList<any>("evaluation-forms");
+  const products = useOptions("products", { is_active: true });
+  const categories = useOptions("categories");
+  const [v, setV] = useState<any>(null);
+  const [error, setError] = useState("");
+  const manage = can("lots.release");
+  const rows = list.data?.results ?? [];
+  if (!manage && !rows.length) return null;
+  const save = async () => {
+    try {
+      await api(v.id ? `/evaluation-forms/${v.id}/` : "/evaluation-forms/", { method: v.id ? "PATCH" : "POST", body: { ...v, product: v.product || null, category: v.category || null } });
+      toast("ok", "Formulario guardado."); setV(null); qc.invalidateQueries({ queryKey: ["evaluation-forms"] });
+    } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <section className="mt-8">
+      <PageHeader title="Formularios de evaluación" subtitle="Criterios por tipo de reactivo. Se aplica el del producto; si no hay, el de su categoría (o superior); si no, el general.">
+        {manage && <Button variant="secondary" onClick={() => { setError(""); setV({ name: "", product: "", category: "", methodology: "", acceptance_criteria: "", criteria: [], is_active: true }); }}><Plus size={16} />Nuevo formulario</Button>}
+      </PageHeader>
+      <DataTable rows={rows} loading={list.isLoading} rowKey={(r) => r.id} empty="Sin formularios: las evaluaciones usan texto libre." columns={[
+        { header: "Nombre", cell: (r) => r.name },
+        { header: "Aplica a", cell: (r) => r.product_name ? `Producto: ${r.product_name}` : r.category_name ? `Categoría: ${r.category_name}` : "General" },
+        { header: "Criterios", className: "text-right", cell: (r) => r.criteria.length },
+        { header: "Estado", cell: (r) => <StateBadge state={r.is_active ? "approved" : "inactive"} label={r.is_active ? "Activo" : "Inactivo"} /> },
+        ...(manage ? [{ header: "", className: "text-right", cell: (r: any) => <Button variant="ghost" onClick={() => { setError(""); setV({ ...r, product: r.product ?? "", category: r.category ?? "" }); }}>Editar</Button> }] : []),
+      ]} />
+      {v && (
+        <Modal title={v.id ? "Editar formulario" : "Nuevo formulario de evaluación"} onClose={() => setV(null)} wide>
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Nombre" required><input name="form_name" className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
+              <Field label="Producto"><select className="input" value={v.product} onChange={(e) => setV({ ...v, product: e.target.value, category: "" })}><option value="">—</option>{products.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+              <Field label="o categoría"><select className="input" value={v.category} onChange={(e) => setV({ ...v, category: e.target.value, product: "" })}><option value="">—</option>{categories.map((c: any) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></Field>
+              <Field label="Metodología sugerida" className="sm:col-span-3"><input className="input" value={v.methodology} onChange={(e) => setV({ ...v, methodology: e.target.value })} /></Field>
+              <Field label="Criterios de aceptación (texto para el informe)" className="sm:col-span-3"><textarea className="input" rows={2} value={v.acceptance_criteria} onChange={(e) => setV({ ...v, acceptance_criteria: e.target.value })} /></Field>
+            </div>
+            <CriteriaEditor value={v.criteria} onChange={(criteria) => setV({ ...v, criteria })} />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.is_active} onChange={(e) => setV({ ...v, is_active: e.target.checked })} />Activo</label>
+            <ErrorNote>{error}</ErrorNote>
+            <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setV(null)}>Cancelar</Button><Button disabled={!v.name} onClick={save}>Guardar</Button></div>
+          </div>
+        </Modal>
+      )}
+    </section>
   );
 }
 
@@ -88,6 +199,7 @@ export default function Quality() {
         { header: "Estado", cell: (r) => <StateBadge state={STATUS[r.status][0]} label={STATUS[r.status][1]} /> },
       ]} />
       <Pagination page={Number(f.page)} count={list.data?.count ?? 0} onPage={(p) => setF({ page: String(p) })} />
+      <Forms />
       {open && <Evaluation ev={open} onClose={() => setOpen(null)} onDone={refresh} />}
     </div>
   );

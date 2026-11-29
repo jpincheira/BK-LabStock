@@ -34,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     me: user,
     info: info.data,
-    can: (perm) => !!user && user.permissions.includes(perm),
+    can: (perm) => !!user && perm.split("+").every((p) => user.permissions.includes(p)),
     refresh: async () => { await qc.invalidateQueries({ queryKey: ["public-info"] }); await qc.invalidateQueries({ queryKey: ["me"] }); },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

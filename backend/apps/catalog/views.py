@@ -1,9 +1,12 @@
 from django.db.models import DecimalField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 
+from rest_framework import serializers, viewsets
+
+from apps.core.audit import AuditedViewSetMixin, audit
 from apps.core.views import NoDeleteModelViewSet, crud_perms
 
-from .models import Category, Product, Supplier, UnitOfMeasure
+from .models import Category, ExchangeRate, Product, Supplier, UnitOfMeasure
 from .serializers import CategorySerializer, ProductSerializer, SupplierSerializer, UnitSerializer
 
 
@@ -54,3 +57,38 @@ class ProductViewSet(NoDeleteModelViewSet):
             allowed = Product.sections.through.objects.filter(section_id__in=ids).values("product_id")
             qs = qs.filter(~Q(pk__in=restricted) | Q(pk__in=allowed))
         return qs
+
+
+class ExchangeRateSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(source="created_by.username", read_only=True, default=None)
+
+    class Meta:
+        model = ExchangeRate
+        fields = ["id", "currency", "rate", "valid_from", "notes", "created_by_name", "created_at"]
+
+    def validate(self, attrs):
+        from apps.core.models import SystemSetting
+
+        if attrs.get("currency") == (SystemSetting.get("main_currency") or "CLP"):
+            raise serializers.ValidationError({"currency": "La moneda principal no requiere tipo de cambio."})
+        if attrs.get("rate") is not None and attrs["rate"] <= 0:
+            raise serializers.ValidationError({"rate": "Debe ser mayor que cero."})
+        return attrs
+
+
+class ExchangeRateViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
+    """Tipos de cambio a la moneda principal (para valorizar inventario y comparar cotizaciones)."""
+
+    serializer_class = ExchangeRateSerializer
+    queryset = ExchangeRate.objects.select_related("created_by")
+    perm_map = {"list": "products.view_prices", "retrieve": "products.view_prices", "create": "settings.manage",
+                "update": "settings.manage", "partial_update": "settings.manage", "destroy": "settings.manage"}
+    filterset_fields = ["currency"]
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+        audit("create", request=self.request, obj=serializer.instance, entity="exchangerate")
+
+    def perform_destroy(self, instance):
+        audit("delete", request=self.request, obj=instance, entity="exchangerate", detail=str(instance))
+        instance.delete()

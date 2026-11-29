@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
-import { api, fmtDate, fmtQty } from "../api";
+import { api, ApiError, fmtDate, fmtQty } from "../api";
+import { Attachments } from "../components/Attachments";
 import { useAuth } from "../auth";
 import { useFilters, useList, useOptions } from "../hooks";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, useToast } from "../ui";
@@ -30,12 +31,14 @@ function ReceiptForm({ onClose }: { onClose: () => void }) {
   const setItem = (i: number, patch: any) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const prod = (id: string) => products.find((p: any) => String(p.id) === id);
 
+  const [over, setOver] = useState<{ message: string; canAuthorize: boolean } | null>(null);
+  const [overJustification, setOverJustification] = useState("");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setError("");
     try {
       const body = {
-        ...h, supplier: h.supplier || null, purchase_order: h.purchase_order || null, reception_temperature: h.reception_temperature === "" ? null : h.reception_temperature,
+        ...h, over_receipt_justification: overJustification, supplier: h.supplier || null, purchase_order: h.purchase_order || null, reception_temperature: h.reception_temperature === "" ? null : h.reception_temperature,
         items: items.map(({ key, ...i }) => { void key; return { ...i, unit: i.unit || null, expiry_date: i.expiry_date || null, unit_price: i.unit_price === "" ? null : i.unit_price }; }),
       };
       const r = await api("/receipts/", { method: "POST", body });
@@ -43,7 +46,11 @@ function ReceiptForm({ onClose }: { onClose: () => void }) {
       (r.warnings as string[]).forEach((w) => toast("warn", w));
       ["receipts", "stock", "lots", "products", "dashboard", "purchase-orders"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onClose();
-    } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+    } catch (err) {
+      const data = (err as ApiError).data;
+      if (data?.confirm === "over_receipt") setOver({ message: data.detail, canAuthorize: data.can_authorize });
+      else setError((err as Error).message);
+    } finally { setBusy(false); }
   };
 
   return (
@@ -108,6 +115,13 @@ function ReceiptForm({ onClose }: { onClose: () => void }) {
           </div>
           <Button variant="secondary" className="mt-2" onClick={() => setItems((xs) => [...xs, emptyItem()])}><Plus size={16} />Agregar producto o lote</Button>
         </div>
+        {over && (
+          <div role="alert" className="space-y-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+            <p>{over.message}</p>
+            {over.canAuthorize && <Field label="Justificación del exceso" required><input name="over_justification" className="input" value={overJustification} onChange={(e) => setOverJustification(e.target.value)} placeholder="Ej.: bonificación del proveedor" /></Field>}
+            {over.canAuthorize && <p className="text-xs">Corrija la cantidad o ingrese la justificación y vuelva a registrar: quedará en el ingreso y en la auditoría.</p>}
+          </div>
+        )}
         <ErrorNote>{error}</ErrorNote>
         <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={busy}>{busy ? "Registrando…" : "Registrar ingreso"}</Button></div>
       </form>
@@ -159,6 +173,8 @@ export default function Receipts() {
             { header: "Ubicación", cell: (i: any) => i.location_code },
             { header: "Cantidad", className: "text-right", cell: (i: any) => fmtQty(i.quantity) },
           ]} />
+          {detail.notes && <p className="mt-2 whitespace-pre-line text-sm text-slate-600 dark:text-slate-400">{detail.notes}</p>}
+          <div className="mt-4"><Attachments entity="receipt" id={detail.id} canManage={can("receipts.create")} kinds={["invoice", "delivery_note", "coa", "image", "other"]} /></div>
         </Modal>
       )}
     </div>

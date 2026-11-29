@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 CURRENCIES = [("CLP", "Peso chileno"), ("USD", "Dólar estadounidense"), ("EUR", "Euro")]
@@ -162,3 +163,54 @@ def to_base_quantity(product, unit, quantity):
     if conv is None:
         raise BusinessError(f"{product.name} no tiene definida la unidad «{unit.name}».")
     return (Decimal(quantity) * conv.factor).quantize(Decimal("0.001")), conv.factor
+
+
+class ExchangeRate(models.Model):
+    """Tipo de cambio: 1 unidad de `currency` = `rate` unidades de la moneda principal, desde `valid_from`."""
+
+    currency = models.CharField(max_length=3, choices=CURRENCIES)
+    rate = models.DecimalField(max_digits=16, decimal_places=6)
+    valid_from = models.DateField("vigente desde")
+    notes = models.CharField("fuente u observaciones", max_length=200, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["currency", "-valid_from"]
+        constraints = [
+            models.UniqueConstraint(fields=["currency", "valid_from"], name="uniq_rate_per_day"),
+            models.CheckConstraint(condition=models.Q(rate__gt=0), name="exchange_rate_gt_0"),
+        ]
+
+    def __str__(self):
+        return f"{self.currency} {self.rate.normalize():f} ({self.valid_from:%d-%m-%Y})"
+
+
+class Rates:
+    """Conversión a la moneda principal con el tipo de cambio vigente a una fecha (por defecto, hoy)."""
+
+    def __init__(self):
+        from apps.core.models import SystemSetting
+
+        self.main = SystemSetting.get("main_currency") or "CLP"
+        self.rates = {}
+        for r in ExchangeRate.objects.order_by("valid_from"):
+            self.rates.setdefault(r.currency, []).append((r.valid_from, r.rate))
+
+    def rate(self, currency, on=None):
+        import datetime
+
+        if not currency or currency == self.main:
+            return 1
+        on = on or datetime.date.today()
+        found = None
+        for valid_from, rate in self.rates.get(currency, []):
+            if valid_from <= on:
+                found = rate
+        return found
+
+    def to_main(self, amount, currency, on=None):
+        if amount is None:
+            return None
+        rate = self.rate(currency, on)
+        return None if rate is None else amount * rate

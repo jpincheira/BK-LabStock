@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import views, views_admin
+from . import attachments, views, views_admin
 
 router = DefaultRouter()
 router.register("sections", views.SectionViewSet)
@@ -9,6 +9,7 @@ router.register("option-lists", views.OptionListViewSet)
 router.register("option-items", views.OptionItemViewSet)
 router.register("audit-logs", views.AuditLogViewSet)
 router.register("backups", views_admin.BackupViewSet)
+router.register("attachments", attachments.AttachmentViewSet, basename="attachment")
 router.register("email-logs", views.EmailLogViewSet, basename="email-log")
 router.register("help-articles", views.HelpArticleViewSet, basename="help-article")
 

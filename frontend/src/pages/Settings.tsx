@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
-import { fmtDateTime } from "../api";
+import { fmtDate, fmtDateTime } from "../api";
 import { useAuth } from "../auth";
 import { useList } from "../hooks";
 import { ActiveBadge, Button, DataTable, ErrorNote, Field, Modal, PageHeader, StateBadge, useToast } from "../ui";
@@ -99,6 +99,39 @@ function EmailSettings({ digestHour, onDigestHour }: { digestHour: number; onDig
         { header: "Para", cell: (r) => <span className="text-xs">{r.to}</span> },
         { header: "Asunto", cell: (r) => r.subject },
         { header: "Estado", cell: (r) => (r.status === "ok" ? <StateBadge state="approved" label="Enviado" /> : <span title={r.error}><StateBadge state="rejected" label="Fallido" /><span className="block text-xs text-red-700">{r.error}</span></span>) },
+      ]} />
+    </section>
+  );
+}
+
+function Rates({ main }: { main: string }) {
+  const toast = useToast();
+  const list = useList<any>("exchange-rates", { page_size: 20 });
+  const [v, setV] = useState({ currency: main === "USD" ? "EUR" : "USD", rate: "", valid_from: new Date().toLocaleDateString("sv-SE"), notes: "" });
+  const [error, setError] = useState("");
+  const add = async () => {
+    try { await api("/exchange-rates/", { method: "POST", body: v }); toast("ok", "Tipo de cambio registrado."); setV({ ...v, rate: "", notes: "" }); setError(""); list.refetch(); }
+    catch (e) { setError((e as Error).message); }
+  };
+  const remove = async (id: number) => { await api(`/exchange-rates/${id}/`, { method: "DELETE" }); list.refetch(); };
+  return (
+    <section className="mt-8 max-w-4xl">
+      <PageHeader title="Tipos de cambio" subtitle={`Conversión a la moneda principal (${main}) para comparar cotizaciones y valorizar el inventario. Se usa el vigente a la fecha de cada documento.`} />
+      <div className="card mb-3 flex flex-wrap items-end gap-2 p-4">
+        <Field label="Moneda"><select className="input" value={v.currency} onChange={(e) => setV({ ...v, currency: e.target.value })}>{["CLP", "USD", "EUR"].filter((c) => c !== main).map((c) => <option key={c}>{c}</option>)}</select></Field>
+        <Field label={`1 ${v.currency} = … ${main}`}><input name="rate" type="number" step="any" min="0" className="input w-36" value={v.rate} onChange={(e) => setV({ ...v, rate: e.target.value })} /></Field>
+        <Field label="Vigente desde"><input type="date" className="input" value={v.valid_from} onChange={(e) => setV({ ...v, valid_from: e.target.value })} /></Field>
+        <Field label="Fuente"><input className="input" placeholder="Ej.: dólar observado" value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></Field>
+        <Button disabled={!v.rate} onClick={add}>Agregar</Button>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      <DataTable rows={list.data?.results ?? []} loading={list.isLoading} rowKey={(r) => r.id} empty="Sin tipos de cambio: las ofertas en otra moneda no se convierten." columns={[
+        { header: "Moneda", cell: (r) => r.currency },
+        { header: "Valor", className: "text-right", cell: (r) => `${Number(r.rate).toLocaleString("es-CL", { maximumFractionDigits: 6 })} ${main}` },
+        { header: "Vigente desde", cell: (r) => fmtDate(r.valid_from) },
+        { header: "Fuente", cell: (r) => r.notes || "—" },
+        { header: "Registró", cell: (r) => r.created_by_name ?? "—" },
+        { header: "", className: "text-right", cell: (r) => <Button variant="ghost" onClick={() => remove(r.id)}>Eliminar</Button> },
       ]} />
     </section>
   );
@@ -212,6 +245,7 @@ export default function SettingsPage() {
       </div>
     </form>
     {can("settings.manage") && <EmailSettings digestHour={v.email_digest_hour ?? 7} onDigestHour={(h) => set("email_digest_hour", h)} />}
+    {can("settings.manage") && <Rates main={v.main_currency} />}
     {can("backups.manage") && <Backups />}
     {can("api_tokens.manage") && <Tokens />}
     </div>

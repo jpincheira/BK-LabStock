@@ -103,3 +103,62 @@ class PurchaseOrderItem(models.Model):
     @property
     def pending_quantity(self):
         return max(self.quantity - self.received_quantity, 0)
+
+
+class Quotation(models.Model):
+    """Cotización de un proveedor. Sirve para comparar precios y respaldar la orden de compra."""
+
+    supplier = models.ForeignKey("catalog.Supplier", on_delete=models.PROTECT, related_name="quotations")
+    reference = models.CharField("n.º de cotización", max_length=60)
+    quoted_at = models.DateField("fecha")
+    valid_until = models.DateField("válida hasta", null=True, blank=True)
+    currency = models.CharField(max_length=3, choices=CURRENCIES, default="CLP")
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-quoted_at", "-id"]
+
+    def __str__(self):
+        return f"{self.reference} · {self.supplier}"
+
+
+class QuotationItem(models.Model):
+    quotation = models.ForeignKey(Quotation, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="quotation_items")
+    unit_price = models.DecimalField(max_digits=14, decimal_places=2)
+    min_quantity = models.DecimalField("cantidad mínima", max_digits=14, decimal_places=3, null=True, blank=True)
+    lead_time_days = models.PositiveIntegerField("plazo de entrega (días)", null=True, blank=True)
+    notes = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(unit_price__gte=0), name="quotation_price_gte_0")]
+
+
+class SupplierEvaluation(models.Model):
+    """Evaluación periódica de un proveedor: puntajes (1–5) y los indicadores calculados del período."""
+
+    supplier = models.ForeignKey("catalog.Supplier", on_delete=models.PROTECT, related_name="evaluations")
+    period_start = models.DateField()
+    period_end = models.DateField()
+    delivery_score = models.PositiveSmallIntegerField("cumplimiento de plazos")
+    quality_score = models.PositiveSmallIntegerField("calidad de los productos")
+    documentation_score = models.PositiveSmallIntegerField("documentación (certificados, facturas)")
+    service_score = models.PositiveSmallIntegerField("atención y soporte")
+    metrics = models.JSONField("indicadores calculados", default=dict, blank=True)
+    comments = models.TextField(blank=True)
+    evaluator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-period_end", "-id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(period_start__lte=models.F("period_end")),
+                                   name="supplier_eval_period_valid"),
+        ] + [models.CheckConstraint(condition=models.Q(**{f"{f}__gte": 1, f"{f}__lte": 5}), name=f"supplier_eval_{f}_1_5")
+             for f in ("delivery_score", "quality_score", "documentation_score", "service_score")]
+
+    @property
+    def average(self):
+        return round((self.delivery_score + self.quality_score + self.documentation_score + self.service_score) / 4, 2)

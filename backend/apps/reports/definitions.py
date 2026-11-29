@@ -70,16 +70,30 @@ def inventory(user, params):
 
 @report("inventory_valued", "Inventario valorizado", perm="products.view_prices", filters=("section", "category"))
 def inventory_valued(user, params):
-    rows, totals = [], {}
+    """Valor por lote en su moneda y convertido a la moneda principal con el tipo de cambio vigente hoy."""
+    from apps.catalog.models import Rates
+
+    rates = Rates()
+    rows, totals, main_total, missing = [], {}, Decimal(0), set()
     for b in _balances(user, params):
         value = b.quantity * b.lot.unit_price if b.lot.unit_price is not None else None
+        converted = rates.to_main(value, b.lot.currency)
         if value is not None:
             totals[b.lot.currency] = totals.get(b.lot.currency, Decimal(0)) + value
+            if converted is None:
+                missing.add(b.lot.currency)
+            else:
+                main_total += converted
         rows.append([b.section.name, b.product.internal_code, b.product.name, b.lot.lot_number, b.quantity,
-                     b.lot.unit_price, value, b.lot.currency])
+                     b.lot.unit_price, value, b.lot.currency,
+                     converted.quantize(Decimal("0.01")) if converted is not None else None])
     for currency, total in sorted(totals.items()):
-        rows.append(["TOTAL", "", "", "", "", "", total, currency])
-    return ["Sección", "Código", "Producto", "Lote", "Cantidad", "Precio unitario", "Valor", "Moneda"], rows
+        rows.append(["TOTAL", "", "", "", "", "", total, currency, ""])
+    rows.append(["TOTAL", "", "", "", "", "", "", rates.main, main_total.quantize(Decimal("0.01"))])
+    if missing:
+        rows.append(["Sin tipo de cambio: " + ", ".join(sorted(missing)), "", "", "", "", "", "", "", ""])
+    return ["Sección", "Código", "Producto", "Lote", "Cantidad", "Precio unitario", "Valor", "Moneda",
+            f"Valor en {rates.main}"], rows
 
 
 @report("expiring", "Reactivos próximos a vencer", filters=("section", "category", "days"))

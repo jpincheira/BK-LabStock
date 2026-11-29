@@ -171,20 +171,32 @@ def transition_order(*, order, user, action):
     return order
 
 
-def apply_receipt(order, received):
+def apply_receipt(order, received, user=None, over_justification=""):
     """Actualiza lo recibido de una orden (se llama dentro de la transacción de la recepción).
-    `received`: lista de (ítem de orden, cantidad). Devuelve advertencias por exceso."""
+    `received`: lista de (ítem de orden, cantidad). Recibir más de lo ordenado exige el permiso
+    purchasing.approve y una justificación; devuelve advertencias con el exceso autorizado."""
+    from apps.core.exceptions import ConfirmationRequired
+
     order = PurchaseOrder.objects.select_for_update().get(pk=order.pk)
     if order.status not in PurchaseOrder.RECEIVABLE:
         raise BusinessError(f"La orden {order.number} está «{order.get_status_display()}» y no admite recepciones.")
-    warnings = []
+    warnings, excess = [], []
     for order_item, quantity in received:
         item = PurchaseOrderItem.objects.select_for_update().select_related("product").get(pk=order_item.pk)
         item.received_quantity += Decimal(quantity)
         item.save(update_fields=["received_quantity"])
         if item.received_quantity > item.quantity:
-            warnings.append(f"{item.product.name}: se han recibido {item.received_quantity.normalize():f}, más que "
-                            f"lo ordenado ({item.quantity.normalize():f}) en {order.number}.")
+            excess.append(f"{item.product.name}: {item.received_quantity.normalize():f} recibido(s) de "
+                          f"{item.quantity.normalize():f} ordenado(s)")
+    if excess:
+        can_authorize = user is None or user.has_code("purchasing.approve")
+        if not (can_authorize and over_justification.strip()):
+            raise ConfirmationRequired(
+                f"Se recibe más de lo ordenado en {order.number} ({'; '.join(excess)}). "
+                + ("Indique la justificación para autorizar el exceso." if can_authorize else
+                   "Requiere la autorización de un usuario con permiso para aprobar compras."),
+                confirm="over_receipt", can_authorize=can_authorize)
+        warnings.append(f"Exceso autorizado en {order.number}: {'; '.join(excess)}.")
     complete = not order.items.filter(received_quantity__lt=F("quantity")).exists()
     order.status = PurchaseOrder.Status.RECEIVED if complete else PurchaseOrder.Status.PARTIALLY_RECEIVED
     if complete:

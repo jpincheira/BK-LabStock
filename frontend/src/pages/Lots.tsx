@@ -3,10 +3,12 @@ import { History, Pencil, Printer, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { api, fmtDate, fmtDateTime, fmtQty } from "../api";
 import { useAuth } from "../auth";
+import { Attachments } from "../components/Attachments";
 import { useFilters, useList, useOptions } from "../hooks";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, StateBadge, stockState, useToast } from "../ui";
 
 function Trace({ lot, onClose }: { lot: any; onClose: () => void }) {
+  const { can } = useAuth();
   const q = useQuery({ queryKey: ["lot-trace", lot.id], queryFn: () => api(`/lots/${lot.id}/trace/`) });
   return (
     <Modal title={`Trazabilidad · ${lot.product_name} · lote ${lot.lot_number}`} onClose={onClose} wide>
@@ -31,6 +33,7 @@ function Trace({ lot, onClose }: { lot: any; onClose: () => void }) {
               { header: "Usuario", cell: (m: any) => m.username },
             ]} />
           </div>
+          <Attachments entity="lot" id={lot.id} canManage={can("lots.manage")} kinds={["coa", "sds", "image", "other"]} title="Certificados y documentos del lote" />
         </div>
       )}
     </Modal>

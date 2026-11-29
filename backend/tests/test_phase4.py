@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from apps.catalog.models import Supplier
-from apps.core.exceptions import BusinessError
+from apps.core.exceptions import BusinessError, ConfirmationRequired
 from apps.inventory import ops, services
 from apps.inventory.models import Lot
 from apps.purchasing import services as purchasing
@@ -111,9 +111,10 @@ def test_request_to_order_to_partial_and_full_receipt(world, supplier):
     with pytest.raises(BusinessError):  # un ítem de solicitud no se ordena dos veces
         purchasing.create_order(user=w.admin, supplier=supplier, request_items=list(req_a.items.all()))
 
-    def receive(qty, lot):
-        return services.register_receipt(user=w.admin, section=w.sec_a, purchase_order=order, items=[
-            {"product": w.product, "location": w.loc_a, "lot_number": lot, "expiry_date": days(90), "quantity": qty}])
+    def receive(qty, lot, user=None, **kw):
+        return services.register_receipt(user=user or w.admin, section=w.sec_a, purchase_order=order, items=[
+            {"product": w.product, "location": w.loc_a, "lot_number": lot, "expiry_date": days(90), "quantity": qty}],
+            **kw)
 
     with pytest.raises(BusinessError):  # borrador: aún no admite recepciones
         receive(1, "X")
@@ -129,9 +130,17 @@ def test_request_to_order_to_partial_and_full_receipt(world, supplier):
     assert receipt.items.get().order_item == item
     with pytest.raises(BusinessError):  # con recepciones ya no se cancela
         purchasing.transition_order(order=order, user=w.admin, action="cancel")
-    _, warnings = receive(3, "P2")  # 7 recibidos de 6 ordenados
+    with pytest.raises(ConfirmationRequired):  # 7 de 6: el exceso exige autorización y justificación
+        receive(3, "P2")
+    inv_admin = w.user("inv_admin", "inventory_admin", [w.sec_a])  # puede recibir, pero no aprobar compras
+    with pytest.raises(ConfirmationRequired) as exc:
+        receive(3, "P2", user=inv_admin, over_receipt_justification="Bonificación del proveedor")
+    assert exc.value.extra["can_authorize"] is False
+    assert Lot.objects.filter(lot_number="P2").count() == 0  # todo o nada
+    receipt, warnings = receive(3, "P2", over_receipt_justification="Bonificación del proveedor")
     order.refresh_from_db()
-    assert order.status == "received" and warnings and "más que lo ordenado" in warnings[0]
+    assert order.status == "received" and warnings and "Exceso autorizado" in warnings[0]
+    assert "Bonificación del proveedor" in receipt.notes
     with pytest.raises(BusinessError):  # orden cerrada
         receive(1, "P3")
     assert Lot.objects.filter(lot_number="P3").count() == 0

@@ -76,7 +76,8 @@ def _existing_for_key(idempotency_key, user):
 # --------------------------------------------------------------------------- ingresos
 
 @transaction.atomic
-def register_receipt(*, user, section, items, supplier=None, purchase_order=None, **header):
+def register_receipt(*, user, section, items, supplier=None, purchase_order=None, over_receipt_justification="",
+                     **header):
     """Registra una recepción con uno o varios lotes. Todo o nada.
 
     Con `purchase_order`, cada ítem se asocia al ítem de la orden del mismo producto y la orden queda
@@ -148,7 +149,11 @@ def register_receipt(*, user, section, items, supplier=None, purchase_order=None
     if purchase_order is not None:
         from apps.purchasing.services import apply_receipt
 
-        warnings += apply_receipt(purchase_order, received)
+        warnings += apply_receipt(purchase_order, received, user=user, over_justification=over_receipt_justification)
+        if over_receipt_justification.strip() and warnings:
+            receipt.notes = (receipt.notes + "\n" if receipt.notes else "") + \
+                f"Exceso sobre la orden autorizado por {user.username}: {over_receipt_justification.strip()}"
+            receipt.save(update_fields=["notes"])
     return receipt, warnings
 
 

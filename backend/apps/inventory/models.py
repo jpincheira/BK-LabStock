@@ -436,6 +436,43 @@ class OpenedReagentUsage(models.Model):
         constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="opened_usage_amount_gt_0")]
 
 
+class EvaluationForm(models.Model):
+    """Formulario de evaluación configurable por tipo de reactivo (producto o categoría).
+
+    `criteria`: lista de criterios [{"key", "label", "type": number|text|bool|choice, "required",
+    "unit", "min", "max", "options", "accept"}]. Los criterios numéricos con min/max, los de sí/no
+    (se espera «sí») y los de opción con `accept` se evalúan automáticamente."""
+
+    name = models.CharField("nombre", max_length=150)
+    product = models.ForeignKey("catalog.Product", null=True, blank=True, on_delete=models.CASCADE,
+                                related_name="evaluation_forms")
+    category = models.ForeignKey("catalog.Category", null=True, blank=True, on_delete=models.CASCADE,
+                                 related_name="evaluation_forms")
+    methodology = models.CharField("metodología sugerida", max_length=200, blank=True)
+    acceptance_criteria = models.TextField("criterios de aceptación (texto)", blank=True)
+    criteria = models.JSONField("criterios", default=list)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def for_product(cls, product):
+        """Formulario aplicable: el del producto, el de su categoría (o superiores) o el general."""
+        forms = cls.objects.filter(is_active=True)
+        found = forms.filter(product=product).first()
+        cat = product.category
+        seen = set()
+        while found is None and cat is not None and cat.pk not in seen:
+            seen.add(cat.pk)
+            found = forms.filter(category=cat, product__isnull=True).first()
+            cat = cat.parent
+        return found or forms.filter(product__isnull=True, category__isnull=True).first()
+
+
 class QualityEvaluation(models.Model):
     """Evaluación de un lote nuevo previa a su liberación."""
 
@@ -461,6 +498,10 @@ class QualityEvaluation(models.Model):
                                     related_name="+")
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_notes = models.TextField(blank=True)
+    form = models.ForeignKey(EvaluationForm, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criteria = models.JSONField("criterios (copia del formulario al iniciar)", default=list, blank=True)
+    answers = models.JSONField("respuestas", default=dict, blank=True)
+    auto_result = models.CharField("resultado automático", max_length=10, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

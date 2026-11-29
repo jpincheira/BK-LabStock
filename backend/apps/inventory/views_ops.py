@@ -453,14 +453,75 @@ class EvaluationSerializer(serializers.ModelSerializer):
     reference_lot_number = serializers.CharField(source="reference_lot.lot_number", read_only=True, default=None)
     evaluator_name = serializers.CharField(source="evaluator.username", read_only=True)
     reviewed_by_name = serializers.CharField(source="reviewed_by.username", read_only=True, default=None)
+    form_name = serializers.CharField(source="form.name", read_only=True, default=None)
+    results = serializers.SerializerMethodField()
 
     class Meta:
         model = QualityEvaluation
         fields = ["id", "number", "lot", "product_name", "lot_number", "lot_code", "status", "status_label",
                   "evaluated_at", "evaluator_name", "methodology", "reference_lot", "reference_lot_number",
                   "expected_results", "obtained_results", "acceptance_criteria", "conclusion", "notes",
-                  "reviewed_by_name", "reviewed_at", "review_notes", "created_at"]
-        read_only_fields = ["number", "status", "reviewed_at", "review_notes", "created_at"]
+                  "reviewed_by_name", "reviewed_at", "review_notes", "created_at", "form", "form_name", "criteria",
+                  "answers", "results", "auto_result"]
+        read_only_fields = ["number", "status", "reviewed_at", "review_notes", "created_at", "criteria", "auto_result"]
+
+    def get_results(self, obj):
+        try:
+            return ops.evaluate_answers(obj.criteria, obj.answers)[1]
+        except BusinessError:
+            return {}
+
+    def validate_answers(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Formato no válido.")
+        return value
+
+
+class EvaluationFormSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True, default=None)
+    category_name = serializers.CharField(source="category.__str__", read_only=True, default=None)
+
+    class Meta:
+        from .models import EvaluationForm
+
+        model = EvaluationForm
+        fields = ["id", "name", "product", "product_name", "category", "category_name", "methodology",
+                  "acceptance_criteria", "criteria", "is_active"]
+
+    def validate_criteria(self, value):
+        try:
+            return ops.validate_criteria(value)
+        except BusinessError as exc:
+            raise serializers.ValidationError(str(exc))
+
+    def validate(self, attrs):
+        if attrs.get("product") and attrs.get("category"):
+            raise serializers.ValidationError("Asocie el formulario a un producto o a una categoría, no a ambos.")
+        return attrs
+
+
+class EvaluationFormViewSet(viewsets.ModelViewSet):
+    serializer_class = EvaluationFormSerializer
+    perm_map = {"list": "inventory.view", "retrieve": "inventory.view", "create": "lots.release",
+                "update": "lots.release", "partial_update": "lots.release", "destroy": "lots.release"}
+    filterset_fields = ["product", "category", "is_active"]
+
+    def get_queryset(self):
+        from .models import EvaluationForm
+
+        return EvaluationForm.objects.select_related("product", "category")
+
+    def perform_create(self, serializer):
+        serializer.save()
+        audit("create", request=self.request, obj=serializer.instance, entity="evaluationform")
+
+    def perform_update(self, serializer):
+        serializer.save()
+        audit("update", request=self.request, obj=serializer.instance, entity="evaluationform")
+
+    def perform_destroy(self, instance):
+        audit("delete", request=self.request, obj=instance, entity="evaluationform", detail=instance.name)
+        instance.delete()
 
 
 class QualityEvaluationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
@@ -526,6 +587,32 @@ class QualityEvaluationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin,
                 ("Responsable", e.evaluator.get_full_name() or e.evaluator.username),
             ]),
         ]
+        if e.criteria:
+            _, results, overall = ops.evaluate_answers(e.criteria, e.answers)
+            label = {"pass": "Cumple", "fail": "No cumple"}
+
+            def fmt_value(c):
+                v = (e.answers or {}).get(c["key"])
+                if v in (None, ""):
+                    return "—"
+                if c["type"] == "bool":
+                    return "Sí" if v is True or str(v).lower() in ("true", "1", "sí", "si") else "No"
+                return f"{v} {c.get('unit') or ''}".strip()
+
+            def rng(c):
+                if c["type"] == "number" and (c.get("min") not in (None, "") or c.get("max") not in (None, "")):
+                    return f"{c.get('min') if c.get('min') not in (None, '') else '…'} – {c.get('max') if c.get('max') not in (None, '') else '…'}"
+                if c["type"] == "choice" and c.get("accept"):
+                    return ", ".join(c["accept"])
+                return "Sí" if c["type"] == "bool" else ""
+
+            story += [pdf.Paragraph(f"Criterios del formulario «{e.form.name if e.form else ''}»", pdf.H2),
+                      pdf.data_table(["Criterio", "Resultado", "Aceptación", "Evaluación"],
+                                     [[c["label"], fmt_value(c), rng(c), label.get(results.get(c["key"]), "—")]
+                                      for c in e.criteria], col_widths=[60 * pdf.mm, 45 * pdf.mm, 40 * pdf.mm, 30 * pdf.mm])]
+            if overall:
+                story.append(pdf.p(f"Resultado automático: {label[overall]} todos los criterios con límites."
+                                   if overall == "pass" else "Resultado automático: al menos un criterio no cumple."))
         for title, text in (("Criterios de aceptación", e.acceptance_criteria), ("Resultados esperados", e.expected_results),
                             ("Resultados obtenidos", e.obtained_results), ("Conclusión", e.conclusion),
                             ("Observaciones", e.notes)):

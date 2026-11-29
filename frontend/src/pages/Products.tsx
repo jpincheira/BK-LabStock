@@ -2,7 +2,9 @@ import { fmtMoney, fmtQty } from "../api";
 import { useAuth } from "../auth";
 import { ACTIVE_FIELD, activeFilter, CrudPage, FieldDef } from "../components/CrudPage";
 import { useOptions } from "../hooks";
-import { ActiveBadge, StateBadge } from "../ui";
+import { useState } from "react";
+import { Attachments } from "../components/Attachments";
+import { ActiveBadge, Button, Modal, StateBadge } from "../ui";
 
 const CRIT = [{ value: "low", label: "Baja" }, { value: "medium", label: "Media" }, { value: "high", label: "Alta" }, { value: "critical", label: "Crítica" }];
 const CUR = ["CLP", "USD", "EUR"].map((c) => ({ value: c, label: c }));
@@ -35,6 +37,7 @@ export default function Products() {
   const { can } = useAuth();
   const prices = can("products.view_prices");
   const categories = useOptions("categories");
+  const [docs, setDocs] = useState<any>(null);
   const fields: FieldDef[] = [
     { group: "Identificación", name: "internal_code", label: "Identificador interno", required: true },
     { group: "Identificación", name: "name", label: "Nombre del producto", required: true },
@@ -76,6 +79,12 @@ export default function Products() {
     { group: "Asociaciones", ...ACTIVE_FIELD },
   ];
   return (
+    <>
+    {docs && (
+      <Modal title={`Documentos e imágenes · ${docs.name}`} onClose={() => setDocs(null)} wide>
+        <Attachments entity="product" id={docs.id} canManage={can("products.manage")} kinds={["image", "datasheet", "sds", "coa", "other"]} title="Imágenes, fichas técnicas, insertos y hojas de seguridad" />
+      </Modal>
+    )}
     <CrudPage<any> title="Catálogo de reactivos" subtitle="Catálogo maestro de productos. Las existencias se gestionan por lote en Inventario." resource="products"
       managePerm="products.manage" filterKey="products" newLabel="Nuevo producto" wide searchPlaceholder="Nombre, código, referencia o código de barras"
       filterDefaults={{ category: "", is_active: "" }}
@@ -95,7 +104,9 @@ export default function Products() {
         { header: "Nivel", cell: (r) => (Number(r.stock_total) <= 0 ? <StateBadge state="depleted" label="Sin stock" /> : Number(r.stock_total) < Number(r.min_stock) ? <StateBadge state="low" label="Bajo mínimo" /> : <StateBadge state="available" />) },
         ...(prices ? [{ header: "Precio ref.", className: "text-right", cell: (r: any) => fmtMoney(r.reference_price, r.currency) }] : []),
         { header: "Estado", cell: (r) => <ActiveBadge active={r.is_active} /> },
+        { header: "", className: "text-right", cell: (r) => <Button variant="ghost" onClick={() => setDocs(r)}>Documentos</Button> },
       ]}
       fields={fields} />
+    </>
   );
 }

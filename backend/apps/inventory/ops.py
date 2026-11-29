@@ -357,7 +357,62 @@ def close_opened_reagent(*, opened, user, status, notes="", request=None):
 # --------------------------------------------------------------------------- evaluación de lotes
 
 EVALUATION_FIELDS = ("evaluated_at", "methodology", "reference_lot", "expected_results", "obtained_results",
-                     "acceptance_criteria", "conclusion", "notes")
+                     "acceptance_criteria", "conclusion", "notes", "answers")
+CRITERION_TYPES = ("number", "text", "bool", "choice")
+
+
+def validate_criteria(criteria):
+    """Valida la definición de criterios de un formulario de evaluación."""
+    if not isinstance(criteria, list):
+        raise BusinessError("Los criterios deben ser una lista.")
+    keys = set()
+    for i, c in enumerate(criteria, 1):
+        if not isinstance(c, dict) or not str(c.get("label", "")).strip():
+            raise BusinessError(f"Criterio {i}: indique el nombre.")
+        if c.get("type") not in CRITERION_TYPES:
+            raise BusinessError(f"Criterio «{c['label']}»: tipo no válido.")
+        c["key"] = str(c.get("key") or f"c{i}")
+        if c["key"] in keys:
+            raise BusinessError(f"Criterio «{c['label']}»: clave repetida.")
+        keys.add(c["key"])
+        if c["type"] == "choice" and not c.get("options"):
+            raise BusinessError(f"Criterio «{c['label']}»: indique las opciones.")
+        for bound in ("min", "max"):
+            if c.get(bound) not in (None, ""):
+                try:
+                    c[bound] = float(c[bound])
+                except (TypeError, ValueError):
+                    raise BusinessError(f"Criterio «{c['label']}»: {bound} debe ser numérico.")
+    return criteria
+
+
+def evaluate_answers(criteria, answers):
+    """Devuelve (faltantes, resultado por criterio, resultado global: pass | fail | '')."""
+    missing, results = [], {}
+    for c in criteria:
+        value = (answers or {}).get(c["key"])
+        empty = value in (None, "") or (isinstance(value, str) and not value.strip())
+        if empty:
+            if c.get("required"):
+                missing.append(c["label"])
+            continue
+        ok = None
+        if c["type"] == "number":
+            try:
+                num = float(value)
+            except (TypeError, ValueError):
+                raise BusinessError(f"«{c['label']}» debe ser un número.")
+            if c.get("min") not in (None, "") or c.get("max") not in (None, ""):
+                ok = (c.get("min") in (None, "") or num >= float(c["min"])) and \
+                     (c.get("max") in (None, "") or num <= float(c["max"]))
+        elif c["type"] == "bool":
+            ok = value is True or str(value).lower() in ("true", "sí", "si", "1")
+        elif c["type"] == "choice" and c.get("accept"):
+            ok = value in c["accept"]
+        if ok is not None:
+            results[c["key"]] = "pass" if ok else "fail"
+    overall = "" if not results else ("fail" if "fail" in results.values() else "pass")
+    return missing, results, overall
 
 
 def _check_lot_access(user, lot):
@@ -377,8 +432,16 @@ def start_evaluation(*, user, lot, request=None, **fields):
     ref = fields.get("reference_lot")
     if ref is not None and (ref.product_id != lot.product_id or ref.pk == lot.pk):
         raise BusinessError("El lote de referencia debe ser otro lote del mismo producto.")
-    evaluation = QualityEvaluation.objects.create(lot=lot, evaluator=user,
-                                                  **{k: v for k, v in fields.items() if k in EVALUATION_FIELDS})
+    from .models import EvaluationForm
+
+    form = fields.pop("form", None) or EvaluationForm.for_product(lot.product)
+    data = {k: v for k, v in fields.items() if k in EVALUATION_FIELDS}
+    if form is not None:
+        data.setdefault("methodology", form.methodology)
+        if not data.get("acceptance_criteria"):
+            data["acceptance_criteria"] = form.acceptance_criteria
+    evaluation = QualityEvaluation.objects.create(lot=lot, evaluator=user, form=form,
+                                                  criteria=form.criteria if form else [], **data)
     evaluation.number = f"EV-{evaluation.pk:06d}"
     evaluation.save(update_fields=["number"])
     if lot.quality_status != Lot.Quality.IN_EVALUATION:
@@ -409,13 +472,16 @@ def submit_evaluation(*, evaluation, user):
     _check_lot_access(user, evaluation.lot)
     if evaluation.status != QualityEvaluation.Status.DRAFT:
         raise BusinessError("La evaluación ya fue enviada a revisión.")
-    missing = [label for field, label in (("obtained_results", "resultados obtenidos"),
-                                          ("acceptance_criteria", "criterios de aceptación"),
-                                          ("conclusion", "conclusión")) if not getattr(evaluation, field).strip()]
+    required = (("conclusion", "conclusión"),) if evaluation.criteria else (
+        ("obtained_results", "resultados obtenidos"), ("acceptance_criteria", "criterios de aceptación"),
+        ("conclusion", "conclusión"))
+    missing = [label for field, label in required if not getattr(evaluation, field).strip()]
+    missing_answers, _, overall = evaluate_answers(evaluation.criteria, evaluation.answers)
+    missing += missing_answers
     if missing:
         raise BusinessError("Complete antes de enviar: " + ", ".join(missing) + ".")
-    evaluation.status = QualityEvaluation.Status.PENDING_REVIEW
-    evaluation.save(update_fields=["status"])
+    evaluation.status, evaluation.auto_result = QualityEvaluation.Status.PENDING_REVIEW, overall
+    evaluation.save(update_fields=["status", "auto_result"])
     return evaluation
 
 

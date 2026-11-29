@@ -215,6 +215,7 @@ class ReceiptInputSerializer(serializers.Serializer):
     packaging_ok = serializers.BooleanField(required=False, default=True)
     discrepancies = serializers.CharField(required=False, allow_blank=True, default="")
     notes = serializers.CharField(required=False, allow_blank=True, default="")
+    over_receipt_justification = serializers.CharField(required=False, allow_blank=True, default="")
     items = ReceiptItemInputSerializer(many=True, allow_empty=False)
 
 

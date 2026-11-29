@@ -18,6 +18,7 @@ import Lots from "./pages/Lots";
 import Movements from "./pages/Movements";
 import Products from "./pages/Products";
 import { PurchaseOrders, PurchaseRequests } from "./pages/Purchasing";
+import Quotations from "./pages/Quotations";
 import Quality from "./pages/Quality";
 import Receipts from "./pages/Receipts";
 import Reports from "./pages/Reports";
@@ -32,7 +33,7 @@ const PAGES: Record<string, React.ComponentType> = {
   "/": Dashboard, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
   "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers, "/ubicaciones": Locations,
   "/secciones": Sections, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
-  "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": PurchaseRequests, "/ordenes": PurchaseOrders,
+  "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": PurchaseRequests, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,
   "/estadisticas": Stats, "/informes": Reports, "/importar": ImportPage, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
 };
 

@@ -243,3 +243,46 @@ class SectionEmailedAlert(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["section", "dedupe_key"], name="uniq_section_emailed_alert")]
+
+
+class Attachment(models.Model):
+    """Archivo adjunto a un registro (factura, guía, certificado de análisis, ficha técnica, imagen…).
+    Se descarga solo a través de la API, que verifica el permiso sobre el registro."""
+
+    class Entity(models.TextChoices):
+        PRODUCT = "product", "Producto"
+        LOT = "lot", "Lote"
+        RECEIPT = "receipt", "Ingreso"
+        PURCHASE_ORDER = "purchase_order", "Orden de compra"
+        SUPPLIER = "supplier", "Proveedor"
+        QUOTATION = "quotation", "Cotización"
+        EVALUATION = "evaluation", "Evaluación de lote"
+
+    class Kind(models.TextChoices):
+        INVOICE = "invoice", "Factura"
+        DELIVERY_NOTE = "delivery_note", "Guía de despacho"
+        COA = "coa", "Certificado de análisis"
+        DATASHEET = "datasheet", "Ficha técnica / inserto"
+        SDS = "sds", "Hoja de seguridad"
+        IMAGE = "image", "Imagen"
+        QUOTE = "quote", "Cotización"
+        OTHER = "other", "Otro"
+
+    entity = models.CharField(max_length=20, choices=Entity.choices)
+    object_id = models.PositiveIntegerField()
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.OTHER)
+    file = models.FileField(upload_to="adjuntos/%Y/%m/")
+    original_name = models.CharField(max_length=200)
+    content_type = models.CharField(max_length=100)
+    size = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64)
+    notes = models.CharField(max_length=200, blank=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+        indexes = [models.Index(fields=["entity", "object_id"])]
+
+    def __str__(self):
+        return self.original_name
