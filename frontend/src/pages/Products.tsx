@@ -7,6 +7,30 @@ import { ActiveBadge, StateBadge } from "../ui";
 const CRIT = [{ value: "low", label: "Baja" }, { value: "medium", label: "Media" }, { value: "high", label: "Alta" }, { value: "critical", label: "Crítica" }];
 const CUR = ["CLP", "USD", "EUR"].map((c) => ({ value: c, label: c }));
 
+function Conversions({ value, onChange, baseUnit }: { value: any[] | undefined; onChange: (v: any[]) => void; baseUnit: string }) {
+  const units = useOptions("units");
+  const rows = value ?? [];
+  const base = units.find((u: any) => String(u.id) === String(baseUnit));
+  const set = (i: number, patch: any) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div className="space-y-2 rounded-md border border-slate-300 p-2 dark:border-slate-700">
+      {rows.map((r, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+          <span>1</span>
+          <select className="input w-auto" aria-label="Unidad alternativa" value={r.unit ?? ""} onChange={(e) => set(i, { unit: e.target.value })}>
+            <option value="">— Unidad —</option>{units.filter((u: any) => String(u.id) !== String(baseUnit)).map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+          <span>=</span>
+          <input type="number" min="0.0001" step="any" className="input w-28" aria-label="Factor" value={r.factor ?? ""} onChange={(e) => set(i, { factor: e.target.value })} />
+          <span>{base?.name ?? "unidades base"}</span>
+          <button type="button" className="text-red-700 hover:underline" onClick={() => onChange(rows.filter((_, j) => j !== i))}>Quitar</button>
+        </div>
+      ))}
+      <button type="button" className="text-sm text-primary hover:underline" onClick={() => onChange([...rows, { unit: "", factor: "" }])}>+ Agregar unidad alternativa</button>
+    </div>
+  );
+}
+
 export default function Products() {
   const { can } = useAuth();
   const prices = can("products.view_prices");
@@ -27,6 +51,7 @@ export default function Products() {
     { group: "Presentación y stock", name: "presentation", label: "Presentación comercial" },
     { group: "Presentación y stock", name: "units_per_package", label: "Unidades por caja o kit", type: "number", step: "1" },
     { group: "Presentación y stock", name: "tests_per_kit", label: "Determinaciones por kit", type: "number", step: "1" },
+    { group: "Presentación y stock", name: "conversions", label: "Unidades alternativas (para ingresar o consumir por caja, pack, etc.)", type: "custom", render: (v, set, all) => <Conversions value={v} onChange={set} baseUnit={all.unit} /> },
     { group: "Presentación y stock", name: "min_stock", label: "Stock mínimo", type: "number", default: "0", required: true },
     { group: "Presentación y stock", name: "max_stock", label: "Stock máximo", type: "number" },
     { group: "Presentación y stock", name: "reorder_point", label: "Punto de reposición", type: "number" },
@@ -42,6 +67,7 @@ export default function Products() {
     { group: "Almacenamiento y estabilidad", name: "temp_max", label: "Temperatura máxima (°C)", type: "number" },
     { group: "Almacenamiento y estabilidad", name: "stability_after_opening_days", label: "Estabilidad tras apertura (días)", type: "number", step: "1" },
     { group: "Almacenamiento y estabilidad", name: "stability_after_reconstitution_days", label: "Estabilidad tras reconstitución (días)", type: "number", step: "1" },
+    { group: "Almacenamiento y estabilidad", name: "expiry_alert_days", label: "Anticipación de alerta de vencimiento (días)", type: "number", step: "1", hint: "Vacío: la de la categoría, la sección o la configuración general." },
     { group: "Almacenamiento y estabilidad", name: "has_expiry", label: "Controla fecha de vencimiento", type: "checkbox", default: true },
     { group: "Almacenamiento y estabilidad", name: "requires_quarantine", label: "Ingresa en cuarentena hasta su liberación", type: "checkbox" },
     { group: "Asociaciones", name: "sections", label: "Secciones autorizadas (vacío = todas)", type: "multiselect", resource: "sections" },

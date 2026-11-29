@@ -261,6 +261,7 @@ class Transfer(models.Model):
         RECEIVED = "received", "Recibida"
         REJECTED = "rejected", "Rechazada"
         CANCELLED = "cancelled", "Cancelada"
+        RETURNED = "returned", "Devuelta al origen"
 
     number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     origin_section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="transfers_out")
@@ -472,3 +473,64 @@ class QualityEvaluation(models.Model):
 
     def __str__(self):
         return self.number or f"Evaluación {self.pk}"
+
+
+class CountSchedule(models.Model):
+    """Conteo cíclico programado: crea automáticamente un inventario físico cada `interval_days` días."""
+
+    name = models.CharField("nombre", max_length=150)
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="count_schedules")
+    location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.PROTECT)
+    category = models.ForeignKey("catalog.Category", null=True, blank=True, on_delete=models.PROTECT)
+    blind = models.BooleanField("conteo ciego", default=True)
+    interval_days = models.PositiveIntegerField("cada (días)", default=30)
+    next_date = models.DateField("próximo conteo")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_inventory = models.ForeignKey(PhysicalInventory, null=True, blank=True, on_delete=models.SET_NULL,
+                                       related_name="+")
+
+    class Meta:
+        ordering = ["next_date", "name"]
+        constraints = [models.CheckConstraint(condition=models.Q(interval_days__gte=1), name="count_schedule_interval_gte_1")]
+
+    def __str__(self):
+        return self.name
+
+
+class LabelTemplate(models.Model):
+    """Plantilla de etiqueta editable: tamaño, códigos y datos impresos."""
+
+    class Kind(models.TextChoices):
+        LOT = "lot", "Lote"
+        LOCATION = "location", "Ubicación"
+
+    LOT_FIELDS = [("lot_number", "Lote"), ("expiry", "Vencimiento"), ("catalog_number", "Referencia"),
+                  ("internal_code", "Código interno del producto"), ("manufacturer", "Fabricante"),
+                  ("received", "Fecha de recepción"), ("opened", "Fecha de apertura"),
+                  ("quality", "Estado de calidad"), ("storage", "Condición de almacenamiento"),
+                  ("supplier", "Proveedor"), ("regulatory", "Clasificación regulatoria")]
+    LOCATION_FIELDS = [("section", "Sección"), ("type", "Tipo"), ("temperature", "Rango de temperatura"),
+                       ("parent", "Ubicación superior")]
+
+    name = models.CharField("nombre", max_length=100)
+    kind = models.CharField("tipo", max_length=10, choices=Kind.choices, default=Kind.LOT)
+    width_mm = models.DecimalField("ancho (mm)", max_digits=5, decimal_places=1, default=50)
+    height_mm = models.DecimalField("alto (mm)", max_digits=5, decimal_places=1, default=25)
+    sheet = models.BooleanField("hoja A4", default=False)
+    show_qr = models.BooleanField("código QR", default=True)
+    show_barcode = models.BooleanField("código de barras lineal", default=True)
+    fields = models.JSONField("datos impresos", default=list)
+    font_size = models.DecimalField("tamaño de letra (pt)", max_digits=4, decimal_places=1, null=True, blank=True,
+                                    help_text="Vacío: se ajusta al alto de la etiqueta.")
+    header = models.CharField("texto superior", max_length=60, blank=True,
+                              help_text="Opcional, p. ej. el nombre del laboratorio.")
+    is_default = models.BooleanField("predeterminada", default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["kind", "name"]
+
+    def __str__(self):
+        return self.name

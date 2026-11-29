@@ -8,7 +8,7 @@ import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, Sta
 
 const STATUS: Record<string, [string, string]> = {
   requested: ["pending", "Solicitada"], approved: ["approved", "Aprobada"], in_transit: ["pending", "En tránsito"],
-  received: ["available", "Recibida"], rejected: ["rejected", "Rechazada"], cancelled: ["inactive", "Cancelada"],
+  received: ["available", "Recibida"], rejected: ["rejected", "Rechazada"], cancelled: ["inactive", "Cancelada"], returned: ["warning", "Devuelta al origen"],
 };
 export const TransferBadge = ({ status }: { status: string }) => <StateBadge state={STATUS[status][0]} label={STATUS[status][1]} />;
 
@@ -97,6 +97,7 @@ function Detail({ t, onClose, onDone }: { t: any; onClose: () => void; onDone: (
               <option value="">— Ubicación —</option>{locations.filter((l: any) => l.id !== i.origin_location).map((l: any) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
             </select>) : i.dest_code ?? "Se define al recibir") },
         ]} />
+        {t.status === "in_transit" && can("transfers.execute") && <Field label="Motivo (obligatorio para devolver al origen)"><input name="return_notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej.: llegó sin cadena de frío" /></Field>}
         {open && (can("transfers.approve") || can("transfers.request")) && <Field label="Motivo (obligatorio para rechazar)"><input name="notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>}
         <ErrorNote>{error}</ErrorNote>
         <div className="flex flex-wrap justify-end gap-2">
@@ -105,6 +106,7 @@ function Detail({ t, onClose, onDone }: { t: any; onClose: () => void; onDone: (
           {t.status === "requested" && can("transfers.approve") && <Button variant="danger" onClick={() => act("reject", { notes }, "Transferencia rechazada.")}>Rechazar</Button>}
           {t.status === "requested" && can("transfers.approve") && <Button onClick={() => act("approve", {}, "Transferencia aprobada.")}>Aprobar</Button>}
           {t.status === "approved" && can("transfers.execute") && <Button onClick={() => act("dispatch", {}, "Despachada: el stock salió del origen y está en tránsito.")}>Despachar</Button>}
+          {t.status === "in_transit" && can("transfers.execute") && <Button variant="secondary" onClick={() => act("return", { notes }, "Transferencia devuelta: el stock volvió a las ubicaciones de origen.")}>Devolver al origen</Button>}
           {t.status === "in_transit" && can("transfers.execute") && <Button onClick={() => act("receive", { destinations: dest }, "Transferencia recibida.")}>Confirmar recepción</Button>}
         </div>
       </div>

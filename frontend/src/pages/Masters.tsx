@@ -19,6 +19,7 @@ export function Sections() {
         { name: "parent", label: "Sección superior", type: "select", resource: "sections" },
         { name: "cost_center", label: "Centro de costos" },
         { name: "responsibles", label: "Responsables", type: "multiselect", resource: "users", optionLabel: (u) => u.username },
+        { name: "expiry_alert_days", label: "Anticipación de alerta de vencimiento (días)", type: "number", step: "1", hint: "Vacío: la de la configuración general. El producto y la categoría tienen prioridad." },
         { name: "alert_emails", label: "Correos de alerta del grupo", hint: "Opcional. Reciben las alertas de esta sección (p. ej. biologia.molecular@institucion.cl). Separe con comas." },
         ACTIVE_FIELD,
       ]} />

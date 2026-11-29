@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Category, Product, Supplier, UnitOfMeasure
+from .models import Category, Product, ProductUnit, Supplier, UnitOfMeasure
 
 PRICE_FIELDS = ("reference_price",)
 
@@ -10,7 +10,7 @@ class CategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Category
-        fields = ["id", "name", "parent", "full_name", "is_active"]
+        fields = ["id", "name", "parent", "full_name", "expiry_alert_days", "is_active"]
 
 
 class UnitSerializer(serializers.ModelSerializer):
@@ -25,11 +25,25 @@ class SupplierSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class ProductUnitSerializer(serializers.ModelSerializer):
+    unit_name = serializers.CharField(source="unit.name", read_only=True)
+
+    class Meta:
+        model = ProductUnit
+        fields = ["unit", "unit_name", "factor"]
+
+    def validate_factor(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("El factor debe ser mayor que cero.")
+        return value
+
+
 class ProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.__str__", read_only=True, default=None)
     unit_name = serializers.CharField(source="unit.name", read_only=True)
     stock_total = serializers.DecimalField(max_digits=16, decimal_places=3, read_only=True, default=None)
     suppliers = serializers.PrimaryKeyRelatedField(many=True, queryset=Supplier.objects.all(), required=False)
+    conversions = ProductUnitSerializer(many=True, required=False)
 
     class Meta:
         model = Product
@@ -53,18 +67,30 @@ class ProductSerializer(serializers.ModelSerializer):
                 attrs.pop(f, None)
         return attrs
 
-    def _save_suppliers(self, product, suppliers):
+    def validate_conversions(self, value):
+        units = [c["unit"].pk for c in value]
+        if len(units) != len(set(units)):
+            raise serializers.ValidationError("Cada unidad alternativa puede definirse una sola vez.")
+        return value
+
+    def _save_related(self, product, suppliers, conversions):
         if suppliers is not None:
             product.suppliers.set(suppliers)
+        if conversions is not None:
+            product.conversions.exclude(unit__in=[c["unit"] for c in conversions]).delete()
+            for c in conversions:
+                if c["unit"].pk == product.unit_id:
+                    raise serializers.ValidationError({"conversions": "La unidad base no puede ser una unidad alternativa."})
+                ProductUnit.objects.update_or_create(product=product, unit=c["unit"], defaults={"factor": c["factor"]})
 
     def create(self, validated):
-        suppliers = validated.pop("suppliers", None)
+        suppliers, conversions = validated.pop("suppliers", None), validated.pop("conversions", None)
         product = super().create(validated)
-        self._save_suppliers(product, suppliers)
+        self._save_related(product, suppliers, conversions)
         return product
 
     def update(self, instance, validated):
-        suppliers = validated.pop("suppliers", None)
+        suppliers, conversions = validated.pop("suppliers", None), validated.pop("conversions", None)
         product = super().update(instance, validated)
-        self._save_suppliers(product, suppliers)
+        self._save_related(product, suppliers, conversions)
         return product

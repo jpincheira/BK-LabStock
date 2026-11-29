@@ -3,7 +3,7 @@ import { History, Pencil, Printer, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { api, fmtDate, fmtDateTime, fmtQty } from "../api";
 import { useAuth } from "../auth";
-import { useFilters, useList } from "../hooks";
+import { useFilters, useList, useOptions } from "../hooks";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, StateBadge, stockState, useToast } from "../ui";
 
 function Trace({ lot, onClose }: { lot: any; onClose: () => void }) {
@@ -50,8 +50,10 @@ export default function Lots() {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
   const [labels, setLabels] = useState<any>(null);
+  const templates = useOptions("label-templates", { kind: "lot", is_active: true });
+  const fromTemplate = (t: any) => ({ width: String(Number(t.width_mm)), height: String(Number(t.height_mm)), copies: "1", sheet: t.sheet, template: String(t.id) });
   const printLabels = () => {
-    const q = new URLSearchParams({ lots: selected.join(","), width: labels.width, height: labels.height, copies: labels.copies, ...(labels.sheet ? { sheet: "1" } : {}) });
+    const q = new URLSearchParams({ lots: selected.join(","), width: labels.width, height: labels.height, copies: labels.copies, sheet: labels.sheet ? "1" : "0", ...(labels.template ? { template: labels.template } : {}) });
     window.open(`/api/labels/?${q}`, "_blank", "noopener");
     setLabels(null);
   };
@@ -75,7 +77,7 @@ export default function Lots() {
   return (
     <div>
       <PageHeader title="Lotes y vencimientos" subtitle="Estado de calidad, vencimiento efectivo y trazabilidad de cada lote.">
-        <Button variant="secondary" disabled={!selected.length} onClick={() => setLabels({ width: "50", height: "25", copies: "1", sheet: false })}><Printer size={16} />Etiquetas ({selected.length})</Button>
+        <Button variant="secondary" disabled={!selected.length} onClick={() => { const t = templates.find((x: any) => x.is_default); setLabels(t ? fromTemplate(t) : { width: "50", height: "25", copies: "1", sheet: false, template: "" }); }}><Printer size={16} />Etiquetas ({selected.length})</Button>
       </PageHeader>
       <div className="mb-3 flex flex-wrap gap-2">
         <input className="input max-w-xs" placeholder="Lote, código interno o producto" value={f.search} onChange={(e) => setF({ search: e.target.value })} aria-label="Buscar" />
@@ -112,7 +114,8 @@ export default function Lots() {
       {labels && (
         <Modal title={`Imprimir ${selected.length} etiqueta(s)`} onClose={() => setLabels(null)}>
           <div className="space-y-3">
-            <p className="text-sm text-slate-600 dark:text-slate-400">Cada etiqueta incluye producto, lote, vencimiento, código QR y código de barras con el identificador interno del lote.</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">Cada etiqueta incluye el producto y el identificador interno del lote en QR y código de barras; los demás datos dependen de la plantilla (Listas y catálogos → Plantillas de etiqueta).</p>
+            <Field label="Plantilla"><select name="label_template" className="input" value={labels.template} onChange={(e) => { const t = templates.find((x: any) => String(x.id) === e.target.value); setLabels(t ? fromTemplate(t) : { ...labels, template: "" }); }}><option value="">Estándar (lote, vencimiento, referencia, apertura)</option>{templates.map((t: any) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
             <div className="grid grid-cols-3 gap-3">
               <Field label="Ancho (mm)"><input type="number" min="20" max="150" className="input" value={labels.width} onChange={(e) => setLabels({ ...labels, width: e.target.value })} /></Field>
               <Field label="Alto (mm)"><input type="number" min="12" max="150" className="input" value={labels.height} onChange={(e) => setLabels({ ...labels, height: e.target.value })} /></Field>

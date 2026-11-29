@@ -6,7 +6,7 @@ import { useAuth } from "../auth";
 import { useFilters, useList, useOptions } from "../hooks";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, useToast } from "../ui";
 
-const emptyItem = () => ({ key: Math.random(), product: "", location: "", lot_number: "", expiry_date: "", quantity: "", unit_price: "" });
+const emptyItem = () => ({ key: Math.random(), product: "", location: "", lot_number: "", expiry_date: "", quantity: "", unit_price: "", unit: "" });
 const today = () => new Date().toLocaleDateString("sv-SE");
 
 function ReceiptForm({ onClose }: { onClose: () => void }) {
@@ -36,7 +36,7 @@ function ReceiptForm({ onClose }: { onClose: () => void }) {
     try {
       const body = {
         ...h, supplier: h.supplier || null, purchase_order: h.purchase_order || null, reception_temperature: h.reception_temperature === "" ? null : h.reception_temperature,
-        items: items.map(({ key, ...i }) => { void key; return { ...i, expiry_date: i.expiry_date || null, unit_price: i.unit_price === "" ? null : i.unit_price }; }),
+        items: items.map(({ key, ...i }) => { void key; return { ...i, unit: i.unit || null, expiry_date: i.expiry_date || null, unit_price: i.unit_price === "" ? null : i.unit_price }; }),
       };
       const r = await api("/receipts/", { method: "POST", body });
       toast("ok", `Ingreso ${r.number} registrado.`);
@@ -93,6 +93,14 @@ function ReceiptForm({ onClose }: { onClose: () => void }) {
                     ? <input type="number" min="0" step="any" className="input md:col-span-1" placeholder="Precio" aria-label="Precio unitario" value={it.unit_price} onChange={(e) => setItem(i, { unit_price: e.target.value })} />
                     : <span className="md:col-span-1" />}
                   <button type="button" aria-label="Quitar fila" disabled={items.length === 1} onClick={() => setItems((xs) => xs.filter((_, j) => j !== i))} className="justify-self-end rounded p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800 md:col-span-1"><Trash2 size={16} /></button>
+                  {p?.conversions?.length > 0 && (
+                    <label className="col-span-full flex flex-wrap items-center gap-2 text-xs">Cantidad expresada en
+                      <select className="input w-auto py-1 text-xs" aria-label="Unidad de la cantidad" value={it.unit} onChange={(e) => setItem(i, { unit: e.target.value })}>
+                        <option value="">{p.unit_name} (unidad base)</option>{p.conversions.map((c: any) => <option key={c.unit} value={c.unit}>{c.unit_name} (× {fmtQty(c.factor)})</option>)}
+                      </select>
+                      {it.unit && it.quantity && <span className="text-slate-500">= {fmtQty(Number(it.quantity) * Number(p.conversions.find((c: any) => String(c.unit) === it.unit)?.factor ?? 1))} {p.unit_name}{can("products.view_prices") && " · el precio se entiende por la unidad elegida"}</span>}
+                    </label>
+                  )}
                   {p?.requires_quarantine && <p className="col-span-full text-xs text-blue-700 dark:text-blue-300">Este producto ingresará en cuarentena hasta su liberación.</p>}
                 </div>
               );

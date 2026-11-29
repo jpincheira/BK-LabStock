@@ -43,15 +43,50 @@ function ExitReasons() {
   );
 }
 
+function LabelFields({ value, onChange, kind }: { value: string[] | undefined; onChange: (v: string[]) => void; kind: string }) {
+  const q = useQuery({ queryKey: ["label-fields"], queryFn: () => api("/label-templates/fields/") });
+  const opts: { value: string; label: string }[] = q.data?.[kind || "lot"] ?? [];
+  const list = (value ?? []).filter((v) => opts.some((o) => o.value === v));
+  return (
+    <div className="space-y-1 rounded-md border border-slate-300 p-2 text-sm dark:border-slate-700">
+      <p className="text-xs text-slate-500">Se imprimen en el orden en que se marcan, bajo el nombre del producto o de la ubicación.</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {opts.map((o) => (
+          <label key={o.value} className="flex items-center gap-1.5">
+            <input type="checkbox" checked={list.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...list, o.value] : list.filter((x) => x !== o.value))} />
+            {o.label}{list.includes(o.value) && <span className="text-xs text-slate-500">({list.indexOf(o.value) + 1})</span>}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Lists() {
   return (
     <div className="space-y-10">
       <CrudPage<any> title="Categorías" subtitle="Categorías y subcategorías de productos." resource="categories" managePerm="catalogs.manage" filterKey="categories" newLabel="Nueva categoría" extraFilters={activeFilter}
         columns={[{ header: "Categoría", cell: (r) => r.full_name }, { header: "Estado", cell: (r) => <ActiveBadge active={r.is_active} /> }]}
-        fields={[{ name: "name", label: "Nombre", required: true }, { name: "parent", label: "Categoría superior", type: "select", resource: "categories", optionLabel: (c) => c.full_name }, ACTIVE_FIELD]} />
+        fields={[{ name: "name", label: "Nombre", required: true }, { name: "parent", label: "Categoría superior", type: "select", resource: "categories", optionLabel: (c) => c.full_name }, { name: "expiry_alert_days", label: "Anticipación de alerta de vencimiento (días)", type: "number", step: "1", hint: "Vacío: hereda de la categoría superior o de la configuración." }, ACTIVE_FIELD]} />
       <CrudPage<any> title="Unidades de medida" resource="units" managePerm="catalogs.manage" filterKey="units" newLabel="Nueva unidad"
         columns={[{ header: "Código", cell: (r) => <span className="font-mono">{r.code}</span> }, { header: "Nombre", cell: (r) => r.name }, { header: "Estado", cell: (r) => <ActiveBadge active={r.is_active} /> }]}
         fields={[{ name: "code", label: "Código", required: true }, { name: "name", label: "Nombre", required: true }, ACTIVE_FIELD]} />
+      <CrudPage<any> title="Plantillas de etiqueta" subtitle="Tamaño, códigos y datos de las etiquetas de lotes y ubicaciones. La predeterminada se propone al imprimir." resource="label-templates" managePerm="catalogs.manage" filterKey="label-templates" newLabel="Nueva plantilla"
+        columns={[{ header: "Nombre", cell: (r) => <span>{r.name}{r.is_default && <span className="ml-2 text-xs text-primary">Predeterminada</span>}</span> }, { header: "Tipo", cell: (r) => r.kind_label }, { header: "Tamaño", cell: (r) => `${Number(r.width_mm)} × ${Number(r.height_mm)} mm${r.sheet ? " · hoja A4" : ""}` }, { header: "Estado", cell: (r) => <ActiveBadge active={r.is_active} /> }]}
+        fields={[
+          { name: "name", label: "Nombre", required: true },
+          { name: "kind", label: "Tipo", type: "select", options: [{ value: "lot", label: "Lote" }, { value: "location", label: "Ubicación" }], default: "lot", required: true },
+          { name: "width_mm", label: "Ancho (mm)", type: "number", default: "50", required: true },
+          { name: "height_mm", label: "Alto (mm)", type: "number", default: "25", required: true },
+          { name: "font_size", label: "Tamaño de letra (pt)", type: "number", hint: "Vacío: automático según el alto." },
+          { name: "header", label: "Texto superior", hint: "Opcional, p. ej. el nombre del laboratorio." },
+          { name: "fields", label: "Datos impresos", type: "custom", default: ["lot_number", "expiry"], render: (v, set, all) => <LabelFields value={v} onChange={set} kind={all.kind} /> },
+          { name: "show_qr", label: "Código QR", type: "checkbox", default: true },
+          { name: "show_barcode", label: "Código de barras lineal (si cabe)", type: "checkbox", default: true },
+          { name: "sheet", label: "Hoja A4 (impresora convencional)", type: "checkbox" },
+          { name: "is_default", label: "Predeterminada para su tipo", type: "checkbox" },
+          ACTIVE_FIELD,
+        ]} />
       <ExitReasons />
     </div>
   );

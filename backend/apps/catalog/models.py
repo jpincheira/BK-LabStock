@@ -6,6 +6,8 @@ CURRENCIES = [("CLP", "Peso chileno"), ("USD", "Dólar estadounidense"), ("EUR",
 class Category(models.Model):
     name = models.CharField(max_length=120)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
+    expiry_alert_days = models.PositiveIntegerField("anticipación de alerta de vencimiento (días)", null=True, blank=True,
+                                                    help_text="Vacío: hereda de la categoría superior o de la configuración.")
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -98,6 +100,8 @@ class Product(models.Model):
     criticality = models.CharField(max_length=10, choices=Criticality.choices, default=Criticality.MEDIUM)
     regulatory_class = models.CharField(max_length=3, choices=Regulatory.choices, default=Regulatory.NA)
     has_expiry = models.BooleanField("controla vencimiento", default=True)
+    expiry_alert_days = models.PositiveIntegerField("anticipación de alerta de vencimiento (días)", null=True, blank=True,
+                                                    help_text="Vacío: usa la de la categoría, la sección o la configuración.")
     requires_quarantine = models.BooleanField("ingresa en cuarentena hasta su liberación", default=False)
     notes = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
@@ -125,3 +129,36 @@ class ProductSupplier(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["product", "supplier"], name="uniq_product_supplier")]
+
+
+class ProductUnit(models.Model):
+    """Unidad alternativa de un producto: 1 `unit` equivale a `factor` unidades base del producto
+    (p. ej. 1 caja = 10 kits). Permite registrar ingresos y consumos en esa unidad."""
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="conversions")
+    unit = models.ForeignKey(UnitOfMeasure, on_delete=models.PROTECT, related_name="+")
+    factor = models.DecimalField(max_digits=14, decimal_places=4)
+
+    class Meta:
+        ordering = ["factor"]
+        constraints = [
+            models.UniqueConstraint(fields=["product", "unit"], name="uniq_product_unit"),
+            models.CheckConstraint(condition=models.Q(factor__gt=0), name="product_unit_factor_gt_0"),
+        ]
+
+    def __str__(self):
+        return f"1 {self.unit.name} = {self.factor.normalize():f} {self.product.unit.name}"
+
+
+def to_base_quantity(product, unit, quantity):
+    """Convierte `quantity` expresada en `unit` a la unidad base del producto. Devuelve (cantidad, factor)."""
+    from decimal import Decimal
+
+    from apps.core.exceptions import BusinessError
+
+    if unit is None or unit.pk == product.unit_id:
+        return Decimal(quantity), Decimal(1)
+    conv = ProductUnit.objects.filter(product=product, unit=unit).first()
+    if conv is None:
+        raise BusinessError(f"{product.name} no tiene definida la unidad «{unit.name}».")
+    return (Decimal(quantity) * conv.factor).quantize(Decimal("0.001")), conv.factor

@@ -124,8 +124,9 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
         if p.get("state") == "expired":
             qs = qs.filter(lot__expiry_date__lt=today)
         elif p.get("state") == "expiring":
-            days = int(SystemSetting.get("expiry_alert_days"))
-            qs = qs.filter(lot__expiry_date__gte=today, lot__expiry_date__lte=today + datetime.timedelta(days=days))
+            from .alerts import AlertDays
+
+            qs = AlertDays().filter_expiring(qs, today)
         elif p.get("state") == "blocked":
             qs = qs.exclude(lot__quality_status=Lot.Quality.APPROVED)
         return qs
@@ -268,8 +269,9 @@ class DashboardView(APIView):
                if 0 < stock.get(p["id"], 0) < p["min_stock"]]
 
         expired = balances.filter(lot__expiry_date__lt=today)
-        expiring = balances.filter(lot__expiry_date__gte=today,
-                                   lot__expiry_date__lte=today + datetime.timedelta(days=alert_days))
+        from .alerts import AlertDays
+
+        expiring = AlertDays().filter_expiring(balances, today)
         month_start = today.replace(day=1)
         month = movements.filter(created_at__date__gte=month_start)
         ins = month.filter(quantity__gt=0).aggregate(t=Sum("quantity"))["t"] or 0

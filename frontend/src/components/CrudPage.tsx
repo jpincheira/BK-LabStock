@@ -9,7 +9,9 @@ import { Button, Column, DataTable, ErrorNote, Field, Modal, PageHeader, Paginat
 export interface FieldDef {
   name: string;
   label: string;
-  type?: "text" | "number" | "textarea" | "select" | "multiselect" | "checkbox" | "date" | "password" | "email" | "color";
+  type?: "text" | "number" | "textarea" | "select" | "multiselect" | "checkbox" | "date" | "password" | "email" | "color" | "custom";
+  /** Para type "custom": editor propio del valor. */
+  render?: (value: any, onChange: (v: any) => void, values: Record<string, any>) => ReactNode;
   required?: boolean;
   hint?: string;
   options?: { value: string; label: string }[];
@@ -44,7 +46,7 @@ export function FormFields({ fields, values, onChange, editing }: { fields: Fiel
             {fields.filter((f) => (f.group ?? "") === g && !(f.createOnly && editing)).map((f) => {
               const v = values[f.name];
               const common = { required: f.required, name: f.name };
-              const wide = f.full || f.type === "textarea" || f.type === "multiselect";
+              const wide = f.full || f.type === "textarea" || f.type === "multiselect" || f.type === "custom";
               if (f.type === "checkbox")
                 return (
                   <label key={f.name} className="flex items-center gap-2 self-end py-2 text-sm">
@@ -54,7 +56,7 @@ export function FormFields({ fields, values, onChange, editing }: { fields: Fiel
                 );
               return (
                 <Field key={f.name} label={f.label} required={f.required} hint={f.hint} className={wide ? "sm:col-span-2" : ""}>
-                  {f.type === "textarea" ? (
+                  {f.type === "custom" ? f.render!(v, (val) => onChange(f.name, val), values) : f.type === "textarea" ? (
                     <textarea {...common} className="input" rows={2} value={v ?? ""} onChange={(e) => onChange(f.name, e.target.value)} />
                   ) : f.type === "select" ? (
                     <RemoteOptions f={f}>{(opts) => (
@@ -99,6 +101,7 @@ export function cleanValues(fields: FieldDef[], values: Record<string, any>, edi
     if (f.createOnly && editing) continue;
     let v = values[f.name];
     if (f.type === "password" && !v) continue;
+    if (f.type === "custom" && v === undefined) continue;
     if (["number", "date", "select"].includes(f.type ?? "") && (v === "" || v === undefined)) v = null;
     if (f.type === "multiselect") v = v ?? [];
     if (v === undefined) v = f.type === "checkbox" ? false : "";

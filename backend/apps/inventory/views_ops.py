@@ -69,7 +69,8 @@ class TransferViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = TransferSerializer
     perm_map = {"list": "transfers.view", "retrieve": "transfers.view", "create": "transfers.request",
                 "approve": "transfers.approve", "reject": "transfers.approve", "cancel": "transfers.request",
-                "dispatch_items": "transfers.execute", "receive": "transfers.execute"}
+                "dispatch_items": "transfers.execute", "receive": "transfers.execute",
+                "return_items": "transfers.execute"}
     filterset_fields = ["status", "origin_section", "dest_section"]
     search_fields = ["number", "items__lot__lot_number", "items__product__name"]
 
@@ -119,6 +120,11 @@ class TransferViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
             raise BusinessError("Ubicación de destino no válida.")
         return self._done(ops.receive_transfer(transfer=self.get_object(), user=request.user,
                                                destinations=destinations), "received")
+
+    @action(detail=True, methods=["post"], url_path="return")
+    def return_items(self, request, pk=None):
+        return self._done(ops.return_transfer(transfer=self.get_object(), user=request.user,
+                                              notes=str(request.data.get("notes", ""))), "returned")
 
 
 # --------------------------------------------------------------------------- inventario físico
@@ -395,9 +401,17 @@ class LabelView(APIView):
     perm_map = {"GET": "inventory.view"}
 
     def get(self, request):
+        from .models import LabelTemplate
+
         p = request.query_params
         try:
-            width, height = float(p.get("width", 50)), float(p.get("height", 25))
+            tpl = {t.kind: t for t in LabelTemplate.objects.filter(is_active=True, pk=int(p["template"]))} \
+                if p.get("template") else {}
+            if not tpl:
+                tpl = {t.kind: t for t in LabelTemplate.objects.filter(is_active=True, is_default=True)}
+            ref = next(iter(tpl.values()), None)
+            width = float(p.get("width") or (ref.width_mm if ref else 50))
+            height = float(p.get("height") or (ref.height_mm if ref else 25))
             copies = int(p.get("copies", 1))
             lot_ids = [int(x) for x in p.get("lots", "").split(",") if x]
             loc_ids = [int(x) for x in p.get("locations", "").split(",") if x]
@@ -407,16 +421,21 @@ class LabelView(APIView):
             raise BusinessError("Tamaño (20–150 × 12–150 mm) o número de copias (1–50) fuera de rango.")
         user = request.user
         ids = user.section_ids()
-        lots = Lot.objects.filter(pk__in=lot_ids).select_related("product")
+        lots = Lot.objects.filter(pk__in=lot_ids).select_related("product", "supplier")
         if ids is not None:
             lots = lots.filter(balances__section_id__in=ids).distinct()
-        locations = scoped(Location.objects.filter(pk__in=loc_ids).select_related("section"), user)
-        data = [labels.lot_label_data(lot) for lot in lots] + [labels.location_label_data(loc) for loc in locations]
+        locations = scoped(Location.objects.filter(pk__in=loc_ids).select_related("section", "parent"), user)
+        lot_tpl, loc_tpl = tpl.get("lot"), tpl.get("location")
+        data = [labels.lot_label_data(lot, lot_tpl.fields if lot_tpl else None) for lot in lots] + \
+               [labels.location_label_data(loc, loc_tpl.fields if loc_tpl else None) for loc in locations]
         if not data:
             raise BusinessError("No hay etiquetas para generar.")
         if len(data) * copies > 500:
             raise BusinessError("Máximo 500 etiquetas por documento.")
-        pdf = labels.render(data, width_mm=width, height_mm=height, copies=copies, sheet=p.get("sheet") == "1")
+        style = {"show_qr": ref.show_qr, "show_barcode": ref.show_barcode, "font_size": ref.font_size,
+                 "header": ref.header} if ref else None
+        sheet = p.get("sheet") == "1" if "sheet" in p else bool(ref and ref.sheet)
+        pdf = labels.render(data, width_mm=width, height_mm=height, copies=copies, sheet=sheet, style=style)
         audit("labels_printed", request=request, entity="label", detail=f"{len(data) * copies} etiqueta(s)")
         response = HttpResponse(pdf, content_type="application/pdf")
         response["Content-Disposition"] = 'inline; filename="etiquetas.pdf"'
@@ -523,3 +542,117 @@ class QualityEvaluationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin,
         response = HttpResponse(data, content_type="application/pdf")
         response["Content-Disposition"] = f'inline; filename="{e.number}.pdf"'
         return response
+
+
+class CountScheduleSerializer(serializers.ModelSerializer):
+    section_name = serializers.CharField(source="section.name", read_only=True)
+    location_code = serializers.CharField(source="location.code", read_only=True, default=None)
+    category_name = serializers.CharField(source="category.__str__", read_only=True, default=None)
+    last_inventory_number = serializers.CharField(source="last_inventory.number", read_only=True, default=None)
+    last_inventory_status = serializers.CharField(source="last_inventory.get_status_display", read_only=True, default=None)
+
+    class Meta:
+        from .models import CountSchedule
+
+        model = CountSchedule
+        fields = ["id", "name", "section", "section_name", "location", "location_code", "category", "category_name",
+                  "blind", "interval_days", "next_date", "is_active", "last_inventory", "last_inventory_number",
+                  "last_inventory_status", "created_at"]
+        read_only_fields = ["last_inventory", "created_at"]
+
+    def validate(self, attrs):
+        section = attrs.get("section") or getattr(self.instance, "section", None)
+        location = attrs.get("location", getattr(self.instance, "location", None))
+        if location is not None and location.section_id != section.id:
+            raise serializers.ValidationError({"location": "La ubicación no pertenece a la sección."})
+        allowed = self.context["request"].user.section_ids()
+        if allowed is not None and section.id not in allowed:
+            raise serializers.ValidationError({"section": "No tiene acceso a esta sección."})
+        return attrs
+
+
+class CountScheduleViewSet(viewsets.ModelViewSet):
+    serializer_class = CountScheduleSerializer
+    perm_map = {"list": "counts.view", "retrieve": "counts.view", "create": "counts.approve",
+                "update": "counts.approve", "partial_update": "counts.approve", "destroy": "counts.approve"}
+
+    def get_queryset(self):
+        from .models import CountSchedule
+
+        return scoped(CountSchedule.objects.select_related("section", "location", "category", "last_inventory"),
+                      self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+        audit("create", request=self.request, obj=serializer.instance, entity="countschedule")
+
+    def perform_update(self, serializer):
+        serializer.save()
+        audit("update", request=self.request, obj=serializer.instance, entity="countschedule")
+
+    def perform_destroy(self, instance):
+        audit("delete", request=self.request, obj=instance, entity="countschedule", detail=instance.name)
+        instance.delete()
+
+
+class LabelTemplateSerializer(serializers.ModelSerializer):
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+
+    class Meta:
+        from .models import LabelTemplate
+
+        model = LabelTemplate
+        fields = ["id", "name", "kind", "kind_label", "width_mm", "height_mm", "sheet", "show_qr", "show_barcode",
+                  "fields", "font_size", "header", "is_default", "is_active"]
+
+    def validate(self, attrs):
+        from .models import LabelTemplate
+
+        kind = attrs.get("kind") or getattr(self.instance, "kind", "lot")
+        allowed = {k for k, _ in (LabelTemplate.LOT_FIELDS if kind == "lot" else LabelTemplate.LOCATION_FIELDS)}
+        fields = attrs.get("fields", getattr(self.instance, "fields", []))
+        if not isinstance(fields, list) or any(f not in allowed for f in fields):
+            raise serializers.ValidationError({"fields": "Datos no válidos para este tipo de etiqueta."})
+        w, h = attrs.get("width_mm", getattr(self.instance, "width_mm", 50)), attrs.get("height_mm", getattr(self.instance, "height_mm", 25))
+        if not (20 <= w <= 150 and 12 <= h <= 150):
+            raise serializers.ValidationError("Tamaño fuera de rango (20–150 × 12–150 mm).")
+        font = attrs.get("font_size")
+        if font is not None and not (4 <= font <= 24):
+            raise serializers.ValidationError({"font_size": "Entre 4 y 24 pt."})
+        return attrs
+
+
+class LabelTemplateViewSet(viewsets.ModelViewSet):
+    serializer_class = LabelTemplateSerializer
+    perm_map = {"list": "inventory.view", "retrieve": "inventory.view", "create": "catalogs.manage",
+                "update": "catalogs.manage", "partial_update": "catalogs.manage", "destroy": "catalogs.manage",
+                "fields_catalog": "inventory.view"}
+    filterset_fields = ["kind", "is_active"]
+
+    def get_queryset(self):
+        from .models import LabelTemplate
+
+        return LabelTemplate.objects.all()
+
+    def _default(self, obj):
+        if obj.is_default:
+            type(obj).objects.filter(kind=obj.kind, is_default=True).exclude(pk=obj.pk).update(is_default=False)
+
+    def perform_create(self, serializer):
+        self._default(serializer.save())
+        audit("create", request=self.request, obj=serializer.instance, entity="labeltemplate")
+
+    def perform_update(self, serializer):
+        self._default(serializer.save())
+        audit("update", request=self.request, obj=serializer.instance, entity="labeltemplate")
+
+    def perform_destroy(self, instance):
+        audit("delete", request=self.request, obj=instance, entity="labeltemplate", detail=instance.name)
+        instance.delete()
+
+    @action(detail=False, methods=["get"], url_path="fields")
+    def fields_catalog(self, request):
+        from .models import LabelTemplate
+
+        return Response({"lot": [{"value": k, "label": l} for k, l in LabelTemplate.LOT_FIELDS],
+                         "location": [{"value": k, "label": l} for k, l in LabelTemplate.LOCATION_FIELDS]})

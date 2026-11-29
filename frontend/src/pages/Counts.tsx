@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { FormEvent, useState } from "react";
-import { api, fmtDateTime, fmtQty } from "../api";
+import { api, fmtDate, fmtDateTime, fmtQty } from "../api";
 import { useAuth } from "../auth";
 import { useFilters, useList, useOptions } from "../hooks";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, StateBadge, useToast } from "../ui";
@@ -87,6 +87,62 @@ function CountSheet({ id, onClose }: { id: number; onClose: () => void }) {
   );
 }
 
+function Schedules() {
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const list = useList<any>("count-schedules");
+  const sections = useOptions("sections", { is_active: true });
+  const categories = useOptions("categories");
+  const [v, setV] = useState<any>(null);
+  const locations = useOptions("locations", { section: v?.section, is_active: true }, !!v?.section);
+  const [error, setError] = useState("");
+  const rows = list.data?.results ?? [];
+  const manage = can("counts.approve");
+  if (!rows.length && !manage) return null;
+  const save = async () => {
+    try {
+      const body = { ...v, location: v.location || null, category: v.category || null, interval_days: Number(v.interval_days) };
+      await api(v.id ? `/count-schedules/${v.id}/` : "/count-schedules/", { method: v.id ? "PATCH" : "POST", body });
+      toast("ok", "Programación guardada."); setV(null); qc.invalidateQueries({ queryKey: ["count-schedules"] });
+    } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <section className="mt-8">
+      <PageHeader title="Conteos cíclicos programados" subtitle="El sistema inicia el inventario en la fecha indicada y avisa a quienes cuentan. Si el anterior sigue abierto, espera a que se cierre.">
+        {manage && <Button variant="secondary" onClick={() => { setError(""); setV({ name: "", section: "", location: "", category: "", blind: true, interval_days: "30", next_date: new Date().toISOString().slice(0, 10), is_active: true }); }}><Plus size={16} />Programar conteo</Button>}
+      </PageHeader>
+      <DataTable rows={rows} loading={list.isLoading} rowKey={(r) => r.id} empty="No hay conteos programados." columns={[
+        { header: "Nombre", cell: (r) => r.name },
+        { header: "Alcance", cell: (r) => [r.section_name, r.location_code, r.category_name].filter(Boolean).join(" · ") },
+        { header: "Frecuencia", cell: (r) => `Cada ${r.interval_days} días` },
+        { header: "Próximo", cell: (r) => fmtDate(r.next_date) },
+        { header: "Último", cell: (r) => (r.last_inventory_number ? `${r.last_inventory_number} (${r.last_inventory_status})` : "—") },
+        { header: "Estado", cell: (r) => <StateBadge state={r.is_active ? "approved" : "inactive"} label={r.is_active ? "Activo" : "Pausado"} /> },
+        ...(manage ? [{ header: "", className: "text-right", cell: (r: any) => <Button variant="ghost" onClick={() => { setError(""); setV({ ...r, location: r.location ?? "", category: r.category ?? "" }); }}>Editar</Button> }] : []),
+      ]} />
+      {v && (
+        <Modal title={v.id ? "Editar conteo programado" : "Programar conteo cíclico"} onClose={() => setV(null)}>
+          <div className="space-y-3">
+            <Field label="Nombre" required><input name="schedule_name" className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="Ej.: Refrigerador 1, mensual" /></Field>
+            <Field label="Sección" required><select name="schedule_section" className="input" value={v.section} onChange={(e) => setV({ ...v, section: e.target.value, location: "" })}><option value="">— Seleccione —</option>{sections.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+            <Field label="Ubicación" hint="Vacío: toda la sección."><select className="input" value={v.location} onChange={(e) => setV({ ...v, location: e.target.value })}><option value="">Todas</option>{locations.map((l: any) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}</select></Field>
+            <Field label="Categoría"><select className="input" value={v.category} onChange={(e) => setV({ ...v, category: e.target.value })}><option value="">Todas</option>{categories.map((c: any) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Cada (días)" required><input type="number" min="1" className="input" value={v.interval_days} onChange={(e) => setV({ ...v, interval_days: e.target.value })} /></Field>
+              <Field label="Próximo conteo" required><input type="date" className="input" value={v.next_date} onChange={(e) => setV({ ...v, next_date: e.target.value })} /></Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.blind} onChange={(e) => setV({ ...v, blind: e.target.checked })} />Conteo ciego</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.is_active} onChange={(e) => setV({ ...v, is_active: e.target.checked })} />Activo</label>
+            <ErrorNote>{error}</ErrorNote>
+            <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setV(null)}>Cancelar</Button><Button disabled={!v.name || !v.section} onClick={save}>Guardar</Button></div>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
 export default function Counts() {
   const { me, can } = useAuth();
   const qc = useQueryClient();
@@ -127,6 +183,7 @@ export default function Counts() {
         { header: "Estado", cell: (r) => <StateBadge state={STATUS[r.status][0]} label={STATUS[r.status][1]} /> },
       ]} />
       <Pagination page={Number(f.page)} count={list.data?.count ?? 0} onPage={(p) => setF({ page: String(p) })} />
+      <Schedules />
       {creating && (
         <Modal title="Nuevo inventario físico" onClose={() => setCreating(false)}>
           <form onSubmit={create} className="space-y-3">

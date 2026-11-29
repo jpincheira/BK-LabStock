@@ -1,6 +1,8 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
-from apps.catalog.models import Product, Supplier
+from apps.catalog.models import Product, Supplier, UnitOfMeasure
 from apps.core.models import OptionItem, Section
 from apps.purchasing.models import PurchaseOrder
 
@@ -168,6 +170,16 @@ class ReceiptSerializer(serializers.ModelSerializer):
                   "reception_temperature", "packaging_ok", "discrepancies", "notes", "created_at", "items"]
 
 
+def _convert(product, unit, quantity):
+    from apps.catalog.models import to_base_quantity
+    from apps.core.exceptions import BusinessError
+
+    try:
+        return to_base_quantity(product, unit, quantity)
+    except BusinessError as exc:
+        raise serializers.ValidationError({"unit": str(exc)})
+
+
 class ReceiptItemInputSerializer(serializers.Serializer):
     product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
     location = serializers.PrimaryKeyRelatedField(queryset=Location.objects.select_related("section"))
@@ -178,6 +190,16 @@ class ReceiptItemInputSerializer(serializers.Serializer):
     quantity = serializers.DecimalField(max_digits=14, decimal_places=3)
     unit_price = serializers.DecimalField(max_digits=14, decimal_places=2, required=False, allow_null=True)
     currency = serializers.ChoiceField(choices=["CLP", "USD", "EUR"], required=False)
+    unit = serializers.PrimaryKeyRelatedField(queryset=UnitOfMeasure.objects.all(), required=False, allow_null=True,
+                                              help_text="Unidad en que se ingresa la cantidad (alternativa del producto).")
+
+    def validate(self, attrs):
+        unit = attrs.pop("unit", None)
+        qty, factor = _convert(attrs["product"], unit, attrs["quantity"])
+        attrs["quantity"] = qty
+        if factor != 1 and attrs.get("unit_price") is not None:
+            attrs["unit_price"] = (attrs["unit_price"] / factor).quantize(Decimal("0.01"))  # precio por unidad base
+        return attrs
 
 
 class ReceiptInputSerializer(serializers.Serializer):
@@ -207,6 +229,16 @@ class ConsumeInputSerializer(serializers.Serializer):
     confirm_fefo = serializers.BooleanField(required=False, default=False)
     confirm_duplicate = serializers.BooleanField(required=False, default=False)
     use_session = serializers.BooleanField(required=False, default=True)
+    unit = serializers.PrimaryKeyRelatedField(queryset=UnitOfMeasure.objects.all(), required=False, allow_null=True)
+
+    def validate(self, attrs):
+        unit = attrs.pop("unit", None)
+        entered = attrs["quantity"]
+        attrs["quantity"], factor = _convert(attrs["lot"].product, unit, entered)
+        if factor != 1:
+            note = f"Registrado como {entered.normalize():f} {unit.name} (× {factor.normalize():f})."
+            attrs["notes"] = f"{attrs['notes']} {note}".strip()
+        return attrs
 
 
 class ConsumptionSessionSerializer(serializers.ModelSerializer):

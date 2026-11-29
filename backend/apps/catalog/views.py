@@ -46,7 +46,7 @@ class ProductViewSet(NoDeleteModelViewSet):
         dec = DecimalField(max_digits=16, decimal_places=3)
         totals = (StockBalance.objects.filter(scope, product=OuterRef("pk")).values("product")
                   .annotate(t=Sum("quantity")).values("t"))
-        qs = Product.objects.select_related("category__parent", "unit").prefetch_related("sections", "suppliers")
+        qs = Product.objects.select_related("category__parent", "unit").prefetch_related("sections", "suppliers", "conversions__unit")
         qs = qs.annotate(stock_total=Coalesce(Subquery(totals, output_field=dec), Value(0), output_field=dec))
         if ids is not None:
             # Productos autorizados para alguna de sus secciones, o sin restricción de sección.

@@ -8,7 +8,7 @@ class SectionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Section
-        fields = ["id", "code", "name", "parent", "parent_name", "cost_center", "responsibles", "alert_emails", "is_active"]
+        fields = ["id", "code", "name", "parent", "parent_name", "cost_center", "responsibles", "expiry_alert_days", "alert_emails", "is_active"]
 
     def validate_alert_emails(self, value):
         from .mailer import MailError, parse_recipients

@@ -36,6 +36,7 @@ class Section(models.Model):
     name = models.CharField("nombre", max_length=120)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
     cost_center = models.CharField("centro de costos", max_length=60, blank=True)
+    expiry_alert_days = models.PositiveIntegerField("anticipación de alerta de vencimiento (días)", null=True, blank=True)
     alert_emails = models.TextField("correos para alertas de la sección", blank=True,
                                     help_text="Grupos de distribución u otros destinatarios, separados por coma.")
     responsibles = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="responsible_sections")

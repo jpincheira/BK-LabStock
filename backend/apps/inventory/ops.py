@@ -129,6 +129,26 @@ def receive_transfer(*, transfer, user, destinations=None):
     return transfer
 
 
+@transaction.atomic
+def return_transfer(*, transfer, user, notes):
+    """Devuelve al origen una transferencia en tránsito (rechazo en destino, error de envío, cadena de frío
+    interrumpida…). El stock vuelve a las ubicaciones de origen con un movimiento trazable."""
+    if not (notes or "").strip():
+        raise BusinessError("Indique el motivo de la devolución.")
+    transfer = _lock_transfer(transfer, [Transfer.Status.IN_TRANSIT])
+    allowed = user.section_ids()
+    if allowed is not None and transfer.origin_section_id not in allowed and transfer.dest_section_id not in allowed:
+        raise Forbidden("No tiene acceso a las secciones de esta transferencia.")
+    for item in transfer.items.select_related("lot__product", "origin_location"):
+        _apply(lot=item.lot, location=item.origin_location, delta=item.quantity, type=StockMovement.Type.TRANSFER_IN,
+               user=user, transfer_item=item, reason_label="Devolución de transferencia",
+               notes=f"{transfer.number} devuelta: {notes.strip()}")
+    transfer.status, transfer.resolution_notes = Transfer.Status.RETURNED, notes.strip()
+    transfer.received_by, transfer.closed_at = user, timezone.now()
+    transfer.save()
+    return transfer
+
+
 # --------------------------------------------------------------------------- inventario físico
 
 
@@ -415,3 +435,43 @@ def review_evaluation(*, evaluation, user, approve, notes="", request=None):
         lot=evaluation.lot, status=Lot.Quality.APPROVED if approve else Lot.Quality.REJECTED, user=user,
         request=request, notes=f"Evaluación {evaluation.number}" + (f": {notes}" if notes else ""))
     return evaluation
+
+
+# --------------------------------------------------------------------------- conteos cíclicos programados
+
+
+def run_count_schedules(today=None):
+    """Crea los inventarios de los conteos programados que vencen hoy. Si el conteo anterior de la misma
+    programación sigue abierto, no crea otro (lo recuerda en la notificación)."""
+    from django.contrib.auth import get_user_model
+
+    from apps.core.models import Notification
+
+    from .models import CountSchedule
+
+    today = today or timezone.localdate()
+    created = []
+    for sched in CountSchedule.objects.filter(is_active=True, next_date__lte=today).select_related(
+            "section", "location", "category", "created_by", "last_inventory"):
+        last = sched.last_inventory
+        if last and last.status in (PhysicalInventory.Status.IN_PROGRESS, PhysicalInventory.Status.PENDING_APPROVAL):
+            continue
+        with transaction.atomic():
+            inv = start_inventory(user=sched.created_by, section=sched.section, location=sched.location,
+                                  category=sched.category, blind=sched.blind,
+                                  notes=f"Conteo cíclico programado: {sched.name}")
+            sched.last_inventory = inv
+            while sched.next_date <= today:
+                sched.next_date += datetime.timedelta(days=sched.interval_days)
+            sched.save(update_fields=["last_inventory", "next_date"])
+            audit("count_schedule_run", user=sched.created_by, obj=inv, entity="physicalinventory",
+                  detail=f"Creado por la programación «{sched.name}»")
+        users = [u for u in get_user_model().objects.filter(is_active=True).prefetch_related("roles", "sections")
+                 if u.has_code("counts.count") and (u.section_ids() is None or sched.section_id in u.section_ids())]
+        Notification.objects.bulk_create([
+            Notification(user=u, section=sched.section, kind="count_due", severity="info",
+                         title=f"Conteo programado {inv.number}: {sched.name}",
+                         body=f"Sección {sched.section.name}" + (f", ubicación {sched.location.code}" if sched.location else ""),
+                         link="/conteos", dedupe_key=f"count:{inv.pk}") for u in users], ignore_conflicts=True)
+        created.append(inv)
+    return created
