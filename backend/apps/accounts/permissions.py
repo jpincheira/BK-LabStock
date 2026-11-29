@@ -60,8 +60,38 @@ PERMISSION_GROUPS = [
         ("settings.manage", "Modificar configuración institucional"),
         ("help.manage", "Administrar artículos del centro de ayuda"),
     ]),
+    ("Personalización", [
+        ("custom.manage", "Configurar campos, formularios, módulos, flujos, terminología, tema y automatizaciones"),
+        ("custom.design", "Diseñar informes y tableros personalizados"),
+        ("custom.history", "Ver y restaurar versiones de la configuración"),
+        ("tasks.view", "Ver y completar tareas asignadas"),
+    ]),
 ]
 ALL_PERMISSIONS = [code for _, perms in PERMISSION_GROUPS for code, _ in perms]
+
+MODULE_ACTIONS = [("view", "Ver registros"), ("manage", "Crear y editar registros"), ("approve", "Cambiar estados con aprobación")]
+
+
+def module_permissions():
+    """Permisos dinámicos de los módulos personalizados (mod.<código>.<acción>)."""
+    try:
+        from apps.custom.models import CustomModule
+        mods = list(CustomModule.objects.filter(archived=False).only("code", "name"))
+    except Exception:  # tablas aún no creadas (migraciones iniciales)
+        return []
+    return [(f"mod.{m.code}.{a}", f"{label}: {m.name}") for m in mods for a, label in MODULE_ACTIONS]
+
+
+def permission_groups():
+    groups = list(PERMISSION_GROUPS)
+    dyn = module_permissions()
+    if dyn:
+        groups.append(("Módulos personalizados", dyn))
+    return groups
+
+
+def all_permission_codes():
+    return set(ALL_PERMISSIONS) | {c for c, _ in module_permissions()}
 
 _DENY = object()
 
@@ -105,4 +135,4 @@ def must_setup_2fa(user):
 
 
 # Permisos que nunca pueden delegarse en un token de API.
-TOKEN_FORBIDDEN = {"users.manage", "settings.manage", "api_tokens.manage", "backups.manage", "sections.manage"}
+TOKEN_FORBIDDEN = {"custom.manage", "custom.history", "users.manage", "settings.manage", "api_tokens.manage", "backups.manage", "sections.manage"}

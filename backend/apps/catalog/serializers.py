@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import Category, Product, ProductUnit, Supplier, UnitOfMeasure
+from apps.custom.fields import CustomFieldsMixin
 
 PRICE_FIELDS = ("reference_price",)
 
@@ -19,7 +20,8 @@ class UnitSerializer(serializers.ModelSerializer):
         fields = ["id", "code", "name", "is_active"]
 
 
-class SupplierSerializer(serializers.ModelSerializer):
+class SupplierSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "supplier"
     class Meta:
         model = Supplier
         fields = "__all__"
@@ -38,7 +40,8 @@ class ProductUnitSerializer(serializers.ModelSerializer):
         return value
 
 
-class ProductSerializer(serializers.ModelSerializer):
+class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "product"
     category_name = serializers.CharField(source="category.__str__", read_only=True, default=None)
     unit_name = serializers.CharField(source="unit.name", read_only=True)
     stock_total = serializers.DecimalField(max_digits=16, decimal_places=3, read_only=True, default=None)
@@ -65,7 +68,7 @@ class ProductSerializer(serializers.ModelSerializer):
         if request and not request.user.has_code("products.view_prices"):
             for f in PRICE_FIELDS:
                 attrs.pop(f, None)
-        return attrs
+        return super().validate(attrs)
 
     def validate_conversions(self, value):
         units = [c["unit"].pk for c in value]

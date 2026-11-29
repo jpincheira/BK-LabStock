@@ -3,7 +3,15 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import Role, User
-from .permissions import ALL_PERMISSIONS, must_setup_2fa
+from .permissions import all_permission_codes, must_setup_2fa
+from apps.custom.fields import CustomFieldsMixin
+
+
+def _check_perms(value):
+    unknown = sorted(set(value) - all_permission_codes())
+    if unknown:
+        raise serializers.ValidationError(f"Permisos desconocidos: {', '.join(unknown)}")
+    return sorted(set(value))
 
 
 class RoleSerializer(serializers.ModelSerializer):
@@ -15,10 +23,7 @@ class RoleSerializer(serializers.ModelSerializer):
         read_only_fields = ["is_system"]
 
     def validate_permissions(self, value):
-        unknown = sorted(set(value) - set(ALL_PERMISSIONS))
-        if unknown:
-            raise serializers.ValidationError(f"Permisos desconocidos: {', '.join(unknown)}")
-        return sorted(set(value))
+        return _check_perms(value)
 
     def validate(self, attrs):
         if self.instance and self.instance.code == "superadmin" and (
@@ -28,16 +33,23 @@ class RoleSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "user"
     password = serializers.CharField(write_only=True, required=False, allow_blank=False)
     role_names = serializers.SlugRelatedField(source="roles", slug_field="name", many=True, read_only=True)
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "first_name", "last_name", "is_active", "is_superuser", "roles",
+        fields = ["custom", "id", "username", "email", "first_name", "last_name", "is_active", "is_superuser", "roles",
                   "role_names", "sections", "default_section", "all_sections", "last_login", "password", "totp_enabled",
-                  "email_alerts", "email_weekly_summary"]
+                  "email_alerts", "email_weekly_summary", "extra_permissions", "revoked_permissions"]
         read_only_fields = ["is_superuser", "last_login", "totp_enabled"]
+
+    def validate_extra_permissions(self, value):
+        return _check_perms(value)
+
+    def validate_revoked_permissions(self, value):
+        return _check_perms(value)
 
     def validate_password(self, value):
         try:
@@ -58,7 +70,7 @@ class UserSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("Solo un superadministrador puede modificar esta cuenta.")
             if any(r.code == "superadmin" for r in attrs.get("roles", [])):
                 raise serializers.ValidationError({"roles": "Solo un superadministrador puede asignar ese rol."})
-        return attrs
+        return super().validate(attrs)
 
     def create(self, validated):
         password = validated.pop("password")

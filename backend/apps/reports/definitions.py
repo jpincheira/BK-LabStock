@@ -297,3 +297,31 @@ def user_audit(user, params):
         [dt(a.created_at), a.username, a.action, a.entity, a.object_repr,
          "; ".join(f"{k}: {v[0]} → {v[1]}" for k, v in (a.changes or {}).items()), a.detail, a.ip_address or ""]
         for a in qs.order_by("created_at")[:20000]]
+
+
+# --------------------------------------------------------------------------- informes diseñados por el usuario
+
+def _custom_spec(defn):
+    from apps.custom import builder
+
+    def fn(user, params):
+        return builder.run(defn.source, user, columns=defn.columns, filters=defn.filters, group_by=defn.group_by,
+                           aggregates=defn.aggregates, order_by=defn.order_by, params=params)
+
+    return {"code": defn.code, "title": defn.name, "perm": defn.perm or None, "fn": fn, "signatures": defn.signatures,
+            "filters": ["section", "category", "date_from", "date_to"], "custom": True,
+            "description": defn.description, "orientation": defn.orientation}
+
+
+def get_report(code):
+    spec = REPORTS.get(code)
+    if spec is not None:
+        return spec
+    from apps.custom.models import ReportDefinition
+    defn = ReportDefinition.objects.filter(code=code, is_active=True).first()
+    return _custom_spec(defn) if defn else None
+
+
+def all_reports():
+    from apps.custom.models import ReportDefinition
+    return list(REPORTS.values()) + [_custom_spec(d) for d in ReportDefinition.objects.filter(is_active=True)]

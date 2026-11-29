@@ -12,6 +12,7 @@ QTY = {"max_digits": 14, "decimal_places": 3}
 
 
 class Location(models.Model):
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
     class Type(models.TextChoices):
         WAREHOUSE = "warehouse", "Bodega"
         FRIDGE = "fridge", "Refrigerador"
@@ -65,6 +66,7 @@ class Location(models.Model):
 
 
 class Lot(models.Model):
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
     class Quality(models.TextChoices):
         PENDING = "pending", "Pendiente de evaluación"
         QUARANTINE = "quarantine", "En cuarentena"
@@ -165,6 +167,7 @@ class Receipt(models.Model):
     discrepancies = models.TextField(blank=True)
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -200,6 +203,7 @@ class ConsumptionSession(models.Model):
 
 class StockMovement(ImmutableModel):
     """Libro transaccional de inventario: fuente de trazabilidad. Solo inserción."""
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
 
     class Type(models.TextChoices):
         IN = "IN", "Ingreso"
@@ -256,6 +260,7 @@ class StockMovement(ImmutableModel):
 
 
 class Transfer(models.Model):
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
     class Status(models.TextChoices):
         REQUESTED = "requested", "Solicitada"
         APPROVED = "approved", "Aprobada"
@@ -304,6 +309,7 @@ class TransferItem(models.Model):
 
 
 class PhysicalInventory(models.Model):
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
     class Status(models.TextChoices):
         IN_PROGRESS = "in_progress", "En conteo"
         PENDING_APPROVAL = "pending_approval", "Pendiente de aprobación"
@@ -477,6 +483,7 @@ class EvaluationForm(models.Model):
 
 class QualityEvaluation(models.Model):
     """Evaluación de un lote nuevo previa a su liberación."""
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
 
     class Status(models.TextChoices):
         DRAFT = "draft", "En evaluación"

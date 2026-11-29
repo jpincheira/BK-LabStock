@@ -19,7 +19,7 @@ from apps.core.models import SystemSetting
 
 from . import tokens, totp
 from .models import ApiToken, Role, User
-from .permissions import PERMISSION_GROUPS, TOKEN_FORBIDDEN
+from .permissions import TOKEN_FORBIDDEN, permission_groups
 from .serializers import MeSerializer, PreferencesSerializer, RoleSerializer, UserSerializer
 
 
@@ -229,7 +229,7 @@ class PermissionCatalogView(APIView):
 
     def get(self, request):
         return Response([{"group": g, "permissions": [{"code": c, "label": l} for c, l in perms]}
-                         for g, perms in PERMISSION_GROUPS])
+                         for g, perms in permission_groups()])
 
 
 class UserViewSet(NoDeleteModelViewSet):

@@ -7,6 +7,7 @@ QTY = {"max_digits": 14, "decimal_places": 3}
 
 
 class PurchaseRequest(models.Model):
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
     class Status(models.TextChoices):
         PENDING = "pending", "Pendiente de aprobación"
         APPROVED = "approved", "Aprobada"
@@ -43,6 +44,7 @@ class PurchaseRequestItem(models.Model):
 
 
 class PurchaseOrder(models.Model):
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
     class Status(models.TextChoices):
         DRAFT = "draft", "Borrador"
         PENDING_APPROVAL = "pending_approval", "Pendiente de aprobación"

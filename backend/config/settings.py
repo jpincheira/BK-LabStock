@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.inventory",
     "apps.purchasing",
     "apps.reports",
+    "apps.custom",
 ]
 
 MIDDLEWARE = [
@@ -100,6 +101,8 @@ from celery.schedules import crontab  # noqa: E402
 
 # Correos (alertas, resúmenes, informes programados): cada hora, a los 5 minutos.
 CELERY_BEAT_SCHEDULE["correo-cada-hora"] = {"task": "apps.core.tasks.hourly_email", "schedule": crontab(minute=5)}
+# Automatizaciones programadas (diarias, semanales, umbrales de stock y vencimientos): cada hora.
+CELERY_BEAT_SCHEDULE["automatizaciones"] = {"task": "apps.custom.tasks.run_automations", "schedule": crontab(minute=15)}
 if BACKUP_HOUR >= 0:
     CELERY_BEAT_SCHEDULE["respaldo-diario"] = {"task": "apps.core.tasks.scheduled_backup",
                                                "schedule": crontab(hour=BACKUP_HOUR, minute=0)}
@@ -150,6 +153,7 @@ REST_FRAMEWORK = {
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
+        "apps.custom.fields.CustomFieldFilter",
     ],
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

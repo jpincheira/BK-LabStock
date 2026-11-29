@@ -164,7 +164,7 @@ class ReceiptViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
             "items__product", "items__lot", "items__location"), self.request.user).distinct()
 
     def create(self, request, *args, **kwargs):
-        ser = ReceiptInputSerializer(data=request.data)
+        ser = ReceiptInputSerializer(data=request.data, context={"request": request})
         ser.is_valid(raise_exception=True)
         data = dict(ser.validated_data)
         items = data.pop("items")
@@ -199,7 +199,7 @@ class ConsumeView(APIView):
     perm_map = {"POST": "consumption.create"}
 
     def post(self, request):
-        ser = ConsumeInputSerializer(data=request.data)
+        ser = ConsumeInputSerializer(data=request.data, context={"request": request})
         ser.is_valid(raise_exception=True)
         d = dict(ser.validated_data)
         key = d.pop("idempotency_key") or request.headers.get("Idempotency-Key") or None

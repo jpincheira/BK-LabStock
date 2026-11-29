@@ -19,7 +19,7 @@ class ImportCatalogView(APIView):
     def get(self, request):
         return Response([
             {"code": code, "title": cls.title, "supports_update": cls.supports_update,
-             "fields": [{"key": f.key, "label": f.label, "required": f.required} for f in cls.fields]}
+             "fields": [{"key": f.key, "label": f.label, "required": f.required} for f in importer.all_fields(cls)]}
             for code, cls in importer.ENTITIES.items() if request.user.has_code(importer.ENTITY_PERMS[code])])
 
 

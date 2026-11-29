@@ -13,6 +13,7 @@ from apps.core.models import Section, SystemSetting
 
 from . import services
 from .models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestItem
+from apps.custom.fields import CustomFieldsMixin
 
 
 def money(value, currency):
@@ -33,7 +34,8 @@ class RequestItemSerializer(serializers.ModelSerializer):
         fields = ["id", "product", "product_name", "product_code", "quantity", "notes", "order_number"]
 
 
-class RequestSerializer(serializers.ModelSerializer):
+class RequestSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "purchase_request"
     items = RequestItemSerializer(many=True, read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True)
@@ -42,7 +44,7 @@ class RequestSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PurchaseRequest
-        fields = ["id", "number", "section", "section_name", "status", "status_label", "notes", "resolution_notes",
+        fields = ["custom", "id", "number", "section", "section_name", "status", "status_label", "notes", "resolution_notes",
                   "requested_by_name", "resolved_by_name", "created_at", "resolved_at", "items"]
 
 
@@ -120,7 +122,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
                   "received_quantity", "pending_quantity"]
 
 
-class OrderSerializer(serializers.ModelSerializer):
+class OrderSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "purchase_order"
     items = OrderItemSerializer(many=True, read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     supplier_name = serializers.CharField(source="supplier.__str__", read_only=True)
@@ -133,7 +136,7 @@ class OrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PurchaseOrder
-        fields = ["id", "number", "supplier", "supplier_name", "supplier_email", "section", "section_name", "status",
+        fields = ["custom", "id", "number", "supplier", "supplier_name", "supplier_email", "section", "section_name", "status",
                   "status_label", "currency", "expected_date", "quotation_reference", "notes", "created_by_name", "approved_by_name",
                   "created_at", "approved_at", "sent_at", "closed_at", "total", "is_late", "items"]
 

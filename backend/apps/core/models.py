@@ -42,6 +42,7 @@ class Section(models.Model):
     responsibles = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="responsible_sections")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
 
     class Meta:
         ordering = ["name"]
@@ -76,13 +77,31 @@ class SystemSetting(models.Model):
         "email": {},
         "email_digest_hour": 7,
         "forecast_seasonality": True,
+        # Personalización (sección 36)
+        "terminology": {},  # {"Producto": "Insumo", "Lote": "Partida", ...}
+        "modules": {},  # {"<clave de módulo>": {"enabled": bool, "label": str, "position": int, "roles": [códigos]}}
+        "theme": {},  # {"logo", "favicon", "secondary_color", "density", "font_scale", "dark_default"}
+        "section_overrides": {},  # {"<id de sección>": {"expiry_alert_days": 15, "duplicate_scan_seconds": 5, ...}}
+        "language": "es",
+        "tours_enabled": True,
+        "webhook_allowlist": [],  # hosts autorizados para las acciones «webhook» de las automatizaciones
     }
-    PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed")
+    PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed", "theme", "language")
+    SECTION_OVERRIDABLE = ("expiry_alert_days", "duplicate_scan_seconds", "auto_deduct_on_scan", "rotation_strategy")
 
     @classmethod
     def get(cls, key):
         row = cls.objects.filter(pk=key).first()
         return row.value if row else cls.DEFAULTS.get(key)
+
+    @classmethod
+    def for_section(cls, key, section_id):
+        """Valor efectivo para una sección: su ajuste propio si existe, si no el institucional."""
+        if section_id is not None and key in cls.SECTION_OVERRIDABLE:
+            override = (cls.get("section_overrides") or {}).get(str(section_id), {})
+            if key in override and override[key] not in (None, ""):
+                return override[key]
+        return cls.get(key)
 
     @classmethod
     def all_values(cls):

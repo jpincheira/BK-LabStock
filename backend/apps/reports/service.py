@@ -4,7 +4,7 @@ from django.utils import timezone
 from apps.core.exceptions import BusinessError
 
 from . import export
-from .definitions import REPORTS
+from .definitions import get_report
 
 CONTENT_TYPES = {
     "csv": "text/csv; charset=utf-8",
@@ -14,7 +14,7 @@ CONTENT_TYPES = {
 
 
 def get_spec(code, user):
-    spec = REPORTS.get(code)
+    spec = get_report(code)
     if spec is None or (spec["perm"] and not user.has_code(spec["perm"])):
         raise BusinessError("Informe no disponible.")
     return spec

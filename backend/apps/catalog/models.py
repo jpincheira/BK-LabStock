@@ -44,6 +44,7 @@ class Supplier(models.Model):
     commercial_terms = models.TextField(blank=True)
     lead_time_days = models.PositiveIntegerField("tiempo habitual de entrega (días)", null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
 
     class Meta:
         ordering = ["legal_name"]
@@ -57,6 +58,7 @@ class Supplier(models.Model):
 
 class Product(models.Model):
     """Producto del catálogo maestro. Las existencias físicas viven en Lot / StockBalance."""
+    custom = models.JSONField("campos personalizados", default=dict, blank=True)
 
     class Criticality(models.TextChoices):
         LOW = "low", "Baja"

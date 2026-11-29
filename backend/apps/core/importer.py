@@ -100,15 +100,31 @@ class F:
 
 # ------------------------------------------------------------------ importadores por entidad
 
+def custom_columns(entity):
+    """Columnas de los campos personalizados editables de la entidad (clave «cf.<identificador>»)."""
+    if not entity:
+        return []
+    from apps.custom.fields import definitions
+    return [F(f"cf.{d.key}", d.label, False, "") for d in definitions(entity)
+            if d.field_type not in ("formula", "autonumber", "readonly", "file", "image", "table", "signature")]
+
+
+def all_fields(cls):
+    return list(cls.fields) + custom_columns(getattr(cls, "custom_entity", None))
+
+
 class Importer:
     title = ""
     fields = []
     supports_update = False
+    custom_entity = None
 
     def __init__(self, user, update_existing=False):
         self.user, self.update_existing = user, update_existing
         self.created = self.updated = 0
         self.seen = set()
+        self.fields = all_fields(type(self))
+        self._row = {}
 
     def unique(self, key, label):
         if key in self.seen:
@@ -122,6 +138,18 @@ class Importer:
         """Paso final tras procesar todas las filas (lanza BusinessError si algo falla)."""
 
     def save(self, obj):
+        if self.custom_entity:
+            from rest_framework.exceptions import ValidationError as DRFValidationError
+            from apps.custom.fields import clean_values
+            incoming = {k[3:]: v for k, v in self._row.items() if k.startswith("cf.") and v not in (None, "")}
+            incoming = {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in incoming.items()}
+            try:
+                obj.custom = clean_values(self.custom_entity, incoming, instance=obj if obj.pk else None, user=self.user,
+                                          section_id=getattr(obj, "section_id", None),
+                                          category_id=getattr(obj, "category_id", None), partial=bool(obj.pk))
+            except DRFValidationError as exc:
+                detail = exc.detail.get("custom", exc.detail) if isinstance(exc.detail, dict) else exc.detail
+                raise RowError("; ".join(f"{k}: {v}" for k, v in detail.items()) if isinstance(detail, dict) else str(detail))
         try:
             obj.full_clean()
         except ValidationError as exc:
@@ -148,6 +176,7 @@ class CategoryImporter(Importer):
 
 
 class SupplierImporter(Importer):
+    custom_entity = "supplier"
     title = "Proveedores"
     supports_update = True
     fields = [F("legal_name", "Razón social", True, "Proveedor Ejemplo SpA"), F("trade_name", "Nombre comercial"),
@@ -177,6 +206,7 @@ class SupplierImporter(Importer):
 
 
 class LocationImporter(Importer):
+    custom_entity = "location"
     title = "Ubicaciones"
     fields = [F("code", "Código", True, "BM-REF01"), F("name", "Nombre", True, "Refrigerador 01"),
               F("section_code", "Código de sección", True, "BM", aliases=("seccion",)),
@@ -213,6 +243,7 @@ class LocationImporter(Importer):
 
 
 class ProductImporter(Importer):
+    custom_entity = "product"
     title = "Productos"
     supports_update = True
     fields = [
@@ -352,6 +383,7 @@ class StockImporter(Importer):
 
 
 class LotImporter(Importer):
+    custom_entity = "lot"
     title = "Lotes (sin existencias)"
     fields = [F("internal_code", "Identificador interno del producto", True, "RX-0001", aliases=("codigo", "producto")),
               F("lot_number", "Número de lote", True, "24A77", aliases=("lote",)),
@@ -544,6 +576,7 @@ def run(entity, upload, *, user, mapping=None, commit=False, update_existing=Fal
             values = {f.key: raw.get(mapping[f.key]) if f.key in mapping else None for f in importer.fields}
             try:
                 with transaction.atomic():
+                    importer._row = values
                     importer.row(values)
             except RowError as exc:
                 result["errors"].append({"row": number, "message": str(exc)})
@@ -572,7 +605,7 @@ def export_text(value):
 
 
 def template(entity, fmt="xlsx"):
-    fields = ENTITIES[entity].fields
+    fields = all_fields(ENTITIES[entity])
     headers = [f.label + (" *" if f.required else "") for f in fields]
     example = [f.example for f in fields]
     if fmt == "csv":

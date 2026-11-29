@@ -38,7 +38,7 @@ def _check_section(user, section_id):
 
 def _apply(*, lot, location, delta, type, user, reason=None, notes="", justification="", idempotency_key=None,
            session=None, receipt_item=None, reverses=None, authorized_by=None, transfer_item=None,
-           inventory_item=None, reason_label="", equipment=None):
+           inventory_item=None, reason_label="", equipment=None, custom=None):
     """Aplica una variación al saldo y registra el movimiento. Debe ejecutarse dentro de una transacción."""
     delta = Decimal(delta)
     if delta == 0:
@@ -62,7 +62,7 @@ def _apply(*, lot, location, delta, type, user, reason=None, notes="", justifica
         notes=notes, justification=justification, unit_price=lot.unit_price, currency=lot.currency, user=user,
         authorized_by=authorized_by, idempotency_key=idempotency_key or None, session=session,
         receipt_item=receipt_item, reverses=reverses, transfer_item=transfer_item, inventory_item=inventory_item,
-        equipment=equipment)
+        equipment=equipment, custom=custom or {})
 
 
 def _existing_for_key(idempotency_key, user):
@@ -123,6 +123,7 @@ def register_receipt(*, user, section, items, supplier=None, purchase_order=None
                 "unit_price": item.get("unit_price"),
                 "currency": item.get("currency") or product.currency,
                 "quality_status": Lot.Quality.QUARANTINE if product.requires_quarantine else Lot.Quality.APPROVED,
+                "custom": item.get("custom") or {},
             })
         if created:
             lot.internal_code = f"L{lot.pk:07d}"
@@ -202,7 +203,7 @@ def fefo_alternative(lot, user):
 
 @transaction.atomic
 def consume(*, user, lot, location, quantity, reason, notes="", justification="", idempotency_key=None,
-            session=None, confirm_fefo=False, confirm_duplicate=False, equipment=None):
+            session=None, confirm_fefo=False, confirm_duplicate=False, equipment=None, custom=None):
     existing = _existing_for_key(idempotency_key, user)
     if existing is not None:
         return existing  # reintento de la misma solicitud: no se descuenta dos veces
@@ -242,7 +243,7 @@ def consume(*, user, lot, location, quantity, reason, notes="", justification=""
             if not justification.strip():
                 raise BusinessError("Debe indicar una justificación para no utilizar el lote recomendado.")
 
-    window = int(SystemSetting.get("duplicate_scan_seconds") or 0)
+    window = int(SystemSetting.for_section("duplicate_scan_seconds", location.section_id) or 0)
     if window and not confirm_duplicate:
         since = timezone.now() - datetime.timedelta(seconds=window)
         if StockMovement.objects.filter(user=user, lot=lot, location=location, type=StockMovement.Type.OUT,
@@ -254,7 +255,7 @@ def consume(*, user, lot, location, quantity, reason, notes="", justification=""
         with transaction.atomic():
             return _apply(lot=lot, location=location, delta=-quantity, type=StockMovement.Type.OUT, user=user,
                           reason=reason, notes=notes, justification=justification,
-                          idempotency_key=idempotency_key, session=session, equipment=equipment)
+                          idempotency_key=idempotency_key, session=session, equipment=equipment, custom=custom)
     except IntegrityError:
         # Dos solicitudes simultáneas con la misma clave de idempotencia.
         existing = _existing_for_key(idempotency_key, user)

@@ -1,14 +1,16 @@
 from rest_framework import serializers
 
 from .models import HelpArticle, AuditLog, OptionItem, OptionList, Section
+from apps.custom.fields import CustomFieldsMixin
 
 
-class SectionSerializer(serializers.ModelSerializer):
+class SectionSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "section"
     parent_name = serializers.CharField(source="parent.name", read_only=True, default=None)
 
     class Meta:
         model = Section
-        fields = ["id", "code", "name", "parent", "parent_name", "cost_center", "responsibles", "expiry_alert_days", "alert_emails", "is_active"]
+        fields = ["custom", "id", "code", "name", "parent", "parent_name", "cost_center", "responsibles", "expiry_alert_days", "alert_emails", "is_active"]
 
     def validate_alert_emails(self, value):
         from .mailer import MailError, parse_recipients
@@ -25,7 +27,7 @@ class SectionSerializer(serializers.ModelSerializer):
             if node.pk == self.instance.pk:
                 raise serializers.ValidationError({"parent": "Una sección no puede depender de sí misma."})
             node = node.parent
-        return attrs
+        return super().validate(attrs)
 
 
 class OptionItemSerializer(serializers.ModelSerializer):

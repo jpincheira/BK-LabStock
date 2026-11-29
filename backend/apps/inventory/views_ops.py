@@ -17,6 +17,7 @@ from .models import (Location, Lot, OpenedReagent, QualityEvaluation, StockBalan
                      Transfer, TransferItem)
 from .views import scoped
 from django.db.models import Q
+from apps.custom.fields import CustomFieldsMixin
 
 # --------------------------------------------------------------------------- transferencias
 
@@ -33,7 +34,8 @@ class TransferItemSerializer(serializers.ModelSerializer):
                   "dest_location", "dest_code", "quantity"]
 
 
-class TransferSerializer(serializers.ModelSerializer):
+class TransferSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "transfer"
     items = TransferItemSerializer(many=True, read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     origin_name = serializers.CharField(source="origin_section.name", read_only=True)
@@ -45,7 +47,7 @@ class TransferSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Transfer
-        fields = ["id", "number", "origin_section", "origin_name", "dest_section", "dest_name", "status",
+        fields = ["custom", "id", "number", "origin_section", "origin_name", "dest_section", "dest_name", "status",
                   "status_label", "notes", "resolution_notes", "requested_by_name", "approved_by_name",
                   "dispatched_by_name", "received_by_name", "created_at", "approved_at", "dispatched_at",
                   "received_at", "closed_at", "items"]
@@ -146,7 +148,8 @@ class InventoryItemSerializer(serializers.ModelSerializer):
                   "difference", "justification"]
 
 
-class InventorySerializer(serializers.ModelSerializer):
+class InventorySerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "inventory"
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True)
     location_code = serializers.CharField(source="location.code", read_only=True, default=None)
@@ -157,7 +160,7 @@ class InventorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PhysicalInventory
-        fields = ["id", "number", "section", "section_name", "location", "location_code", "category",
+        fields = ["custom", "id", "number", "section", "section_name", "location", "location_code", "category",
                   "category_name", "blind", "status", "status_label", "notes", "created_by_name", "approved_by_name",
                   "created_at", "submitted_at", "closed_at", "item_count"]
 
@@ -445,7 +448,8 @@ class LabelView(APIView):
 # --------------------------------------------------------------------------- evaluación de lotes
 
 
-class EvaluationSerializer(serializers.ModelSerializer):
+class EvaluationSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "evaluation"
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     product_name = serializers.CharField(source="lot.product.name", read_only=True)
     lot_number = serializers.CharField(source="lot.lot_number", read_only=True)
@@ -458,7 +462,7 @@ class EvaluationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = QualityEvaluation
-        fields = ["id", "number", "lot", "product_name", "lot_number", "lot_code", "status", "status_label",
+        fields = ["custom", "id", "number", "lot", "product_name", "lot_number", "lot_code", "status", "status_label",
                   "evaluated_at", "evaluator_name", "methodology", "reference_lot", "reference_lot_number",
                   "expected_results", "obtained_results", "acceptance_criteria", "conclusion", "notes",
                   "reviewed_by_name", "reviewed_at", "review_notes", "created_at", "form", "form_name", "criteria",
@@ -696,7 +700,9 @@ class LabelTemplateSerializer(serializers.ModelSerializer):
         from .models import LabelTemplate
 
         kind = attrs.get("kind") or getattr(self.instance, "kind", "lot")
+        from .labels import label_custom_options
         allowed = {k for k, _ in (LabelTemplate.LOT_FIELDS if kind == "lot" else LabelTemplate.LOCATION_FIELDS)}
+        allowed |= {k for k, _ in label_custom_options(kind)}
         fields = attrs.get("fields", getattr(self.instance, "fields", []))
         if not isinstance(fields, list) or any(f not in allowed for f in fields):
             raise serializers.ValidationError({"fields": "Datos no válidos para este tipo de etiqueta."})
@@ -741,5 +747,7 @@ class LabelTemplateViewSet(viewsets.ModelViewSet):
     def fields_catalog(self, request):
         from .models import LabelTemplate
 
-        return Response({"lot": [{"value": k, "label": l} for k, l in LabelTemplate.LOT_FIELDS],
-                         "location": [{"value": k, "label": l} for k, l in LabelTemplate.LOCATION_FIELDS]})
+        from .labels import label_custom_options
+        return Response({"lot": [{"value": k, "label": l} for k, l in LabelTemplate.LOT_FIELDS + label_custom_options("lot")],
+                         "location": [{"value": k, "label": l}
+                                      for k, l in LabelTemplate.LOCATION_FIELDS + label_custom_options("location")]})

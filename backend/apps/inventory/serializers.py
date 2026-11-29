@@ -7,6 +7,7 @@ from apps.core.models import OptionItem, Section
 from apps.purchasing.models import PurchaseOrder
 
 from .models import ConsumptionSession, Location, Lot, Receipt, ReceiptItem, StockBalance, StockMovement
+from apps.custom.fields import CustomFieldsMixin, clean_values
 
 
 class HidePricesMixin:
@@ -23,14 +24,15 @@ class HidePricesMixin:
         return data
 
 
-class LocationSerializer(serializers.ModelSerializer):
+class LocationSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "location"
     path = serializers.CharField(read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True)
     type_label = serializers.CharField(source="get_type_display", read_only=True)
 
     class Meta:
         model = Location
-        fields = ["id", "code", "name", "type", "type_label", "section", "section_name", "parent", "path",
+        fields = ["custom", "id", "code", "name", "type", "type_label", "section", "section_name", "parent", "path",
                   "temp_min", "temp_max", "responsible", "capacity", "is_active"]
 
     def validate(self, attrs):
@@ -50,7 +52,7 @@ class LocationSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request and section is not None and not request.user.can_access_section(section.id):
             raise serializers.ValidationError({"section": "No tiene acceso a esa sección."})
-        return attrs
+        return super().validate(attrs)
 
 
 def lot_state(lot, total=None):
@@ -64,7 +66,8 @@ def lot_state(lot, total=None):
     return lot.quality_status
 
 
-class LotSerializer(HidePricesMixin, serializers.ModelSerializer):
+class LotSerializer(CustomFieldsMixin, HidePricesMixin, serializers.ModelSerializer):
+    custom_entity = "lot"
     product_name = serializers.CharField(source="product.name", read_only=True)
     product_code = serializers.CharField(source="product.internal_code", read_only=True)
     supplier_name = serializers.CharField(source="supplier.__str__", read_only=True, default=None)
@@ -77,7 +80,7 @@ class LotSerializer(HidePricesMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Lot
-        fields = ["id", "product", "product_name", "product_code", "lot_number", "serial_number", "internal_code",
+        fields = ["custom", "id", "product", "product_name", "product_code", "lot_number", "serial_number", "internal_code",
                   "manufacture_date", "expiry_date", "effective_expiry", "days_to_expiry", "received_at", "supplier",
                   "supplier_name", "unit_price", "currency", "quality_status", "quality_label", "state", "opened_at",
                   "reconstituted_at", "notes", "total", "allowed_transitions"]
@@ -94,7 +97,7 @@ class LotSerializer(HidePricesMixin, serializers.ModelSerializer):
         if self.instance and "expiry_date" in attrs and attrs["expiry_date"] != self.instance.expiry_date \
                 and request and not request.user.has_code("lots.edit_expiry"):
             raise serializers.ValidationError({"expiry_date": "No tiene permiso para modificar vencimientos."})
-        return attrs
+        return super().validate(attrs)
 
 
 class StockBalanceSerializer(HidePricesMixin, serializers.ModelSerializer):
@@ -123,7 +126,8 @@ class StockBalanceSerializer(HidePricesMixin, serializers.ModelSerializer):
         return lot_state(obj.lot, obj.quantity)
 
 
-class StockMovementSerializer(HidePricesMixin, serializers.ModelSerializer):
+class StockMovementSerializer(CustomFieldsMixin, HidePricesMixin, serializers.ModelSerializer):
+    custom_entity = "movement"
     type_label = serializers.CharField(source="get_type_display", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
     product_code = serializers.CharField(source="product.internal_code", read_only=True)
@@ -136,7 +140,7 @@ class StockMovementSerializer(HidePricesMixin, serializers.ModelSerializer):
 
     class Meta:
         model = StockMovement
-        fields = ["id", "uid", "type", "type_label", "product", "product_name", "product_code", "lot", "lot_number",
+        fields = ["custom", "id", "uid", "type", "type_label", "product", "product_name", "product_code", "lot", "lot_number",
                   "section", "section_name", "location", "location_code", "quantity", "balance_before",
                   "balance_after", "reason", "reason_label", "equipment", "equipment_label", "notes", "justification", "unit_price", "currency",
                   "user", "username", "authorized_by", "created_at", "reverses", "is_reversed", "session"]
@@ -158,7 +162,8 @@ class ReceiptItemSerializer(serializers.ModelSerializer):
                   "location_code", "quantity", "unit_price", "currency"]
 
 
-class ReceiptSerializer(serializers.ModelSerializer):
+class ReceiptSerializer(CustomFieldsMixin, serializers.ModelSerializer):
+    custom_entity = "receipt"
     items = ReceiptItemSerializer(many=True, read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True)
     supplier_name = serializers.CharField(source="supplier.__str__", read_only=True, default=None)
@@ -166,7 +171,7 @@ class ReceiptSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Receipt
-        fields = ["id", "number", "section", "section_name", "supplier", "supplier_name", "purchase_order", "purchase_order_number",
+        fields = ["custom", "id", "number", "section", "section_name", "supplier", "supplier_name", "purchase_order", "purchase_order_number",
                   "document_number", "received_at", "received_by", "received_by_name", "transport_conditions",
                   "reception_temperature", "packaging_ok", "discrepancies", "notes", "created_at", "items"]
 
@@ -193,6 +198,7 @@ class ReceiptItemInputSerializer(serializers.Serializer):
     currency = serializers.ChoiceField(choices=["CLP", "USD", "EUR"], required=False)
     unit = serializers.PrimaryKeyRelatedField(queryset=UnitOfMeasure.objects.all(), required=False, allow_null=True,
                                               help_text="Unidad en que se ingresa la cantidad (alternativa del producto).")
+    custom = serializers.JSONField(required=False, help_text="Campos personalizados del lote.")
 
     def validate(self, attrs):
         unit = attrs.pop("unit", None)
@@ -217,7 +223,22 @@ class ReceiptInputSerializer(serializers.Serializer):
     discrepancies = serializers.CharField(required=False, allow_blank=True, default="")
     notes = serializers.CharField(required=False, allow_blank=True, default="")
     over_receipt_justification = serializers.CharField(required=False, allow_blank=True, default="")
+    custom = serializers.JSONField(required=False, help_text="Campos personalizados del ingreso.")
     items = ReceiptItemInputSerializer(many=True, allow_empty=False)
+
+    def validate(self, attrs):
+        user = getattr(self.context.get("request"), "user", None)
+        attrs["custom"] = clean_values("receipt", attrs.get("custom") or {}, user=user, section_id=attrs["section"].pk)
+        errors = {}
+        for i, item in enumerate(attrs["items"]):
+            try:
+                item["custom"] = clean_values("lot", item.get("custom") or {}, user=user,
+                                              section_id=attrs["section"].pk, category_id=item["product"].category_id)
+            except serializers.ValidationError as e:
+                errors[i] = e.detail
+        if errors:
+            raise serializers.ValidationError({"items": [errors.get(i, {}) for i in range(len(attrs["items"]))]})
+        return attrs
 
 
 class ConsumeInputSerializer(serializers.Serializer):
@@ -234,8 +255,13 @@ class ConsumeInputSerializer(serializers.Serializer):
     confirm_duplicate = serializers.BooleanField(required=False, default=False)
     use_session = serializers.BooleanField(required=False, default=True)
     unit = serializers.PrimaryKeyRelatedField(queryset=UnitOfMeasure.objects.all(), required=False, allow_null=True)
+    custom = serializers.JSONField(required=False, help_text="Campos personalizados del egreso.")
 
     def validate(self, attrs):
+        user = getattr(self.context.get("request"), "user", None)
+        attrs["custom"] = clean_values("movement", attrs.get("custom") or {}, user=user,
+                                       section_id=attrs["location"].section_id,
+                                       category_id=attrs["lot"].product.category_id)
         unit = attrs.pop("unit", None)
         entered = attrs["quantity"]
         attrs["quantity"], factor = _convert(attrs["lot"].product, unit, entered)

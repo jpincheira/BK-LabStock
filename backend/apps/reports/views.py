@@ -12,7 +12,7 @@ from apps.core.models import Section, SystemSetting
 from apps.inventory.models import Lot
 
 from . import export, service, stats
-from .definitions import REPORTS
+from .definitions import all_reports, get_report
 from .models import ReportSchedule
 
 FILTER_KEYS = ("section", "category", "date_from", "date_to", "days", "lot")
@@ -58,8 +58,8 @@ class ReportListView(APIView):
     perm_map = {"GET": "reports.view"}
 
     def get(self, request):
-        return Response([{"code": r["code"], "title": r["title"], "filters": r["filters"]}
-                         for r in REPORTS.values() if not r["perm"] or request.user.has_code(r["perm"])])
+        return Response([{"code": r["code"], "title": r["title"], "filters": r["filters"], "custom": r.get("custom", False)}
+                         for r in all_reports() if not r["perm"] or request.user.has_code(r["perm"])])
 
 
 class ReportView(APIView):
@@ -68,7 +68,7 @@ class ReportView(APIView):
     perm_map = {"GET": "reports.view"}
 
     def get(self, request, code):
-        spec = REPORTS.get(code)
+        spec = get_report(code)
         if spec is None or (spec["perm"] and not request.user.has_code(spec["perm"])):
             return Response({"detail": "Informe no disponible."}, status=404)
         params = clean_params(request.query_params)
@@ -143,10 +143,10 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
         read_only_fields = ["created_by", "created_at", "last_run_at", "last_status", "last_error"]
 
     def get_report_title(self, obj):
-        return (REPORTS.get(obj.report) or {}).get("title", obj.report)
+        return (get_report(obj.report) or {}).get("title", obj.report)
 
     def validate_report(self, value):
-        spec = REPORTS.get(value)
+        spec = get_report(value)
         user = self.context["request"].user
         if spec is None or (spec["perm"] and not user.has_code(spec["perm"])):
             raise serializers.ValidationError("Informe no disponible.")

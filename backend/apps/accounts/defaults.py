@@ -56,3 +56,10 @@ PHASE6_ADDITIONS = {code: [p for p in perms if p == "help.manage"] for code, (_,
 
 PHASE7_ADDITIONS = {code: [p for p in perms if p in ("reports.schedule",)]
                     for code, (_, _, perms) in DEFAULT_ROLES.items()}
+
+PHASE8_ADDITIONS = {"superadmin": ["custom.manage", "custom.design", "custom.history", "tasks.view"],
+                    "inventory_admin": ["custom.design", "tasks.view"], "supervisor": ["custom.design", "tasks.view"],
+                    "operator": ["tasks.view"], "purchasing": ["tasks.view"], "auditor": ["custom.history"]}
+for _code, _perms in PHASE8_ADDITIONS.items():
+    if _code != "superadmin":
+        DEFAULT_ROLES[_code][2].extend(p for p in _perms if p not in DEFAULT_ROLES[_code][2])

@@ -1,7 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
-from .permissions import ALL_PERMISSIONS
+from .permissions import all_permission_codes
 
 
 class Role(models.Model):
@@ -40,18 +40,25 @@ class User(AbstractUser):
     email_alerts = models.CharField("alertas por correo", max_length=10, choices=EmailAlerts.choices,
                                     default=EmailAlerts.OFF)
     email_weekly_summary = models.BooleanField("resumen semanal de consumo por correo", default=False)
+    # Ajustes individuales sobre los permisos heredados de los roles (36.15).
+    extra_permissions = models.JSONField("permisos adicionales", default=list, blank=True)
+    revoked_permissions = models.JSONField("permisos revocados", default=list, blank=True)
+    custom = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["username"]
 
     def perm_codes(self):
-        if self.is_superuser:
-            return set(ALL_PERMISSIONS)
         if not hasattr(self, "_perm_codes"):
-            codes = set()
+            valid = all_permission_codes()
+            if self.is_superuser:
+                self._perm_codes = valid
+                return valid
+            codes = set(self.extra_permissions or [])
             for perms in self.roles.filter(is_active=True).values_list("permissions", flat=True):
                 codes.update(perms or [])
-            self._perm_codes = codes & set(ALL_PERMISSIONS)
+            codes -= set(self.revoked_permissions or [])
+            self._perm_codes = codes & valid
         return self._perm_codes
 
     def has_code(self, code):

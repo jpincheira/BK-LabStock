@@ -63,6 +63,25 @@ def _d(v):
     return f"{v:%d-%m-%Y}" if v else ""
 
 
+def _custom_values(entity, data, prefix):
+    """Campos personalizados marcados «en etiquetas» como líneas «Nombre: valor»."""
+    from apps.custom.fields import definitions, display_value
+    out = {}
+    for d in definitions(entity):
+        if d.in_labels:
+            v = display_value(d, (data or {}).get(d.key))
+            out[f"{prefix}{d.key}"] = f"{d.label}: {v}" if v else ""
+    return out
+
+
+def label_custom_options(kind):
+    from apps.custom.fields import definitions
+    if kind == "lot":
+        return [(f"cf.{d.key}", f"Lote: {d.label}") for d in definitions("lot") if d.in_labels] + \
+               [(f"pcf.{d.key}", f"Producto: {d.label}") for d in definitions("product") if d.in_labels]
+    return [(f"cf.{d.key}", d.label) for d in definitions("location") if d.in_labels]
+
+
 def lot_label_data(lot, fields=None):
     p = lot.product
     exp = lot.effective_expiry
@@ -82,6 +101,7 @@ def lot_label_data(lot, fields=None):
         "supplier": str(lot.supplier) if getattr(lot, "supplier_id", None) else "",
         "regulatory": p.regulatory_class if p.regulatory_class != "NA" else "",
     }
+    values.update(_custom_values("lot", lot.custom, "cf.") | _custom_values("product", p.custom, "pcf."))
     lines = [values.get(f, "") for f in (fields or DEFAULT_LOT_FIELDS)]
     return {"code": lot.internal_code, "name": p.name, "lines": [t for t in lines if t]}
 
@@ -93,6 +113,7 @@ def location_label_data(location, fields=None):
                         if location.temp_min is not None and location.temp_max is not None else ""),
         "parent": f"En: {location.parent.code}" if location.parent_id else "",
     }
+    values.update(_custom_values("location", location.custom, "cf."))
     lines = [values.get(f, "") for f in (fields or DEFAULT_LOCATION_FIELDS)]
     return {"code": location.code, "name": location.name, "lines": [t for t in lines if t]}
 
