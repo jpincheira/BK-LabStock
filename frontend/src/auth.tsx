@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, ReactNode, useContext, useEffect } from "react";
 import { api } from "./api";
 
-export interface Me { id: number; username: string; first_name: string; last_name: string; is_superuser: boolean; permissions: string[]; default_section: number | null; section_ids: number[] | null }
+export interface Me { id: number; username: string; first_name: string; last_name: string; is_superuser: boolean; permissions: string[]; default_section: number | null; section_ids: number[] | null; totp_enabled: boolean; must_setup_2fa: boolean }
 export interface PublicInfo { app_name: string; lab_name: string; primary_color: string; needs_setup: boolean; version: string }
 
 interface Ctx { me: Me | null; info: PublicInfo; can: (perm: string) => boolean; refresh: () => Promise<void> }

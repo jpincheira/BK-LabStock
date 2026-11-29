@@ -69,6 +69,26 @@ function Roles() {
   );
 }
 
+function TwoFactorCell({ user }: { user: any }) {
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+  if (!user.totp_enabled) return <span className="text-slate-400">No</span>;
+  const reset = async () => {
+    try { await api(`/users/${user.id}/reset-2fa/`, { method: "POST" }); toast("ok", `Se restableció la verificación en dos pasos de ${user.username}.`); qc.invalidateQueries({ queryKey: ["users"] }); }
+    catch (e) { toast("error", (e as Error).message); }
+    setConfirm(false);
+  };
+  return (
+    <span className="flex items-center gap-2">Sí
+      {can("users.manage") && (confirm
+        ? <><Button variant="danger" className="px-2 py-0.5 text-xs" onClick={reset}>Confirmar</Button><button className="text-xs text-slate-500 hover:underline" onClick={() => setConfirm(false)}>No</button></>
+        : <button className="text-xs text-primary hover:underline" title="Para quien perdió su teléfono y sus códigos de recuperación" onClick={() => setConfirm(true)}>Restablecer</button>)}
+    </span>
+  );
+}
+
 export default function UsersPage() {
   return (
     <div className="space-y-10">
@@ -79,6 +99,7 @@ export default function UsersPage() {
           { header: "Roles", cell: (r) => (r.is_superuser ? "Superadministrador" : r.role_names.join(", ") || "—") },
           { header: "Secciones", cell: (r) => (r.is_superuser || r.all_sections ? "Todas" : `${r.sections.length}`) },
           { header: "Último acceso", cell: (r) => fmtDateTime(r.last_login) },
+          { header: "2 pasos", cell: (r) => <TwoFactorCell user={r} /> },
           { header: "Estado", cell: (r) => <ActiveBadge active={r.is_active} /> },
         ]}
         fields={[

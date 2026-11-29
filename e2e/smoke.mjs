@@ -2,6 +2,7 @@
 // Uso: BASE_URL=http://127.0.0.1:5173 node e2e/smoke.mjs  (requiere una base de datos vacía y `seed_demo` disponible)
 import { execSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -23,6 +24,15 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|403|409)/.test(m.text())) errors.push(m.text()); });
 const shot = (n) => page.screenshot({ path: `${SHOTS}/${n}.png` });
+// TOTP (RFC 6238) para simular la aplicación del teléfono.
+const totp = (secret, offset = 0) => {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = ""; for (const ch of secret.toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / 30) + offset));
+  const h = createHmac("sha1", key).update(msg).digest(); const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, "0");
+};
 const text = (sel) => page.locator(sel).first().innerText();
 
 try {
@@ -441,6 +451,32 @@ await page.fill('input[name="password"]', PASSWORD);
 await page.click('button[type="submit"]');
 await page.getByText("Productos activos").waitFor();
 check("Inicio de sesión correcto", true);
+
+// 12. Verificación en dos pasos
+await page.getByRole("link", { name: "Seguridad de la cuenta" }).click();
+await page.getByRole("button", { name: "Configurar" }).click();
+const secret = await page.locator('[data-testid="totp-secret"]').innerText();
+check("2FA: se muestra el código QR", await page.locator('[aria-label="Código QR de configuración"] svg').count() === 1);
+await page.fill('input[name="code"]', totp(secret));
+await page.getByRole("button", { name: "Activar" }).click();
+await page.locator('[aria-label="Códigos de recuperación"]').waitFor();
+const recovery = await page.locator('[aria-label="Códigos de recuperación"] li').allInnerTexts();
+check("2FA: activado con 10 códigos de recuperación", recovery.length === 10);
+await shot("24-2fa");
+await page.getByRole("button", { name: "Ya los guardé" }).click();
+await page.getByText("Activa.").waitFor();
+await page.getByRole("button", { name: "Cerrar sesión" }).click();
+await page.fill('input[name="username"]', "admin.e2e");
+await page.fill('input[name="password"]', PASSWORD);
+await page.click('button[type="submit"]');
+await page.locator('input[name="code"]').waitFor();
+await page.fill('input[name="code"]', "000000" === totp(secret, 1) ? "111111" : "000000");
+await page.click('button[type="submit"]');
+await page.getByText("Código incorrecto.").waitFor();
+await page.fill('input[name="code"]', totp(secret, 1));
+await page.click('button[type="submit"]');
+await page.getByText("Productos activos").waitFor();
+check("2FA: el inicio de sesión exige el código y lo acepta", true);
 
 } catch (e) {
   await shot("error");

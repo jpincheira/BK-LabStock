@@ -1,17 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, LogOut, Menu, Moon, Sun } from "lucide-react";
+import { Bell, LogOut, Menu, Moon, ShieldCheck, Sun } from "lucide-react";
 import { ReactNode, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { NAV } from "../nav";
 
-export default function Layout({ children }: { children: ReactNode }) {
+// minimal: solo encabezado (p. ej. mientras la cuenta debe configurar la verificación en dos pasos).
+export default function Layout({ children, minimal }: { children: ReactNode; minimal?: boolean }) {
   const { me, info, can } = useAuth();
   const qc = useQueryClient();
   const [open, setOpen] = useState(() => localStorage.getItem("labstock:sidebar") !== "closed");
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
-  const unread = useQuery({ queryKey: ["unread"], queryFn: () => api<{ count: number }>("/notifications/unread-count/"), refetchInterval: 60_000 });
+  const unread = useQuery({ queryKey: ["unread"], queryFn: () => api<{ count: number }>("/notifications/unread-count/"), refetchInterval: 60_000, enabled: !minimal });
   const toggleSidebar = () => { localStorage.setItem("labstock:sidebar", open ? "closed" : "open"); setOpen(!open); };
   const toggleDark = () => {
     document.documentElement.classList.toggle("dark", !dark);
@@ -28,7 +29,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           {open && <span className="truncate font-semibold text-primary">{info.app_name}</span>}
         </div>
         <nav className="space-y-4 p-2">
-          {NAV.map((g) => {
+          {!minimal && NAV.map((g) => {
             const items = g.items.filter((i) => !i.perm || can(i.perm));
             if (!items.length) return null;
             return (
@@ -50,12 +51,13 @@ export default function Layout({ children }: { children: ReactNode }) {
         <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-5 dark:border-slate-800 dark:bg-slate-900">
           <span className="truncate text-sm text-slate-500 dark:text-slate-400">{info.lab_name}</span>
           <div className="flex items-center gap-1">
-            <Link to="/notificaciones" aria-label={`Notificaciones: ${unread.data?.count ?? 0} sin leer`} title="Notificaciones" className="relative rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800">
+            {!minimal && <Link to="/notificaciones" aria-label={`Notificaciones: ${unread.data?.count ?? 0} sin leer`} title="Notificaciones" className="relative rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800">
               <Bell size={17} />
               {!!unread.data?.count && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread.data.count > 99 ? "99+" : unread.data.count}</span>}
-            </Link>
+            </Link>}
             <button onClick={toggleDark} aria-label={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} title={dark ? "Modo claro" : "Modo oscuro"} className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
             <span className="px-2 text-sm font-medium">{me?.first_name ? `${me.first_name} ${me.last_name}` : me?.username}</span>
+            {!minimal && <Link to="/seguridad" aria-label="Seguridad de la cuenta" title="Seguridad de la cuenta (verificación en dos pasos)" className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><ShieldCheck size={17} /></Link>}
             <button onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión" className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><LogOut size={17} /></button>
           </div>
         </header>

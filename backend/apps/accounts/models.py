@@ -25,6 +25,12 @@ class User(AbstractUser):
     default_section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.SET_NULL,
                                         related_name="default_users")
     all_sections = models.BooleanField("acceso a todas las secciones", default=False)
+    # Segundo factor (TOTP). La clave nunca se expone en la API una vez activado; los códigos de
+    # recuperación se guardan solo como huellas SHA-256.
+    totp_enabled = models.BooleanField("verificación en dos pasos activa", default=False)
+    totp_secret = models.CharField(max_length=64, blank=True)
+    totp_last_step = models.BigIntegerField(null=True, blank=True)
+    totp_recovery_hashes = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["username"]

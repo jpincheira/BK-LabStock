@@ -111,6 +111,9 @@ class SettingsView(APIView):
 
     def put(self, request):
         current = SystemSetting.all_values()
+        if request.data.get("require_2fa") is True and not current.get("require_2fa") and not request.user.totp_enabled:
+            return Response({"detail": "Active primero la verificación en dos pasos en su propia cuenta "
+                                       "(menú de usuario › Seguridad); de lo contrario quedaría sin acceso."}, status=400)
         changes = {}
         for key, value in request.data.items():
             if key not in SystemSetting.DEFAULTS or key == "setup_completed":

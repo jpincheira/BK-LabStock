@@ -134,6 +134,10 @@ export default function SettingsPage() {
           <label className="flex items-center gap-2 self-end py-2 text-sm"><input type="checkbox" checked={!!v.auto_deduct_on_scan} onChange={(e) => set("auto_deduct_on_scan", e.target.checked)} />Descontar automáticamente al escanear</label>
           <Field label="Retención de respaldos (días)" hint="Los respaldos automáticos más antiguos se eliminan. 0: conservar todos."><input type="number" min="0" className="input" value={v.backup_retention_days} onChange={(e) => set("backup_retention_days", e.target.value)} /></Field>
         </fieldset>
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Seguridad</legend>
+          <label className="flex items-start gap-2 py-2 text-sm sm:col-span-2"><input type="checkbox" className="mt-0.5" checked={!!v.require_2fa} onChange={(e) => set("require_2fa", e.target.checked)} /><span>Exigir verificación en dos pasos a todos los usuarios<span className="block text-xs text-slate-500">Quien no la tenga deberá configurarla al ingresar, antes de usar el sistema. Active primero la suya desde el icono de escudo.</span></span></label>
+        </fieldset>
         <ErrorNote>{error}</ErrorNote>
         <div className="flex justify-end"><Button type="submit">Guardar configuración</Button></div>
       </div>

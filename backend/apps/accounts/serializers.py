@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import Role, User
-from .permissions import ALL_PERMISSIONS
+from .permissions import ALL_PERMISSIONS, must_setup_2fa
 
 
 class RoleSerializer(serializers.ModelSerializer):
@@ -35,8 +35,8 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["id", "username", "email", "first_name", "last_name", "is_active", "is_superuser", "roles",
-                  "role_names", "sections", "default_section", "all_sections", "last_login", "password"]
-        read_only_fields = ["is_superuser", "last_login"]
+                  "role_names", "sections", "default_section", "all_sections", "last_login", "password", "totp_enabled"]
+        read_only_fields = ["is_superuser", "last_login", "totp_enabled"]
 
     def validate_password(self, value):
         try:
@@ -82,11 +82,15 @@ class UserSerializer(serializers.ModelSerializer):
 class MeSerializer(serializers.ModelSerializer):
     permissions = serializers.SerializerMethodField()
     section_ids = serializers.SerializerMethodField()
+    must_setup_2fa = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "username", "email", "first_name", "last_name", "is_superuser", "default_section",
-                  "all_sections", "permissions", "section_ids"]
+                  "all_sections", "permissions", "section_ids", "totp_enabled", "must_setup_2fa"]
+
+    def get_must_setup_2fa(self, obj):
+        return must_setup_2fa(obj)
 
     def get_permissions(self, obj):
         return sorted(obj.perm_codes())

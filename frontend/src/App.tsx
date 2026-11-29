@@ -23,6 +23,7 @@ import Receipts from "./pages/Receipts";
 import Reports from "./pages/Reports";
 import Stats from "./pages/Stats";
 import SettingsPage from "./pages/Settings";
+import Security from "./pages/Security";
 import Setup from "./pages/Setup";
 import UsersPage from "./pages/Users";
 
@@ -38,12 +39,14 @@ export default function App() {
   const { me, info, can } = useAuth();
   if (info.needs_setup) return <Setup />;
   if (!me) return <Login />;
+  if (me.must_setup_2fa) return <Layout minimal><Security /></Layout>;
   const allowed = NAV.flatMap((g) => g.items).filter((i) => !i.perm || can(i.perm));
   const home = allowed[0]?.to;
   return (
     <Layout>
       <Routes>
         {allowed.map((i) => { const C = PAGES[i.to]; return <Route key={i.to} path={i.to} element={<C />} />; })}
+        <Route path="/seguridad" element={<Security />} />
         <Route path="*" element={home ? <Navigate to={home} replace /> : <p className="text-slate-500">Su cuenta no tiene permisos asignados. Contacte al administrador.</p>} />
       </Routes>
     </Layout>

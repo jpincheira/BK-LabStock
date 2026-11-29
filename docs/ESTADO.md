@@ -3,18 +3,18 @@
 Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que pasan.
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
-Pruebas: 65 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
-50 verificaciones en navegador (`e2e/smoke.mjs`). Con Docker Compose se verificó en la versión 0.4.0:
+Pruebas: 71 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+53 verificaciones en navegador (`e2e/smoke.mjs`). Con Docker Compose se verificó en la versión 0.4.0:
 construcción de las imágenes, arranque de los cinco servicios, tareas programadas en el contenedor
 `worker`, `backup.sh` y `restore.sh` (se modificaron datos y la restauración los devolvió al estado
-respaldado) y el recorrido de navegador completo contra los contenedores (50 de 50 verificaciones;
+respaldado) y el recorrido de navegador completo contra los contenedores (53 de 53 verificaciones;
 el navegador debe usar la misma zona horaria que el servidor, `TZ` en `.env`).
 
 ## Verificado
 
 | Área | Funcionalidad |
 |---|---|
-| Acceso | Asistente inicial que crea al administrador (sin credenciales predeterminadas, una sola vez); inicio y cierre de sesión; CSRF; bloqueo tras intentos fallidos; cierre por inactividad; política de contraseñas |
+| Acceso | Asistente inicial que crea al administrador (sin credenciales predeterminadas, una sola vez); inicio y cierre de sesión; CSRF; bloqueo tras intentos fallidos; cierre por inactividad; política de contraseñas; verificación en dos pasos (TOTP, RFC 6238) opcional u obligatoria por configuración, con QR, códigos de recuperación de un solo uso, anti-repetición, bloqueo por intentos y restablecimiento por un administrador |
 | Permisos | Roles predeterminados y personalizados; permisos validados en backend en cada endpoint; restricción por sección; ocultamiento de precios; protección contra escalada de privilegios |
 | Catálogo | Productos (ficha completa salvo imagen y adjuntos), categorías y subcategorías, unidades, proveedores, secciones, ubicaciones jerárquicas; desactivación en lugar de eliminación |
 | Ingresos | Recepción manual con múltiples lotes, todo o nada; cuarentena automática por producto; advertencia por temperatura incompatible o lote recibido vencido |
@@ -69,4 +69,4 @@ el navegador debe usar la misma zona horaria que el servidor, `TZ` en `.env`).
   informes por correo; importación de usuarios y de lotes sin stock; adjuntos e imágenes; tipos de cambio;
   estacionalidad en la predicción; consumo por equipo o metodología; copia de respaldos fuera del servidor
   y su cifrado (hoy quedan en la carpeta `backups` del servidor: cópiela a otro medio).
-- **Fase 6:** 2FA; HTTPS con certificados internos; scripts PowerShell y `update`, `healthcheck`; manuales 01–20 en Markdown, PDF y HTML; centro de ayuda integrado; protocolo de validación.
+- **Fase 6:** HTTPS con certificados internos; scripts PowerShell y `update`, `healthcheck`; manuales 01–20 en Markdown, PDF y HTML; centro de ayuda integrado; protocolo de validación.

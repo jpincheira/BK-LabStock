@@ -81,13 +81,25 @@ class HasModulePermission(BasePermission):
         if required is _DENY:
             return False
         token = getattr(request, "auth", None)
-        if token is not None and hasattr(token, "scopes"):
+        is_token = token is not None and hasattr(token, "scopes")
+        if not is_token and not getattr(view, "allow_without_2fa", False) and must_setup_2fa(user):
+            self.message = "La institución exige la verificación en dos pasos. Configúrela para continuar."
+            return False
+        if is_token:
             # Un token de API solo alcanza los permisos que se le otorgaron explícitamente.
             if required is not None and required not in token.scopes:
                 return False
             if getattr(view, "session_only", False):
                 return False
         return required is None or user.has_code(required)
+
+
+def must_setup_2fa(user):
+    """Verdadero si la configuración exige 2FA y la cuenta aún no lo tiene (solo puede configurarlo)."""
+    if getattr(user, "totp_enabled", True):
+        return False
+    from apps.core.models import SystemSetting
+    return bool(SystemSetting.get("require_2fa"))
 
 
 # Permisos que nunca pueden delegarse en un token de API.

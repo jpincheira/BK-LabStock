@@ -69,6 +69,7 @@ class SystemSetting(models.Model):
         "duplicate_scan_seconds": 3,
         "backup_retention_days": 30,
         "setup_completed": False,
+        "require_2fa": False,
     }
     PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed")
 
