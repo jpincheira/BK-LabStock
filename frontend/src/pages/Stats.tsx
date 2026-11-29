@@ -98,6 +98,7 @@ export default function Stats() {
             <Card title="Consumo por categoría"><Ranked rows={d.by_category} label="category" /></Card>
             <Card title="Consumo por usuario"><Ranked rows={d.by_user} label="user" /></Card>
             <Card title="Consumo por motivo"><Ranked rows={d.by_reason} label="reason" /></Card>
+            {d.by_equipment?.length > 0 && <Card title="Consumo por equipo o metodología"><Ranked rows={d.by_equipment} label="equipment" /></Card>}
             <Card title="Pérdidas (bajas de inventario)" formula={d.formulas.perdidas}>
               <Ranked rows={d.losses} label="reason" />
               {d.loss_value && Object.keys(d.loss_value).length > 0 && <p className="mt-2 text-sm">Valor: {Object.entries(d.loss_value).map(([c, v]) => fmtMoney(v, c)).join(" · ")}</p>}

@@ -5,10 +5,10 @@ import { api } from "../api";
 import { ACTIVE_FIELD, activeFilter, CrudPage } from "../components/CrudPage";
 import { ActiveBadge, Button, ErrorNote, PageHeader, useToast } from "../ui";
 
-function ExitReasons() {
+function ExitReasons({ code = "motivos_egreso", title = "Motivos de egreso", subtitle = "Los motivos usados en movimientos históricos se desactivan; no se eliminan.", noun = "motivo", withDisposal = true }: { code?: string; title?: string; subtitle?: string; noun?: string; withDisposal?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const q = useQuery({ queryKey: ["option-lists", "motivos_egreso"], queryFn: () => api("/option-lists/motivos_egreso/") });
+  const q = useQuery({ queryKey: ["option-lists", code], queryFn: () => api(`/option-lists/${code}/`) });
   const [label, setLabel] = useState("");
   const [disposal, setDisposal] = useState(false);
   const [error, setError] = useState("");
@@ -17,14 +17,14 @@ function ExitReasons() {
     try {
       const code = label.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
       await api("/option-items/", { method: "POST", body: { option_list: q.data.id, code, label: label.trim(), position: q.data.items.length, behavior: disposal ? { disposal: true } : {} } });
-      setLabel(""); setDisposal(false); setError(""); refresh(); toast("ok", "Motivo agregado.");
+      setLabel(""); setDisposal(false); setError(""); refresh(); toast("ok", "Elemento agregado.");
     } catch (e) { setError((e as Error).message); }
   };
   const toggle = async (item: any) => { await api(`/option-items/${item.id}/`, { method: "PATCH", body: { is_active: !item.is_active } }); refresh(); };
   if (q.isError) return <ErrorNote>Primero cargue los catálogos base desde Configuración.</ErrorNote>;
   return (
     <section>
-      <PageHeader title="Motivos de egreso" subtitle="Los motivos usados en movimientos históricos se desactivan; no se eliminan." />
+      <PageHeader title={title} subtitle={subtitle} />
       <div className="card divide-y divide-slate-100 dark:divide-slate-800">
         {(q.data?.items ?? []).map((i: any) => (
           <div key={i.id} className="flex items-center justify-between px-4 py-2 text-sm">
@@ -33,8 +33,8 @@ function ExitReasons() {
           </div>
         ))}
         <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-          <input className="input max-w-xs" placeholder="Nuevo motivo" aria-label="Nuevo motivo" value={label} onChange={(e) => setLabel(e.target.value)} />
-          <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={disposal} onChange={(e) => setDisposal(e.target.checked)} />Es una baja de inventario</label>
+          <input className="input max-w-xs" placeholder={`Nuevo ${noun}`} aria-label={`Nuevo ${noun}`} value={label} onChange={(e) => setLabel(e.target.value)} />
+          {withDisposal && <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={disposal} onChange={(e) => setDisposal(e.target.checked)} />Es una baja de inventario</label>}
           <Button disabled={!label.trim()} onClick={add}><Plus size={16} />Agregar</Button>
         </div>
       </div>
@@ -88,6 +88,7 @@ export default function Lists() {
           ACTIVE_FIELD,
         ]} />
       <ExitReasons />
+      <ExitReasons code="equipos" title="Equipos y metodologías" subtitle="Opcional. Si hay elementos activos, la pantalla de consumos permite indicar en qué equipo o metodología se usó el reactivo (informe y estadística por equipo)." noun="equipo o metodología" withDisposal={false} />
     </div>
   );
 }

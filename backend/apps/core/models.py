@@ -75,6 +75,7 @@ class SystemSetting(models.Model):
         "require_2fa": False,
         "email": {},
         "email_digest_hour": 7,
+        "forecast_seasonality": True,
     }
     PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed")
 
@@ -182,6 +183,9 @@ class BackupRecord(models.Model):
     sha256 = models.CharField(max_length=64, blank=True)
     error = models.TextField(blank=True)
     purged = models.BooleanField(default=False, help_text="Archivo eliminado por la política de retención.")
+    encrypted = models.BooleanField(default=False)
+    offsite_status = models.CharField(max_length=10, blank=True)  # "" (sin copia) | ok | failed
+    offsite_error = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)

@@ -38,7 +38,7 @@ def _check_section(user, section_id):
 
 def _apply(*, lot, location, delta, type, user, reason=None, notes="", justification="", idempotency_key=None,
            session=None, receipt_item=None, reverses=None, authorized_by=None, transfer_item=None,
-           inventory_item=None, reason_label=""):
+           inventory_item=None, reason_label="", equipment=None):
     """Aplica una variación al saldo y registra el movimiento. Debe ejecutarse dentro de una transacción."""
     delta = Decimal(delta)
     if delta == 0:
@@ -61,7 +61,8 @@ def _apply(*, lot, location, delta, type, user, reason=None, notes="", justifica
         reason_label=reason_label or (reason.label if reason else ""),
         notes=notes, justification=justification, unit_price=lot.unit_price, currency=lot.currency, user=user,
         authorized_by=authorized_by, idempotency_key=idempotency_key or None, session=session,
-        receipt_item=receipt_item, reverses=reverses, transfer_item=transfer_item, inventory_item=inventory_item)
+        receipt_item=receipt_item, reverses=reverses, transfer_item=transfer_item, inventory_item=inventory_item,
+        equipment=equipment)
 
 
 def _existing_for_key(idempotency_key, user):
@@ -201,7 +202,7 @@ def fefo_alternative(lot, user):
 
 @transaction.atomic
 def consume(*, user, lot, location, quantity, reason, notes="", justification="", idempotency_key=None,
-            session=None, confirm_fefo=False, confirm_duplicate=False):
+            session=None, confirm_fefo=False, confirm_duplicate=False, equipment=None):
     existing = _existing_for_key(idempotency_key, user)
     if existing is not None:
         return existing  # reintento de la misma solicitud: no se descuenta dos veces
@@ -211,6 +212,8 @@ def consume(*, user, lot, location, quantity, reason, notes="", justification=""
     _check_section(user, location.section_id)
     if not reason.is_active or reason.option_list.code != "motivos_egreso":
         raise BusinessError("El motivo de egreso no es válido.")
+    if equipment is not None and (not equipment.is_active or equipment.option_list.code != "equipos"):
+        raise BusinessError("El equipo o metodología no es válido.")
     behavior = reason.behavior or {}
     disposal = bool(behavior.get("disposal"))
     lot = Lot.objects.select_related("product").get(pk=lot.pk)
@@ -251,7 +254,7 @@ def consume(*, user, lot, location, quantity, reason, notes="", justification=""
         with transaction.atomic():
             return _apply(lot=lot, location=location, delta=-quantity, type=StockMovement.Type.OUT, user=user,
                           reason=reason, notes=notes, justification=justification,
-                          idempotency_key=idempotency_key, session=session)
+                          idempotency_key=idempotency_key, session=session, equipment=equipment)
     except IntegrityError:
         # Dos solicitudes simultáneas con la misma clave de idempotencia.
         existing = _existing_for_key(idempotency_key, user)
@@ -279,7 +282,8 @@ def reverse_movement(*, movement, user, justification):
         raise BusinessError("Este movimiento ya fue revertido.")
     return _apply(lot=movement.lot, location=movement.location, delta=-movement.quantity,
                   type=StockMovement.Type.REVERSAL, user=user, reverses=movement, justification=justification,
-                  reason=movement.reason, notes=f"Reversión del movimiento {movement.uid}")
+                  reason=movement.reason, notes=f"Reversión del movimiento {movement.uid}",
+                  equipment=movement.equipment)
 
 
 # --------------------------------------------------------------------------- lotes

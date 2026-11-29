@@ -142,7 +142,7 @@ class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return scoped(StockMovement.objects.select_related(
-            "product", "lot", "section", "location", "user", "reversed_by"), self.request.user)
+            "product", "lot", "section", "location", "user", "reversed_by", "equipment"), self.request.user)
 
     @action(detail=True, methods=["post"])
     def reverse(self, request, pk=None):

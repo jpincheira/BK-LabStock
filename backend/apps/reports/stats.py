@@ -34,6 +34,10 @@ FORMULAS = {
                             "− pendiente de recibir. Nunca negativa.",
     "riesgo_vencimiento": "Simulación FEFO: unidades de cada lote que no alcanzarían a consumirse antes de su "
                           "vencimiento al ritmo de consumo promedio.",
+    "estacionalidad": "Con al menos un año de historia y 12 egresos en el último año: consumo diario del mismo período "
+                      "del año anterior (próximos «tiempo de entrega + 30» días, un año atrás) ÷ consumo diario promedio "
+                      "de ese año. El factor (entre 0,5 y 2) multiplica el consumo promedio del punto de reposición y "
+                      "de la cantidad recomendada.",
     "confiabilidad": "Limitada si hay menos de 30 días de historia o menos de 5 egresos en el período analizado. "
                      "Con menos de 30 días de historia el consumo se promedia sobre 30 días.",
 }
@@ -134,6 +138,7 @@ def overview(user, params):
             t=Sum("quantity")).order_by("t") if r["t"]],
         "by_reason": grouped("reason_label", "reason"),
         "by_category": grouped("product__category__name", "category"),
+        "by_equipment": [r for r in grouped("equipment__label", "equipment") if r["equipment"] != "—"],
         "products": rows,
         "no_movement": [r for r in rows if r["consumption"] == 0],
         "losses": loss_rows,
@@ -159,6 +164,35 @@ def es(number, decimals=2):
     """Número con coma decimal, sin ceros sobrantes."""
     text = f"{number:.{decimals}f}".rstrip("0").rstrip(".")
     return text.replace(".", ",") or "0"
+
+
+def seasonal_factors(user, p, today, horizon_for):
+    """Factor estacional por producto (ver FORMULAS["estacionalidad"]). Devuelve {producto: (factor, detalle)}."""
+    from django.db.models import Min
+
+    year_start = today - datetime.timedelta(days=365)
+    cons = net_consumption(user, {**p, "date_from": str(year_start), "date_to": str(today - datetime.timedelta(days=1))})
+    per_day, events = defaultdict(lambda: defaultdict(float)), defaultdict(int)
+    for m in cons.values("product_id", "quantity", "created_at", "type"):
+        per_day[m["product_id"]][timezone.localtime(m["created_at"]).date()] += float(-m["quantity"])
+        events[m["product_id"]] += m["type"] == StockMovement.Type.OUT
+    oldest = dict(StockMovement.objects.filter(type=StockMovement.Type.OUT, product_id__in=list(per_day))
+                  .values_list("product_id").annotate(first=Min("created_at")).values_list("product_id", "first"))
+    out = {}
+    for pid, days in per_day.items():
+        first = oldest.get(pid)
+        if first is None or timezone.localtime(first).date() > year_start or events[pid] < 12:
+            continue
+        annual = sum(days.values()) / 365
+        if annual <= 0:
+            continue
+        horizon = horizon_for(pid)
+        window = sum(v for d, v in days.items() if year_start <= d < year_start + datetime.timedelta(days=horizon))
+        factor = min(max((window / horizon) / annual, 0.5), 2.0)
+        if abs(factor - 1) >= 0.1:
+            out[pid] = (factor, f"Estacionalidad: hace un año, en los {horizon} días equivalentes, el consumo fue "
+                                f"{es(factor * 100, 0)} % del promedio anual; se ajusta el consumo esperado por {es(factor)}.")
+    return out
 
 
 def forecast(user, params):
@@ -192,6 +226,16 @@ def forecast(user, params):
         .select_related("unit").prefetch_related("suppliers")
     if p.get("category"):
         products = products.filter(category_id=p["category"])
+    products = list(products)
+
+    def lead_of(prod):
+        return prod.lead_time_days or next((s.lead_time_days for s in prod.suppliers.all() if s.lead_time_days), None)
+
+    leads = {prod.id: (lead_of(prod) or 14) + REVIEW_DAYS for prod in products}
+    from apps.core.models import SystemSetting
+
+    seasonal = seasonal_factors(user, p, today, lambda pid: leads.get(pid, 14 + REVIEW_DAYS)) \
+        if SystemSetting.get("forecast_seasonality") is not False else {}
     out = []
     for prod in products:
         series = [daily[prod.id].get(start + datetime.timedelta(days=i), 0.0) for i in range(HISTORY_DAYS)]
@@ -200,14 +244,16 @@ def forecast(user, params):
         window = series[-max(history_days, MIN_WINDOW_DAYS):] if 0 < history_days < HISTORY_DAYS else series
         mean = max(statistics.fmean(window), 0.0) if window else 0.0
         sd = statistics.pstdev(window) if len(window) > 1 else 0.0
-        lead = prod.lead_time_days or next((s.lead_time_days for s in prod.suppliers.all() if s.lead_time_days), None)
+        lead = lead_of(prod)
         lead_used = lead if lead is not None else 14
+        factor, season_note = seasonal.get(prod.id, (1.0, ""))
+        expected = mean * factor  # consumo esperado para el horizonte de reposición
         safety = Z_95 * sd * math.sqrt(lead_used)
-        reorder_point = mean * lead_used + safety
+        reorder_point = expected * lead_used + safety
         stock, pending, quarantine = float(usable[prod.id]), float(on_order.get(prod.id) or 0), float(blocked[prod.id])
         coverage = stock / mean if mean > 0 else None
         depletion = today + datetime.timedelta(days=int(coverage)) if coverage is not None and coverage < 3650 else None
-        recommended = max(mean * (lead_used + REVIEW_DAYS) + safety - stock - pending - quarantine, 0.0)
+        recommended = max(expected * (lead_used + REVIEW_DAYS) + safety - stock - pending - quarantine, 0.0)
         order_date = max(depletion - datetime.timedelta(days=lead_used), today) if depletion else None
 
         # Riesgo de vencimiento: consumo FEFO al ritmo promedio.
@@ -228,6 +274,8 @@ def forecast(user, params):
         else:
             reasons.append("Sin consumo registrado en los últimos 90 días.")
         reasons.append(f"Tiempo de entrega considerado: {lead_used} días" + ("" if lead is not None else " (valor por defecto; no está configurado)") + ".")
+        if season_note:
+            reasons.append(season_note)
         if pending:
             reasons.append(f"Pendiente de recibir en órdenes de compra: {es(pending)}.")
         if quarantine:
@@ -236,7 +284,7 @@ def forecast(user, params):
             reasons.append(f"Unas {es(at_risk, 1)} unidades vencerían antes de consumirse al ritmo actual.")
         out.append({
             "product": prod.id, "internal_code": prod.internal_code, "name": prod.name, "unit": prod.unit.name,
-            "daily_average": round(mean, 3), "daily_sd": round(sd, 3), "stock": stock, "quarantine": quarantine,
+            "daily_average": round(mean, 3), "daily_sd": round(sd, 3), "seasonal_factor": round(factor, 2), "stock": stock, "quarantine": quarantine,
             "on_order": pending, "lead_time_days": lead_used, "safety_stock": round(safety, 2),
             "reorder_point": round(reorder_point, 2), "coverage_days": int(coverage) if coverage is not None else None,
             "depletion_date": depletion, "order_by_date": order_date,

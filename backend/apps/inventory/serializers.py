@@ -130,6 +130,7 @@ class StockMovementSerializer(HidePricesMixin, serializers.ModelSerializer):
     lot_number = serializers.CharField(source="lot.lot_number", read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True)
     location_code = serializers.CharField(source="location.code", read_only=True)
+    equipment_label = serializers.CharField(source="equipment.label", read_only=True, default=None)
     username = serializers.CharField(source="user.username", read_only=True)
     is_reversed = serializers.SerializerMethodField()
 
@@ -137,7 +138,7 @@ class StockMovementSerializer(HidePricesMixin, serializers.ModelSerializer):
         model = StockMovement
         fields = ["id", "uid", "type", "type_label", "product", "product_name", "product_code", "lot", "lot_number",
                   "section", "section_name", "location", "location_code", "quantity", "balance_before",
-                  "balance_after", "reason", "reason_label", "notes", "justification", "unit_price", "currency",
+                  "balance_after", "reason", "reason_label", "equipment", "equipment_label", "notes", "justification", "unit_price", "currency",
                   "user", "username", "authorized_by", "created_at", "reverses", "is_reversed", "session"]
 
     def get_is_reversed(self, obj):
@@ -224,6 +225,8 @@ class ConsumeInputSerializer(serializers.Serializer):
     location = serializers.PrimaryKeyRelatedField(queryset=Location.objects.select_related("section"))
     quantity = serializers.DecimalField(max_digits=14, decimal_places=3, default=1)
     reason = serializers.PrimaryKeyRelatedField(queryset=OptionItem.objects.select_related("option_list"))
+    equipment = serializers.PrimaryKeyRelatedField(queryset=OptionItem.objects.select_related("option_list"),
+                                                   required=False, allow_null=True)
     notes = serializers.CharField(required=False, allow_blank=True, default="")
     justification = serializers.CharField(required=False, allow_blank=True, default="")
     idempotency_key = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")

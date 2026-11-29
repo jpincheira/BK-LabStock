@@ -27,6 +27,7 @@ def ensure_base_catalogs():
             option_list=lst, code=code,
             defaults={"label": label, "position": pos, "behavior": behavior, "is_default": pos == 0},
         )
+    OptionList.objects.get_or_create(code="equipos", defaults={"name": "Equipos y metodologías", "is_system": True})
     for code, name in [("un", "Unidad"), ("caja", "Caja"), ("kit", "Kit"), ("frasco", "Frasco"), ("ml", "Mililitro"),
                        ("ul", "Microlitro"), ("g", "Gramo"), ("rx", "Reacción"), ("det", "Determinación")]:
         UnitOfMeasure.objects.get_or_create(code=code, defaults={"name": name})

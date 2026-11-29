@@ -75,15 +75,24 @@ class BackupSerializer(serializers.ModelSerializer):
     class Meta:
         model = BackupRecord
         fields = ["id", "kind", "status", "status_label", "filename", "media_filename", "size_bytes", "sha256",
-                  "error", "purged", "created_at", "finished_at", "created_by_name"]
+                  "error", "purged", "created_at", "finished_at", "created_by_name", "encrypted", "offsite_status",
+                  "offsite_error"]
 
 
 class BackupViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = BackupRecord.objects.select_related("created_by")
     serializer_class = BackupSerializer
     perm_map = {"list": "backups.manage", "retrieve": "backups.manage", "run": "backups.manage",
-                "verify": "backups.manage"}
+                "verify": "backups.manage", "config": "backups.manage"}
     session_only = True
+
+    @action(detail=False, methods=["get"])
+    def config(self, request):
+        """Cómo se respalda (sin revelar la frase de cifrado)."""
+        from django.conf import settings
+
+        return Response({"encryption": bool(settings.BACKUP_PASSPHRASE), "offsite": bool(settings.BACKUP_OFFSITE_PATH),
+                         "hour": settings.BACKUP_HOUR})
 
     @action(detail=False, methods=["post"])
     def run(self, request):

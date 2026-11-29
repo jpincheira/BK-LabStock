@@ -220,6 +220,8 @@ class StockMovement(ImmutableModel):
     balance_after = models.DecimalField(**QTY)
     reason = models.ForeignKey("core.OptionItem", null=True, blank=True, on_delete=models.PROTECT)
     reason_label = models.CharField(max_length=120, blank=True)
+    equipment = models.ForeignKey("core.OptionItem", null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+                                  verbose_name="equipo o metodología")
     notes = models.TextField(blank=True)
     justification = models.TextField(blank=True)
     unit_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)

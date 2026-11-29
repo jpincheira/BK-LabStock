@@ -351,11 +351,135 @@ class StockImporter(Importer):
                                       notes="Carga de stock inicial por importación masiva")
 
 
+class LotImporter(Importer):
+    title = "Lotes (sin existencias)"
+    fields = [F("internal_code", "Identificador interno del producto", True, "RX-0001", aliases=("codigo", "producto")),
+              F("lot_number", "Número de lote", True, "24A77", aliases=("lote",)),
+              F("expiry_date", "Fecha de vencimiento", example="31-12-2027", aliases=("vencimiento",)),
+              F("manufacture_date", "Fecha de fabricación", aliases=("fabricacion",)),
+              F("supplier", "Proveedor (RUT o razón social)", aliases=("proveedor",)),
+              F("quality_status", "Estado de calidad", example="Aprobado", aliases=("estado", "calidad")),
+              F("unit_price", "Precio unitario", aliases=("precio",)),
+              F("notes", "Observaciones")]
+
+    def row(self, r):
+        from apps.inventory.models import Lot
+
+        product = Product.objects.filter(internal_code__iexact=text(r["internal_code"], "Producto", True)).first()
+        if product is None:
+            raise RowError(f"El producto «{r['internal_code']}» no existe.")
+        lot_number = text(r["lot_number"], "Número de lote", True, 80)
+        self.unique((product.pk, norm(lot_number)), "Producto y lote")
+        if product.lots.filter(lot_number=lot_number).exists():
+            raise RowError("El lote ya existe.")
+        supplier = None
+        if r.get("supplier"):
+            ref = text(r["supplier"], "Proveedor")
+            supplier = (Supplier.objects.filter(tax_id__iexact=ref).first()
+                        or Supplier.objects.filter(legal_name__iexact=ref).first()
+                        or Supplier.objects.filter(trade_name__iexact=ref).first())
+            if supplier is None:
+                raise RowError(f"El proveedor «{ref}» no existe.")
+        status = Lot.Quality.QUARANTINE if product.requires_quarantine else Lot.Quality.APPROVED
+        if r.get("quality_status"):
+            labels = {norm(label): value for value, label in Lot.Quality.choices} | {norm(v): v for v in Lot.Quality.values}
+            status = labels.get(norm(r["quality_status"]))
+            if status is None:
+                raise RowError("Estado de calidad no válido (Aprobado, En cuarentena, Pendiente de evaluación, "
+                               "En evaluación, Rechazado o Retirado).")
+        price = to_decimal(r.get("unit_price"), "Precio unitario", minimum=0)
+        if price is not None and not self.user.has_code("products.view_prices"):
+            raise RowError("No tiene permiso para registrar precios.")
+        lot = Lot(product=product, lot_number=lot_number, supplier=supplier, quality_status=status,
+                  expiry_date=to_date(r.get("expiry_date"), "Fecha de vencimiento", required=product.has_expiry),
+                  manufacture_date=to_date(r.get("manufacture_date"), "Fecha de fabricación"),
+                  unit_price=price, currency=product.currency, notes=text(r.get("notes"), "Observaciones") or "")
+        self.save(lot)
+        lot.internal_code = f"L{lot.pk:07d}"
+        lot.save(update_fields=["internal_code"])
+        self.created += 1
+
+
+class UserImporter(Importer):
+    title = "Usuarios"
+    supports_update = True
+    fields = [F("username", "Nombre de usuario", True, "mperez", aliases=("usuario",)),
+              F("email", "Correo electrónico", example="mperez@institucion.cl", aliases=("correo", "email")),
+              F("first_name", "Nombre", example="María"), F("last_name", "Apellido", example="Pérez"),
+              F("roles", "Roles (separados por coma)", example="Usuario operador", aliases=("rol", "roles")),
+              F("sections", "Secciones (códigos separados por coma)", example="BM, MIC", aliases=("seccion", "secciones")),
+              F("password", "Contraseña inicial", aliases=("clave", "contrasena"))]
+
+    def row(self, r):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.validators import validate_email
+
+        from apps.accounts.models import Role
+
+        User = get_user_model()
+        username = text(r["username"], "Nombre de usuario", True, 150)
+        if not re.fullmatch(r"[\w.@+-]+", username):
+            raise RowError("Nombre de usuario: solo letras, números y . @ + - _")
+        self.unique(username.lower(), "Usuario")
+        existing = User.objects.filter(username__iexact=username).first()
+        if existing and not self.update_existing:
+            raise RowError("El usuario ya existe (active «Actualizar existentes» para modificarlo).")
+        if existing and existing.is_superuser and not self.user.is_superuser:
+            raise RowError("Solo un superadministrador puede modificar esta cuenta.")
+        user = existing or User(username=username)
+        email = text(r.get("email"), "Correo", max_length=254)
+        if email:
+            try:
+                validate_email(email)
+            except ValidationError:
+                raise RowError("Correo electrónico no válido.")
+            user.email = email
+        for key in ("first_name", "last_name"):
+            if r.get(key):
+                setattr(user, key, text(r[key], key, max_length=150))
+        roles = []
+        for name in [x.strip() for x in str(r.get("roles") or "").split(",") if x.strip()]:
+            role = Role.objects.filter(name__iexact=name).first() or Role.objects.filter(code__iexact=name).first()
+            if role is None:
+                raise RowError(f"El rol «{name}» no existe.")
+            if role.code == "superadmin" and not self.user.is_superuser:
+                raise RowError("Solo un superadministrador puede asignar ese rol.")
+            roles.append(role)
+        sections = []
+        for code in [x.strip() for x in str(r.get("sections") or "").split(",") if x.strip()]:
+            section = Section.objects.filter(code__iexact=code).first()
+            if section is None:
+                raise RowError(f"La sección «{code}» no existe.")
+            sections.append(section)
+        password = str(r.get("password") or "")
+        if password:
+            try:
+                validate_password(password, user)
+            except ValidationError as exc:
+                raise RowError("Contraseña: " + " ".join(exc.messages))
+            user.set_password(password)
+        elif not existing:
+            user.set_unusable_password()  # el administrador asigna la contraseña desde Usuarios
+        user.save()
+        if roles:
+            user.roles.set(roles)
+        if sections:
+            user.sections.set(sections)
+            if user.default_section_id is None:
+                user.default_section = sections[0]
+                user.save(update_fields=["default_section"])
+        self.updated += bool(existing)
+        self.created += not existing
+
+
 ENTITIES = {"categories": CategoryImporter, "suppliers": SupplierImporter, "locations": LocationImporter,
-            "products": ProductImporter, "prices": PriceImporter, "stock": StockImporter}
+            "products": ProductImporter, "prices": PriceImporter, "stock": StockImporter, "lots": LotImporter,
+            "users": UserImporter}
 # Permiso adicional exigido por entidad (además de imports.run).
 ENTITY_PERMS = {"categories": "catalogs.manage", "suppliers": "suppliers.manage", "locations": "locations.manage",
-                "products": "products.manage", "prices": "products.manage", "stock": "receipts.create"}
+                "products": "products.manage", "prices": "products.manage", "stock": "receipts.create",
+                "lots": "lots.manage", "users": "users.manage"}
 
 
 # ------------------------------------------------------------------ lectura de archivos
@@ -410,7 +534,8 @@ def run(entity, upload, *, user, mapping=None, commit=False, update_existing=Fal
     missing = [f.label for f in importer.fields if f.required and f.key not in mapping]
     result = {"entity": entity, "headers": headers, "mapping": mapping, "total": len(rows), "errors": [],
               "missing_columns": missing, "committed": False, "preview": [
-                  {f.key: export_text(row.get(mapping.get(f.key))) for f in importer.fields if f.key in mapping}
+                  {f.key: ("••••" if f.key == "password" and row.get(mapping.get(f.key)) else export_text(row.get(mapping.get(f.key))))
+                   for f in importer.fields if f.key in mapping}
                   for row in rows[:10]]}
     if missing:
         return result

@@ -3,15 +3,16 @@
 # REEMPLAZA TODOS LOS DATOS ACTUALES. Antes de restaurar se genera un respaldo de seguridad.
 #
 # Uso:  ./scripts/restore.sh backups/labstock-AAAAMMDD-HHMMSS-N.dump
+#       ./scripts/restore.sh backups/labstock-AAAAMMDD-HHMMSS-N.dump.enc   (cifrado: requiere BACKUP_PASSPHRASE en .env)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh
 
 FILE="${1:-}"
 if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
-  echo "Uso: $0 <archivo .dump>"
+  echo "Uso: $0 <archivo .dump o .dump.enc>"
   echo "Respaldos disponibles:"
-  ls -1t backups/*.dump 2>/dev/null || echo "  (ninguno en ./backups)"
+  ls -1t backups/*.dump backups/*.dump.enc 2>/dev/null || echo "  (ninguno en ./backups)"
   exit 1
 fi
 
@@ -33,10 +34,30 @@ else
   echo "ADVERTENCIA: no existe $FILE.sha256; no es posible verificar la integridad del archivo."
 fi
 
+# Respaldo cifrado: se descifra con la frase de .env a un archivo temporal (solo legible por el propietario),
+# que se elimina al terminar.
+TMPFILES=()
+cleanup() { for f in "${TMPFILES[@]}"; do rm -f "$f"; done; }
+trap cleanup EXIT
+decrypt() {  # $1 = archivo .enc; imprime la ruta del archivo descifrado
+  local out
+  out="$(mktemp "backups/.restaurar-XXXXXX")"
+  chmod 600 "$out"
+  TMPFILES+=("$out")
+  docker compose run --rm --no-deps -T backend python manage.py backup_decrypt - - < "$1" > "$out" \
+    || { echo "ERROR: no se pudo descifrar $1 (¿BACKUP_PASSPHRASE en .env es la misma que al respaldar?)." >&2; exit 1; }
+  echo "$out"
+}
+ORIGINAL="$FILE"
+if [[ "$FILE" == *.enc ]]; then
+  echo "Descifrando el respaldo…"
+  FILE="$(decrypt "$FILE")"
+fi
+
 docker compose exec -T db pg_restore --list < "$FILE" > /dev/null || { echo "ERROR: el archivo no es un respaldo válido."; exit 1; }
 
 echo
-echo "Se reemplazarán TODOS los datos actuales por el contenido de: $FILE"
+echo "Se reemplazarán TODOS los datos actuales por el contenido de: $ORIGINAL"
 if [ "${LABSTOCK_RESTORE_CONFIRM:-}" != "RESTAURAR" ]; then
   read -r -p "Escriba RESTAURAR para continuar: " ANSWER
   [ "$ANSWER" = "RESTAURAR" ] || { echo "Operación cancelada. No se modificó nada."; exit 1; }
@@ -52,7 +73,11 @@ echo "3/5 Restaurando la base de datos…"
 docker compose exec -T db sh -c 'dropdb --force --if-exists -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
 docker compose exec -T db sh -c 'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$FILE"
 
-MEDIA="${FILE%.dump}-adjuntos.tar.gz"
+BASE="${ORIGINAL%.enc}"
+MEDIA="${BASE%.dump}-adjuntos.tar.gz"
+if [ ! -f "$MEDIA" ] && [ -f "$MEDIA.enc" ]; then
+  MEDIA="$(decrypt "$MEDIA.enc")"
+fi
 if [ -f "$MEDIA" ]; then
   echo "4/5 Restaurando archivos adjuntos…"
   docker compose run --rm --no-deps -T --user root --entrypoint sh backend -c \

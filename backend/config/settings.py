@@ -90,6 +90,8 @@ else:
 CELERY_BROKER_URL = REDIS_URL or "memory://"
 CELERY_TIMEZONE = env("TZ", "America/Santiago")
 BACKUP_DIR = env("BACKUP_DIR", str(BASE_DIR / "backups"))
+BACKUP_PASSPHRASE = env("BACKUP_PASSPHRASE", "")
+BACKUP_OFFSITE_PATH = env("BACKUP_OFFSITE_PATH", "")
 BACKUP_HOUR = int(env("BACKUP_HOUR", "2"))  # hora local del respaldo automático diario; -1 lo desactiva
 CELERY_BEAT_SCHEDULE = {
     "generar-alertas": {"task": "apps.inventory.tasks.generate_alerts_task", "schedule": 3600.0},

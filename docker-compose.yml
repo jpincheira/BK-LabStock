@@ -33,9 +33,12 @@ services:
       POSTGRES_HOST: db
       REDIS_URL: redis://redis:6379/0
       BACKUP_DIR: /backups
+      # Copia fuera del servidor (NAS, disco externo, carpeta de red montada en el anfitrión): ver .env.example.
+      BACKUP_OFFSITE_PATH: ${BACKUP_OFFSITE_DIR:+/offsite}
     volumes:
       - media_data:/app/media
       - ./backups:/backups
+      - ${BACKUP_OFFSITE_DIR:-./backups-offsite}:/offsite
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -56,9 +59,12 @@ services:
       POSTGRES_HOST: db
       REDIS_URL: redis://redis:6379/0
       BACKUP_DIR: /backups
+      # Copia fuera del servidor (NAS, disco externo, carpeta de red montada en el anfitrión): ver .env.example.
+      BACKUP_OFFSITE_PATH: ${BACKUP_OFFSITE_DIR:+/offsite}
     volumes:
       - media_data:/app/media
       - ./backups:/backups
+      - ${BACKUP_OFFSITE_DIR:-./backups-offsite}:/offsite
     command: ["celery", "-A", "config", "worker", "--beat", "--loglevel", "info", "--concurrency", "1", "--schedule", "/tmp/celerybeat-schedule"]
     depends_on:
       backend: { condition: service_healthy }

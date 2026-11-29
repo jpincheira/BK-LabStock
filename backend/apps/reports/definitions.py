@@ -188,6 +188,15 @@ def consumption_by_user(user, params):
     return ["Usuario", "Producto", "Consumo"], [[r["actor"], r["product__name"], -r["t"]] for r in rows if r["t"]]
 
 
+@report("consumption_by_equipment", "Consumo por equipo o metodología", filters=("section", "category", "date_from", "date_to"))
+def consumption_by_equipment(user, params):
+    """Egresos netos agrupados por el equipo o metodología indicado al consumir (la reversión hereda el del egreso)."""
+    rows = (net_consumption(user, params).values("equipment__label", "section__name", "product__name")
+            .annotate(t=Sum("quantity")).order_by("equipment__label", "section__name", "product__name"))
+    return ["Equipo o metodología", "Sección", "Producto", "Consumo"], [
+        [r["equipment__label"] or "Sin indicar", r["section__name"], r["product__name"], -r["t"]] for r in rows if r["t"]]
+
+
 @report("losses", "Pérdidas económicas", perm="products.view_prices")
 def losses(user, params):
     """Bajas (vencimiento, deterioro, derrame, pérdida) valorizadas al precio del lote, netas de reversiones."""

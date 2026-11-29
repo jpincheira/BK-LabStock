@@ -10,6 +10,7 @@ function Backups() {
   const toast = useToast();
   const qc = useQueryClient();
   const list = useList<any>("backups", { page_size: 10 });
+  const cfg = useQuery({ queryKey: ["backups-config"], queryFn: () => api("/backups/config/") });
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
@@ -20,13 +21,20 @@ function Backups() {
   const verify = async (id: number) => { const r = await api(`/backups/${id}/verify/`, { method: "POST" }); toast(r.ok ? "ok" : "error", r.detail); };
   return (
     <section className="mt-8 max-w-4xl">
-      <PageHeader title="Respaldos" subtitle="Respaldo automático diario en la carpeta «backups» del servidor. La restauración se realiza con scripts/restore.sh.">
+      <PageHeader title="Respaldos" subtitle={`Respaldo automático diario${cfg.data && cfg.data.hour >= 0 ? ` a las ${String(cfg.data.hour).padStart(2, "0")}:00` : ""} en la carpeta «backups» del servidor. Se restaura con scripts/restore.sh.`}>
         <Button onClick={run} disabled={busy}>{busy ? "Respaldando…" : "Respaldar ahora"}</Button>
       </PageHeader>
+      {cfg.data && (
+        <ul className="mb-3 space-y-1 text-sm">
+          <li>{cfg.data.encryption ? <StateBadge state="approved" label="Cifrado activo" /> : <StateBadge state="warning" label="Sin cifrar" />} {cfg.data.encryption ? "AES-256-GCM con la frase BACKUP_PASSPHRASE de .env (guárdela fuera del servidor)." : "Defina BACKUP_PASSPHRASE en .env para cifrar los respaldos."}</li>
+          <li>{cfg.data.offsite ? <StateBadge state="approved" label="Copia externa activa" /> : <StateBadge state="warning" label="Sin copia externa" />} {cfg.data.offsite ? "Cada respaldo se copia y verifica en la carpeta externa (BACKUP_OFFSITE_DIR)." : "Defina BACKUP_OFFSITE_DIR en .env (NAS o disco externo montado) o copie la carpeta backups a otro medio."}</li>
+        </ul>
+      )}
       <DataTable rows={list.data?.results ?? []} loading={list.isLoading} rowKey={(r) => r.id} empty="Aún no se ha generado ningún respaldo." columns={[
         { header: "Fecha", cell: (r) => fmtDateTime(r.created_at) },
         { header: "Tipo", cell: (r) => (r.kind === "scheduled" ? "Automático" : "Manual") },
-        { header: "Archivo", cell: (r) => <span className="font-mono text-xs">{r.filename}{r.media_filename && " + adjuntos"}</span> },
+        { header: "Archivo", cell: (r) => <span className="font-mono text-xs">{r.filename}{r.media_filename && " + adjuntos"}{r.encrypted && " (cifrado)"}</span> },
+        { header: "Copia externa", cell: (r) => (r.offsite_status === "ok" ? "Verificada" : r.offsite_status === "failed" ? <span className="text-red-700" title={r.offsite_error}>Falló</span> : "—") },
         { header: "Tamaño", className: "text-right", cell: (r) => (r.size_bytes ? `${(r.size_bytes / 1024).toLocaleString("es-CL", { maximumFractionDigits: 0 })} KiB` : "—") },
         { header: "Estado", cell: (r) => (r.status === "ok" ? <StateBadge state={r.purged ? "inactive" : "approved"} label={r.purged ? "Eliminado por retención" : "Correcto"} /> : <span title={r.error}><StateBadge state={r.status === "failed" ? "rejected" : "pending"} label={r.status_label} /></span>) },
         { header: "", className: "text-right", cell: (r) => (r.status === "ok" && !r.purged ? <Button variant="ghost" onClick={() => verify(r.id)}>Verificar integridad</Button> : null) },
@@ -233,6 +241,7 @@ export default function SettingsPage() {
           </Field>
           <Field label="Anticipación de alerta de vencimiento (días)"><input type="number" min="1" className="input" value={v.expiry_alert_days} onChange={(e) => set("expiry_alert_days", e.target.value)} /></Field>
           <Field label="Ventana anti-duplicados de escaneo (segundos)" hint="0 desactiva la advertencia."><input type="number" min="0" className="input" value={v.duplicate_scan_seconds} onChange={(e) => set("duplicate_scan_seconds", e.target.value)} /></Field>
+          <label className="flex items-center gap-2 self-end py-2 text-sm"><input type="checkbox" checked={v.forecast_seasonality !== false} onChange={(e) => set("forecast_seasonality", e.target.checked)} />Considerar estacionalidad en la predicción (requiere un año de historia)</label>
           <label className="flex items-center gap-2 self-end py-2 text-sm"><input type="checkbox" checked={!!v.auto_deduct_on_scan} onChange={(e) => set("auto_deduct_on_scan", e.target.checked)} />Descontar automáticamente al escanear</label>
           <Field label="Retención de respaldos (días)" hint="Los respaldos automáticos más antiguos se eliminan. 0: conservar todos."><input type="number" min="0" className="input" value={v.backup_retention_days} onChange={(e) => set("backup_retention_days", e.target.value)} /></Field>
         </fieldset>

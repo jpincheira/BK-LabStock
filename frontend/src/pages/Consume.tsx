@@ -35,6 +35,9 @@ export default function Consume() {
   const [code, setCode] = useState("");
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
+  const [equipment, setEquipment] = useState("");
+  const equipmentList = useQuery({ queryKey: ["option-lists", "equipos"], queryFn: () => api("/option-lists/equipos/").catch(() => null) });
+  const equipments = (equipmentList.data?.items ?? []).filter((x: any) => x.is_active);
   const [auto, setAuto] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [choices, setChoices] = useState<any>(null);
@@ -54,7 +57,7 @@ export default function Consume() {
   const doConsume = async (p: Pending, extra: Record<string, any> = {}, key: string = crypto.randomUUID()) => {
     setBusy(true);
     try {
-      const mv = await api("/consume/", { method: "POST", body: { lot: p.lot, location: p.location, quantity: qty || "1", reason, idempotency_key: key, ...extra } });
+      const mv = await api("/consume/", { method: "POST", body: { lot: p.lot, location: p.location, quantity: qty || "1", reason, equipment: equipment || null, idempotency_key: key, ...extra } });
       setFeedback({ ok: true, text: `Descontado: ${mv.product_name} · lote ${mv.lot_number} · ${fmtQty(-mv.quantity)} u. Saldo en ${mv.location_code}: ${fmtQty(mv.balance_after)}.` });
       beep(true);
       setChoices(null); setFefo(null); setDup(null); setJustification("");
@@ -104,6 +107,7 @@ export default function Consume() {
                 </div>
               </Field>
               <Field label="Cantidad"><input name="quantity" type="number" min="0.001" step="any" className="input py-2.5" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
+              {equipments.length > 0 && <Field label="Equipo o metodología"><select name="equipment" className="input py-2.5" value={equipment} onChange={(e) => setEquipment(e.target.value)}><option value="">— Sin indicar —</option>{equipments.map((x: any) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></Field>}
               <Field label="Motivo">
                 <select name="reason" className="input py-2.5" value={reason} onChange={(e) => setReason(e.target.value)}>
                   {activeReasons.map((r: any) => <option key={r.id} value={r.id}>{r.label}</option>)}
