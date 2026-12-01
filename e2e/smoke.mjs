@@ -100,7 +100,7 @@ await page.fill('input[name="internal_code"]', "E2E-001");
 await page.fill('input[name="name"]', "Reactivo de prueba E2E");
 await page.selectOption('select[name="unit"]', { label: "Kit" });
 await page.fill('input[name="min_stock"]', "2");
-await page.fill('input[name="manufacturer_barcode"]', "07809999000011");
+await page.fill('input[name="manufacturer_barcode"]', "07809999000014");
 await page.getByRole("button", { name: "Guardar" }).click();
 await page.getByText("Cambios guardados.").waitFor();
 await page.fill('input[aria-label="Buscar"]', "E2E-001");
@@ -108,34 +108,74 @@ await page.getByText("Reactivo de prueba E2E").waitFor();
 check("Producto creado y visible en el catálogo", true);
 await shot("03-catalogo");
 
-// 5. Ingreso con dos lotes
+// 5. Ingreso por escaneo de códigos de barras (borrador → revisión → confirmación)
+const iso = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString("sv-SE");
+const yymmddIn = (days) => { const x = new Date(Date.now() + days * 864e5); return String(x.getFullYear()).slice(2) + String(x.getMonth() + 1).padStart(2, "0") + String(x.getDate()).padStart(2, "0"); };
+const scanIn = async (code, gsThen) => {
+  await page.locator('input[name="scan"]').fill(code);
+  if (gsThen) { await page.keyboard.press("Control+BracketRight"); await page.keyboard.type(gsThen); }
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(900); // más que la ventana de doble lectura del lector (700 ms)
+};
 await page.click('a[href="/ingresos"]');
 await page.getByRole("button", { name: "Registrar ingreso" }).first().click();
+await page.waitForURL(/\/ingresos\/recepcion\/\d+/);
 await page.selectOption('select[name="section"]', { label: "Biología Molecular" });
+await page.waitForTimeout(600);
+await page.selectOption('select[name="default_location"]', { label: "BM-REF01 · Refrigerador 01" });
 await page.fill('input[name="document_number"]', "F-E2E-1");
-const iso = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString("sv-SE");
-const fillItem = async (i, lot, days, qty) => {
-  const row = page.locator(`[data-item="${i}"]`);
-  await row.locator('select[aria-label="Producto"]').selectOption({ label: "E2E-001 · Reactivo de prueba E2E" });
-  await row.locator('input[aria-label="Número de lote"]').fill(lot);
-  await row.locator('input[aria-label="Fecha de vencimiento"]').fill(iso(days));
-  await row.locator('input[aria-label="Cantidad"]').fill(String(qty));
-  await row.locator('select[aria-label="Ubicación"]').selectOption({ label: "BM-REF01 · Refrigerador 01" });
-};
-await fillItem(0, "E2E-PRONTO", 20, 2);
-await page.getByRole("button", { name: "Agregar producto o lote" }).click();
-await fillItem(1, "E2E-TARDE", 300, 5);
-await shot("04-ingreso");
-await page.locator('form button[type="submit"]').click();
-await page.getByText(/Ingreso ING-\d+ registrado/).waitFor();
-check("Ingreso con múltiples lotes registrado", true);
+await page.locator('input[name="document_number"]').blur();
+await page.waitForTimeout(400);
+check("Recepción: el campo de escaneo tiene el foco", await page.locator('input[name="scan"]').evaluate((el) => el === document.activeElement));
+// GS1 DataMatrix con separador FNC1 enviado como Ctrl+] (como lo hace un lector USB)
+await scanIn(`]d20107809999000014${"17" + yymmddIn(20)}10E2E-PRONTO`);
+await page.locator('[data-testid="scan-feedback"]').getByText(/(Reconocido|Revise): Reactivo de prueba E2E/).waitFor();
+check("Escaneo GS1 reconocido con confirmación visual", true);
+await scanIn(`]d20107809999000014${"17" + yymmddIn(20)}10E2E-PRONTO`);
+await scanIn(`0107809999000014${"17" + yymmddIn(300)}10E2E-TARDE`, "91INTERNO");
+const rxRows = page.locator('[data-testid="reception-table"] tbody tr');
+check("Mismo lote se agrupa y lote distinto crea otra fila", (await rxRows.count()) === 2 && (await rxRows.first().innerText()).includes("E2E-PRONTO"), await rxRows.first().innerText());
+for (let i = 0; i < 4; i++) { await rxRows.nth(1).getByRole("button", { name: "Aumentar cantidad" }).click(); await page.waitForTimeout(250); }
+await scanIn(`]d20107809999000014${"17" + yymmddIn(20)}10E2E-PRONTO`);
+check("Tercer escaneo suma una unidad", (await text('[data-testid="count-Escaneos"]')) === "4");
+await page.getByRole("button", { name: "Deshacer último escaneo" }).click();
+await page.waitForTimeout(500);
+check("Deshacer último escaneo", (await text('[data-testid="count-Escaneos"]')) === "3" && (await rxRows.first().innerText()).includes("2"));
+// Código desconocido: ventana con opciones; se cancela la lectura
+await scanIn("XYZ-DESCONOCIDO-9");
+await page.getByRole("dialog", { name: "Código no reconocido" }).waitFor();
+check("Código no reconocido abre la ventana de identificación", true);
+await page.getByRole("button", { name: "Cancelar la lectura" }).click();
+await page.waitForTimeout(500);
+// Código ambiguo sin separadores (ejemplo real 1): se ofrecen las interpretaciones
+await scanIn("010880613210152110H731B17270726");
+await page.getByRole("dialog", { name: "Producto no reconocido" }).waitFor();
+check("Producto no reconocido muestra lo extraído del código", (await text('[role="dialog"]')).includes("08806132101521"));
+await page.keyboard.press("Escape");
+await page.waitForTimeout(300);
+check("Producto no reconocido queda marcado en la tabla", (await rxRows.count()) === 3 && (await rxRows.nth(2).innerText()).includes("no reconocido"), await rxRows.nth(2).innerText());
+await rxRows.nth(2).getByRole("button", { name: "Eliminar fila" }).click();
+await page.getByRole("dialog", { name: "Confirmar" }).getByRole("button", { name: "Sí, continuar" }).click();
+await page.waitForTimeout(500);
+await page.reload();
+await page.locator('[data-testid="reception-table"]').waitFor();
+await page.waitForTimeout(500);
+check("Borrador recuperado tras recargar la página", (await rxRows.count()) === 2 && (await text('[data-testid="count-Unidades"]')) === "7");
+await shot("04-ingreso-escaneo");
+await page.locator("main").getByRole("button", { name: "Confirmar ingreso" }).first().click();
+await page.getByRole("dialog", { name: "Resumen de la recepción" }).waitFor();
+await shot("04b-resumen-ingreso");
+await page.getByRole("dialog").getByRole("button", { name: "Confirmar ingreso" }).dblclick();
+await page.getByText(/Ingreso confirmado el/).waitFor();
+const confirmed = await (await page.request.get(`${BASE}/api/lots/?search=E2E-PRONTO`)).json();
+check("Ingreso por escaneo confirmado una sola vez (doble clic)", confirmed.results.length === 1 && Number(confirmed.results[0].total) === 2, JSON.stringify(confirmed.results.map((l) => l.total)));
 
 // 6. Consumo por código: producto ambiguo → selección; FEFO; duplicado
 await page.click('a[href="/consumos"]');
 await page.locator('input[name="code"]').waitFor();
 await page.waitForTimeout(600);
 const scan = async (code) => { await page.fill('input[name="code"]', code); await page.keyboard.press("Enter"); };
-await scan("07809999000011");
+await scan("07809999000014");
 await page.getByText("Seleccione el lote").waitFor();
 check("Código ambiguo: solicita seleccionar lote", (await page.locator('[role="dialog"] tbody tr').count()) === 2);
 check("El lote recomendado (FEFO) aparece primero", (await page.locator('[role="dialog"] tbody tr').first().innerText()).includes("E2E-PRONTO"));
@@ -150,14 +190,14 @@ check("Consumo del lote recomendado", (await text('[data-testid="scan-feedback"]
 // Escaneo GS1 inequívoco del mismo lote, inmediatamente: advertencia de duplicado
 const d = new Date(Date.now() + 20 * 864e5);
 const yymmdd = String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
-await scan(`010780999900001117${yymmdd}10E2E-PRONTO`);
+await scan(`010780999900001417${yymmdd}10E2E-PRONTO`);
 await page.getByText("Posible escaneo duplicado").waitFor();
 check("GS1 reconocido y escaneo duplicado detectado", true);
 await page.getByRole("button", { name: "Sí, descontar otra vez" }).click();
 await page.getByText(/Saldo en BM-REF01: 0/).waitFor();
 check("Segundo descuento confirmado deja saldo 0", true);
 await page.waitForTimeout(3500);
-await scan(`010780999900001117${yymmdd}10E2E-PRONTO`);
+await scan(`010780999900001417${yymmdd}10E2E-PRONTO`);
 await page.getByText(/sin existencias disponibles|Stock insuficiente/).waitFor();
 check("Sin stock: el consumo se rechaza (nunca negativo)", true);
 await scan("L-NO-EXISTE");
@@ -329,16 +369,25 @@ await page.keyboard.press("Escape");
 await page.click('a[href="/ingresos"]');
 await page.getByRole("heading", { name: "Ingresos" }).waitFor();
 await page.getByRole("button", { name: "Registrar ingreso" }).first().click();
+await page.waitForURL(/\/ingresos\/recepcion\/\d+/);
 await page.selectOption('select[name="section"]', { label: "Biología Molecular" });
 await page.waitForTimeout(500);
 await page.selectOption('select[name="purchase_order"]', { index: 1 });
-const poRow = page.locator('[data-item="0"]');
-check("Recepción: la orden precarga producto y cantidad pendiente", (await poRow.locator('input[aria-label="Cantidad"]').inputValue()) === "2");
-await poRow.locator('input[aria-label="Número de lote"]').fill("PCR-OC-1");
-await poRow.locator('input[aria-label="Fecha de vencimiento"]').fill(iso(250));
-await poRow.locator('select[aria-label="Ubicación"]').selectOption({ label: "BM-CON01 · Congelador -20 °C" });
-await page.locator('form button[type="submit"]').click();
-await page.getByText(/Ingreso ING-\d+ registrado/).waitFor();
+await page.waitForTimeout(500);
+await page.getByRole("button", { name: "Cargar pendientes" }).click();
+await page.waitForTimeout(800);
+const poRow = page.locator('[data-testid="reception-table"] tbody tr').first();
+check("Recepción: la orden precarga producto y cantidad pendiente", (await poRow.innerText()).includes("2"), await poRow.innerText());
+await poRow.getByRole("button", { name: "Editar" }).click();
+await page.fill('[role="dialog"] input[name="lot_number"]', "PCR-OC-1");
+await page.fill('[role="dialog"] input[name="expiry_date"]', iso(250));
+const conOpt = await page.locator('[role="dialog"] select[name="location"] option', { hasText: "BM-CON01" }).first().getAttribute("value");
+await page.selectOption('[role="dialog"] select[name="location"]', conOpt);
+await page.getByRole("button", { name: "Guardar cambios" }).click();
+await page.waitForTimeout(600);
+await page.locator("main").getByRole("button", { name: "Confirmar ingreso" }).first().click();
+await page.getByRole("dialog").getByRole("button", { name: "Confirmar ingreso" }).click();
+await page.getByText(/Ingreso confirmado el/).waitFor();
 const order = await (await page.request.get(`${BASE}/api/purchase-orders/1/`)).json();
 check("Orden de compra queda Recibida tras el ingreso", order.status === "received", order.status);
 

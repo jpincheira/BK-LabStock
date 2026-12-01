@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, Undo2 } from "lucide-react";
+import { Download, ScanBarcode, Undo2 } from "lucide-react";
+import { ScannedCodes } from "./Receipts";
 import { useState } from "react";
 import { api, downloadCsv, fmtDateTime, fmtQty, Page } from "../api";
 import { useAuth } from "../auth";
@@ -14,6 +15,7 @@ export default function Movements() {
   const sections = useOptions("sections");
   const list = useList<any>("movements", f);
   const [target, setTarget] = useState<any>(null);
+  const [scanned, setScanned] = useState<any>(null);
   const [just, setJust] = useState("");
   const [error, setError] = useState("");
 
@@ -64,10 +66,17 @@ export default function Movements() {
         { header: "Stock ant. → post.", className: "text-right", cell: (m) => <span className="whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-400">{fmtQty(m.balance_before)} → {fmtQty(m.balance_after)}</span> },
         { header: "Motivo", cell: (m) => <div>{m.reason_label || "—"}{(m.justification || m.notes) && <div className="max-w-xs truncate text-xs text-slate-500" title={m.justification || m.notes}>{m.justification || m.notes}</div>}</div> },
         { header: "Usuario", cell: (m) => m.username },
-        { header: "", className: "text-right", cell: (m) => (m.is_reversed ? <StateBadge state="inactive" label="Revertido" />
-          : m.type !== "REV" && can("movements.reverse") ? <button title="Revertir movimiento" aria-label="Revertir movimiento" onClick={() => { setJust(""); setError(""); setTarget(m); }} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Undo2 size={15} /></button> : null) },
+        { header: "", className: "text-right", cell: (m) => (<div className="flex items-center justify-end gap-1">
+          {m.type === "IN" && <button title="Código original escaneado" aria-label="Código original escaneado" onClick={() => setScanned(m)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><ScanBarcode size={15} /></button>}
+          {m.is_reversed ? <StateBadge state="inactive" label="Revertido" />
+          : m.type !== "REV" && can("movements.reverse") ? <button title="Revertir movimiento" aria-label="Revertir movimiento" onClick={() => { setJust(""); setError(""); setTarget(m); }} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Undo2 size={15} /></button> : null}</div>) },
       ]} />
       <Pagination page={Number(f.page)} count={list.data?.count ?? 0} onPage={(p) => setF({ page: String(p) })} />
+      {scanned && (
+        <Modal title={`Código escaneado · ${scanned.product_name} · lote ${scanned.lot_number}`} onClose={() => setScanned(null)} wide>
+          <ScannedCodes movement={scanned.id} />
+        </Modal>
+      )}
       {target && (
         <Modal title="Revertir movimiento" onClose={() => setTarget(null)}>
           <div className="space-y-3 text-sm">

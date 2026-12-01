@@ -14,6 +14,10 @@ Códigos reconocidos, en este orden:
 3. **Código del producto** (GTIN/EAN del fabricante o código interno): si hay varios lotes, el sistema
    muestra los candidatos ordenados según FEFO/FIFO para elegir.
 
+En **Ingresos → Registrar ingreso** el lector se usa para recibir productos: se reconocen además
+EAN-8/13, UPC-A/E, ITF-14, Code 39, códigos con prefijo de simbología (`]C1`, `]d2`, `]Q3`) y formatos
+propietarios configurables. Vea [21_RECEPCION_POR_ESCANEO.md](21_RECEPCION_POR_ESCANEO.md).
+
 ## 8.2 Configurar el lector
 
 Use el manual del fabricante para leer los códigos de configuración. Lo necesario:

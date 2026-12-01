@@ -1,5 +1,34 @@
 # Historial de cambios
 
+## 1.1.0 — 01-12-2026 (recepción por escaneo)
+
+**Nuevo**
+- Ingresos → **Registrar ingreso** es ahora una pantalla de recepción para lector de códigos: cada lectura
+  suma 1 unidad, se agrupa por producto, lote, vencimiento, presentación y ubicación, y el stock solo
+  cambia al **Confirmar ingreso** (todo o nada, sin duplicar con doble clic o reintentos). Sigue
+  disponible el ingreso manual. Tutorial: [21_RECEPCION_POR_ESCANEO.md](21_RECEPCION_POR_ESCANEO.md).
+- Intérprete GS1 completo (identificadores 00–99, con o sin separador, paréntesis y prefijos de
+  simbología). Si un código sin separadores admite varias lecturas, no adivina: pide elegir.
+- Borradores de recepción con guardado automático, recepciones pendientes, deshacer, historial de cada
+  lectura, cola sin conexión y comprobante PDF.
+- Varios códigos por producto (GTIN alternativos, interno, proveedor, propietario) con presentación.
+- **Formatos de códigos** de fabricantes (posiciones, separador o expresión regular) con simulador,
+  validación y versiones.
+- Trazabilidad del código original escaneado desde Ingresos y Movimientos.
+
+**Cambios que requieren acción**
+- Ejecute `update.sh` (o `update.ps1`): crea un respaldo verificado y aplica migraciones **solo
+  aditivas** (tablas nuevas y permisos). Los códigos de barras existentes de cada producto se copian a la
+  tabla de códigos; los campos originales no se modifican. Si un mismo código figura en dos productos, no
+  se copia y la consola lo informa para resolverlo en la ficha.
+- Permisos nuevos: `barcodes.manage` (superadmin y administrador de inventario),
+  `receipts.manage_drafts` y `receipts.authorize_serial` (además el supervisor). Los roles predeterminados
+  los reciben al migrar; revise los roles personalizados.
+- Configuración → Reglas de inventario: «Recepción: lectura doble del lector» (700 ms) y «Recepción:
+  carácter que el lector usa como separador GS» (vacío), para lectores que no envían el carácter GS.
+- El formulario antiguo «Nuevo ingreso» fue reemplazado por la nueva pantalla; los ingresos anteriores
+  no cambian.
+
 ## 1.0.0 — 29-11-2026 (especificación completa)
 
 **Nuevo**

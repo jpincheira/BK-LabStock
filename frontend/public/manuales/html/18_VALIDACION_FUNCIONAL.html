@@ -26,7 +26,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 </ol>
 <h2 id="pruebas">Pruebas</h2>
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-<p>34 pruebas, 24 críticas.</p>
+<p>39 pruebas, 27 críticas.</p>
 <table>
 <thead>
 <tr>
@@ -126,6 +126,46 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <td>Ingreso todo o nada</td>
 <td>Intente guardar un ingreso con una línea válida y otra con cantidad 0.</td>
 <td>Se rechaza completo; no se crea ningún lote.</td>
+</tr>
+<tr>
+<td>VAL-I03</td>
+<td>Ingresos</td>
+<td><strong>Sí</strong></td>
+<td>Recepción por escaneo: conteo y agrupación</td>
+<td>En Ingresos → Registrar ingreso, lea 3 veces el mismo envase GS1 y 1 vez un envase del mismo producto con otro lote.</td>
+<td>Escaneos 4, Unidades 4, dos filas (3 y 1); Enter nunca confirma el ingreso; el stock no cambia hasta confirmar.</td>
+</tr>
+<tr>
+<td>VAL-I04</td>
+<td>Ingresos</td>
+<td><strong>Sí</strong></td>
+<td>Recepción por escaneo: código ambiguo</td>
+<td>Lea un GS1 sin separadores con lote variable (p. ej. 010880613210152110H731B17270726).</td>
+<td>La fila queda «Pendiente de revisión» con «Elegir lectura»; no se puede confirmar hasta elegir la interpretación.</td>
+</tr>
+<tr>
+<td>VAL-I05</td>
+<td>Ingresos</td>
+<td>No</td>
+<td>Recepción por escaneo: producto no reconocido</td>
+<td>Lea un GTIN válido que no esté en el catálogo y asócielo a un producto existente.</td>
+<td>El diálogo muestra lo extraído; tras asociar, la siguiente lectura lo reconoce y la asociación aparece en Auditoría.</td>
+</tr>
+<tr>
+<td>VAL-I06</td>
+<td>Ingresos</td>
+<td><strong>Sí</strong></td>
+<td>Recepción por escaneo: borrador y confirmación única</td>
+<td>Lea 2 envases, recargue la página, continúe desde Recepciones pendientes y confirme con doble clic.</td>
+<td>El borrador se recupera completo; se crea un solo ingreso; el comprobante PDF y el código original se ven desde Movimientos.</td>
+</tr>
+<tr>
+<td>VAL-I07</td>
+<td>Ingresos</td>
+<td>No</td>
+<td>Formato propietario de fabricante</td>
+<td>En Formatos de códigos cree una regla por posiciones para 116470?2500013959 (lote 1–6, referencia 8–17), pruébela en el simulador y lea el código en recepción.</td>
+<td>El simulador muestra lote 116470 y referencia 2500013959; la recepción usa la regla y registra su versión.</td>
 </tr>
 <tr>
 <td>VAL-E01</td>
@@ -320,4 +360,4 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <li>100 % de las pruebas críticas aprobadas.</li>
 <li>Las no críticas rechazadas tienen un plan de corrección con fecha y responsable.</li>
 <li>Repetir las pruebas afectadas después de cada actualización mayor o cambio de servidor.</li>
-</ul><p class="pie">LabStock Manager 1.0.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>
+</ul><p class="pie">LabStock Manager 1.1.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>

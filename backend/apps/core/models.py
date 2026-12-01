@@ -85,7 +85,10 @@ class SystemSetting(models.Model):
         "language": "es",
         "tours_enabled": True,
         "setup_wizard_done": False,  # asistente de puesta en marcha (tras crear el administrador)
-        "webhook_allowlist": [],  # hosts autorizados para las acciones «webhook» de las automatizaciones
+        "webhook_allowlist": [],
+        # Recepción por escaneo
+        "reception_duplicate_ms": 700,  # lecturas idénticas más seguidas que esto = doble lectura del lector
+        "reception_gs_substitute": "",  # carácter que el lector envía en lugar del separador GS (ASCII 29)  # hosts autorizados para las acciones «webhook» de las automatizaciones
     }
     PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed", "theme", "language")
     SECTION_OVERRIDABLE = ("expiry_alert_days", "duplicate_scan_seconds", "auto_deduct_on_scan", "rotation_strategy")

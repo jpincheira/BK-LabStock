@@ -1,10 +1,11 @@
-# Registro de funcionalidades — LabStock Manager 1.0.0
+# Registro de funcionalidades — LabStock Manager 1.1.0
 
 Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que pasan.
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
-Pruebas: 105 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
-67 verificaciones en navegador (`e2e/smoke.mjs`). En la versión 1.0.0 se reconstruyeron las imágenes de
+Pruebas: 161 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+76 verificaciones en navegador (`e2e/smoke.mjs`). En la 1.1.0 se agregaron 56 pruebas del intérprete de
+códigos y de la recepción por escaneo (los 6 códigos reales de ejemplo y los 26 escenarios de aceptación). En la versión 1.0.0 se reconstruyeron las imágenes de
 Docker Compose, se aplicaron las migraciones sobre una base vacía y se ejecutó el recorrido de navegador
 completo contra los contenedores (67 de 67). En la 0.5.0 se verificaron además `backup.sh` y
 `restore.sh`, las tareas programadas del contenedor `worker`, `install.sh`, `healthcheck.sh`,
@@ -18,7 +19,7 @@ en `.env`).
 | Acceso | Asistente inicial que crea al administrador (sin credenciales predeterminadas, una sola vez); inicio y cierre de sesión; CSRF; bloqueo tras intentos fallidos; cierre por inactividad; política de contraseñas; verificación en dos pasos (TOTP, RFC 6238) opcional u obligatoria por configuración, con QR, códigos de recuperación de un solo uso, anti-repetición, bloqueo por intentos y restablecimiento por un administrador |
 | Permisos | Roles predeterminados y personalizados; permisos validados en backend en cada endpoint; restricción por sección; ocultamiento de precios; protección contra escalada de privilegios |
 | Catálogo | Productos (ficha completa salvo imagen y adjuntos), categorías y subcategorías, unidades, proveedores, secciones, ubicaciones jerárquicas; desactivación en lugar de eliminación |
-| Ingresos | Recepción manual con múltiples lotes, todo o nada; cuarentena automática por producto; advertencia por temperatura incompatible o lote recibido vencido |
+| Ingresos | Recepción por escaneo con borrador persistente (GS1 00–99, EAN/UPC/ITF-14, Code 128/39, códigos internos y formatos propietarios con versiones), agrupación por producto/lote/vencimiento/presentación/ubicación, 6 estados de validación, selección de lectura ambigua sin adivinar, producto no reconocido con asociación de códigos, deshacer e historial por lectura, anti-lectura doble, series repetidas con autorización, confirmación atómica e idempotente, comprobante PDF y trazabilidad del código original; recepción manual con múltiples lotes, todo o nada; cuarentena automática por producto; advertencia por temperatura incompatible o lote recibido vencido |
 | Consumo | Pantalla para lector USB; código interno de lote, código de producto y GS1 (GTIN, lote, vencimiento, serie); selección cuando el código es ambiguo; descuento automático configurable; confirmación visual y sonora; lista de sesión, descarga CSV, limpiar sin borrar movimientos, sesiones anteriores |
 | Reglas | Stock nunca negativo (servicio + CHECK en base de datos); consumos simultáneos sin sobreventa; idempotencia; advertencia de escaneo duplicado; FEFO/FIFO con justificación y permiso; bloqueo de vencidos, rechazados, retirados y en cuarentena; bajas con permiso propio; vencimiento efectivo tras apertura o reconstitución (por lote) |
 | Lotes | Estados de calidad y transiciones permitidas; liberación, rechazo y retiro; cambio de vencimiento con permiso y auditoría; trazabilidad completa del lote |

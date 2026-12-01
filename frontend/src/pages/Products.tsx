@@ -4,6 +4,7 @@ import { ACTIVE_FIELD, activeFilter, CrudPage, FieldDef } from "../components/Cr
 import { useOptions } from "../hooks";
 import { useState } from "react";
 import { Attachments } from "../components/Attachments";
+import { ProductCodes } from "../components/ProductCodes";
 import { ActiveBadge, Button, Modal, StateBadge } from "../ui";
 
 const CRIT = [{ value: "low", label: "Baja" }, { value: "medium", label: "Media" }, { value: "high", label: "Alta" }, { value: "critical", label: "Crítica" }];
@@ -38,6 +39,7 @@ export default function Products() {
   const prices = can("products.view_prices");
   const categories = useOptions("categories");
   const [docs, setDocs] = useState<any>(null);
+  const [codes, setCodes] = useState<any>(null);
   const fields: FieldDef[] = [
     { group: "Identificación", name: "internal_code", label: "Identificador interno", required: true },
     { group: "Identificación", name: "name", label: "Nombre del producto", required: true },
@@ -46,7 +48,7 @@ export default function Products() {
     { group: "Identificación", name: "manufacturer", label: "Fabricante" },
     { group: "Identificación", name: "brand", label: "Marca" },
     { group: "Identificación", name: "catalog_number", label: "Referencia / n.º de catálogo" },
-    { group: "Identificación", name: "manufacturer_barcode", label: "Código de barras del fabricante", hint: "GTIN/EAN. Se usa para reconocer códigos GS1." },
+    { group: "Identificación", name: "manufacturer_barcode", label: "Código de barras del fabricante", hint: "GTIN/EAN principal. Para más códigos (otros GTIN, proveedores, propietarios) use el botón «Códigos» del listado." },
     { group: "Identificación", name: "internal_barcode", label: "Código de barras interno" },
     { group: "Identificación", name: "regulatory_class", label: "Clasificación", type: "select", options: [{ value: "IVD", label: "IVD" }, { value: "RUO", label: "RUO" }, { value: "NA", label: "No aplica" }], default: "NA", required: true },
     { group: "Identificación", name: "description", label: "Descripción", type: "textarea" },
@@ -80,6 +82,11 @@ export default function Products() {
   ];
   return (
     <>
+    {codes && (
+      <Modal title={`Códigos de barras · ${codes.name}`} onClose={() => setCodes(null)} wide>
+        <ProductCodes product={codes} canManage={can("products.manage")} />
+      </Modal>
+    )}
     {docs && (
       <Modal title={`Documentos e imágenes · ${docs.name}`} onClose={() => setDocs(null)} wide>
         <Attachments entity="product" id={docs.id} canManage={can("products.manage")} kinds={["image", "datasheet", "sds", "coa", "other"]} title="Imágenes, fichas técnicas, insertos y hojas de seguridad" />
@@ -104,7 +111,7 @@ export default function Products() {
         { header: "Nivel", cell: (r) => (Number(r.stock_total) <= 0 ? <StateBadge state="depleted" label="Sin stock" /> : Number(r.stock_total) < Number(r.min_stock) ? <StateBadge state="low" label="Bajo mínimo" /> : <StateBadge state="available" />) },
         ...(prices ? [{ header: "Precio ref.", className: "text-right", cell: (r: any) => fmtMoney(r.reference_price, r.currency) }] : []),
         { header: "Estado", cell: (r) => <ActiveBadge active={r.is_active} /> },
-        { header: "", className: "text-right", cell: (r) => <Button variant="ghost" onClick={() => setDocs(r)}>Documentos</Button> },
+        { header: "", className: "text-right", cell: (r) => <div className="flex justify-end"><Button variant="ghost" onClick={() => setCodes(r)}>Códigos</Button><Button variant="ghost" onClick={() => setDocs(r)}>Documentos</Button></div> },
       ]}
       fields={fields} />
     </>

@@ -214,7 +214,7 @@ export default function SettingsPage() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      const body = { ...v, expiry_alert_days: Number(v.expiry_alert_days), duplicate_scan_seconds: Number(v.duplicate_scan_seconds), backup_retention_days: Number(v.backup_retention_days) };
+      const body = { ...v, expiry_alert_days: Number(v.expiry_alert_days), duplicate_scan_seconds: Number(v.duplicate_scan_seconds), reception_duplicate_ms: Number(v.reception_duplicate_ms ?? 700), backup_retention_days: Number(v.backup_retention_days) };
       const saved = await api("/settings/", { method: "PUT", body });
       setV(saved); setError(""); toast("ok", "Configuración guardada.");
       ["settings", "public-info", "dashboard"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
@@ -241,6 +241,8 @@ export default function SettingsPage() {
           </Field>
           <Field label="Anticipación de alerta de vencimiento (días)"><input type="number" min="1" className="input" value={v.expiry_alert_days} onChange={(e) => set("expiry_alert_days", e.target.value)} /></Field>
           <Field label="Ventana anti-duplicados de escaneo (segundos)" hint="0 desactiva la advertencia."><input type="number" min="0" className="input" value={v.duplicate_scan_seconds} onChange={(e) => set("duplicate_scan_seconds", e.target.value)} /></Field>
+          <Field label="Recepción: lectura doble del lector (milisegundos)" hint="Dos lecturas idénticas más seguidas que esto se consideran una sola (el lector repitió el código). 0 lo desactiva."><input type="number" min="0" max="5000" step="100" className="input" name="reception_duplicate_ms" value={v.reception_duplicate_ms ?? 700} onChange={(e) => set("reception_duplicate_ms", e.target.value)} /></Field>
+          <Field label="Recepción: carácter que el lector usa como separador GS" hint="Solo si el lector no puede enviar el separador GS1 (ASCII 29) y se configuró para reemplazarlo, por ejemplo por «~». Vacío: no se usa."><input className="input font-mono" maxLength={3} name="reception_gs_substitute" value={v.reception_gs_substitute ?? ""} onChange={(e) => set("reception_gs_substitute", e.target.value)} /></Field>
           <label className="flex items-center gap-2 self-end py-2 text-sm"><input type="checkbox" checked={v.forecast_seasonality !== false} onChange={(e) => set("forecast_seasonality", e.target.checked)} />Considerar estacionalidad en la predicción (requiere un año de historia)</label>
           <label className="flex items-center gap-2 self-end py-2 text-sm"><input type="checkbox" checked={!!v.auto_deduct_on_scan} onChange={(e) => set("auto_deduct_on_scan", e.target.checked)} />Descontar automáticamente al escanear</label>
           <Field label="Retención de respaldos (días)" hint="Los respaldos automáticos más antiguos se eliminan. 0: conservar todos."><input type="number" min="0" className="input" value={v.backup_retention_days} onChange={(e) => set("backup_retention_days", e.target.value)} /></Field>

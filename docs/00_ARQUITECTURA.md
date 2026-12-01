@@ -24,6 +24,9 @@ PostgreSQL 16 (datos)       Redis 7 (caché, bloqueo de accesos; cola de Celery 
 - Cada aplicación Django es un módulo con sus modelos, API y reglas; las fases siguientes agregan
   aplicaciones (`quality`, `purchasing`, `counts`, `customization`…) sin tocar las existentes.
 - Toda variación de stock pasa por un único servicio transaccional (`apps/inventory/services.py`).
+- La recepción por escaneo (`apps/receiving`) trabaja sobre borradores que no tocan el stock; al confirmar
+  llama a ese mismo servicio dentro de una sola transacción. El intérprete de códigos
+  (`apps/receiving/barcode/`: GS1, GTIN y reglas propietarias) es Python puro y no accede a la base de datos.
   Los módulos futuros (transferencias, conteos, módulos personalizados) deben usarlo; no escriben saldos.
 
 ## 2. Modelo de base de datos
@@ -45,6 +48,11 @@ Implementado (núcleo):
 | `StockMovement` | Libro de movimientos | solo inserción; `balance_after = balance_before + quantity` (CHECK); clave de idempotencia única; una sola reversión por movimiento |
 | `Receipt`, `ReceiptItem` | Recepciones | cantidad > 0 |
 | `ConsumptionSession` | Sesión de consumo por escáner | — |
+| `ProductCode` | Códigos de cada producto (GTIN, alternativos, interno, propietario) con presentación | un código activo pertenece a un solo producto; un GTIN principal por producto |
+| `BarcodeFormatRule`, `BarcodeFormatRuleVersion` | Formatos propietarios de fabricantes y su historial | versión incremental; ejemplos obligatorios |
+| `BarcodeInterpretation` | Lectura elegida y recordada para un código ambiguo | única por código normalizado |
+| `ReceptionDraft`, `ReceptionLine` | Borrador de recepción por escaneo y sus filas | clave de confirmación única (idempotencia); la fila se enlaza a su `ReceiptItem` al confirmar |
+| `ScanEvent`, `ReceptionLog` | Cada lectura individual y la bitácora del borrador | único por (borrador, n.º) y (borrador, id. de cliente) |
 
 Relación central: `Product 1—N Lot 1—N StockBalance N—1 Location N—1 Section`, y
 `StockMovement` referencia producto, lote, sección, ubicación, usuario, motivo y, si corresponde,
@@ -65,6 +73,8 @@ defecto. El frontend usa los mismos códigos solo para ocultar lo que el usuario
 | Ver precios y costos | ✔ | ✔ | ✔ | | ✔ | ✔ |
 | Crear y modificar productos / catálogos | ✔ | ✔ | | | | |
 | Registrar ingresos | ✔ | ✔ | ✔ | | | |
+| Ver y continuar borradores de recepción ajenos; autorizar serie repetida | ✔ | ✔ | ✔ | | | |
+| Administrar formatos de códigos de barras | ✔ | ✔ | | | | |
 | Registrar consumos | ✔ | ✔ | ✔ | ✔ | | |
 | Dar de baja (vencimiento, deterioro, pérdida) | ✔ | ✔ | ✔ | | | |
 | Continuar pese a advertencia FEFO | ✔ | ✔ | ✔ | | | |

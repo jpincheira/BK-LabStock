@@ -12,20 +12,27 @@ Reglas que el sistema aplica siempre:
 
 ## 12.1 Registrar el ingreso de un reactivo (y un lote nuevo)
 
-**Dónde:** Operación → Ingresos → **Nuevo ingreso**.
+**Dónde:** Operación → Ingresos → **Registrar ingreso**. El tutorial completo, con lector de códigos,
+códigos ambiguos, productos no reconocidos y formatos de fabricantes, está en
+[21_RECEPCION_POR_ESCANEO.md](21_RECEPCION_POR_ESCANEO.md).
 
-1. Encabezado: sección, proveedor, número de documento (factura o guía), n.º de orden de compra si
-   corresponde, fecha, temperatura de recepción, condiciones de transporte, embalaje en buen estado.
-2. Por cada producto recibido agregue una línea: producto, ubicación, **número de lote**, **vencimiento**,
-   cantidad y precio unitario. Un mismo ingreso puede tener varios lotes.
-3. **Guardar**.
+1. En **Datos de la recepción**: sección de destino, ubicación predeterminada, proveedor, n.º de factura o
+   guía, orden de compra si corresponde (**Cargar pendientes** trae sus líneas), fecha, temperatura,
+   condiciones de transporte y embalaje.
+2. **Lea cada envase** con el lector en el campo de escaneo: cada lectura suma 1 unidad y se agrupa por
+   producto, lote, vencimiento, presentación y ubicación. Sin lector, use **Agregar producto
+   manualmente** (producto, lote, vencimiento, cantidad, ubicación y precio).
+3. Corrija las filas en rojo o azul (**Editar**, **Elegir lectura**, **Identificar**).
+4. **Confirmar ingreso** → revise el resumen → **Confirmar ingreso**.
 
 **Resultado esperado:** el lote aparece en Inventario y en Lotes y vencimientos, con un movimiento de
-ingreso. Si el producto exige cuarentena, el lote queda *En cuarentena* y no se puede consumir hasta
-liberarlo (12.9).
+ingreso, y queda disponible el comprobante PDF. Si el producto exige cuarentena, el lote queda *En
+cuarentena* y no se puede consumir hasta liberarlo (12.9). Mientras no confirme, la lista es un
+borrador: puede cerrarla y continuarla desde **Recepciones pendientes**.
 
-**Advertencias:** el sistema avisa si el lote viene vencido o si la temperatura de la ubicación no calza
-con la del producto. El ingreso se guarda completo o no se guarda.
+**Advertencias:** Enter solo procesa la lectura; nunca confirma. El sistema avisa si el lote viene
+vencido o vence pronto, o si la temperatura de la ubicación no calza con la del producto. El ingreso se
+guarda completo o no se guarda.
 
 Ejemplo: 5 kits de «Control hematológico nivel normal», lote HC7781, vence 26-02-2027, en HEM-REF01.
 

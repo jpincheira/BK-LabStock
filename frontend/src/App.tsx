@@ -33,6 +33,8 @@ import { PurchaseOrders, PurchaseRequests } from "./pages/Purchasing";
 import Quotations from "./pages/Quotations";
 import Quality from "./pages/Quality";
 import Receipts from "./pages/Receipts";
+import Reception from "./pages/Reception";
+import BarcodeFormats from "./pages/admin/BarcodeFormats";
 import Reports from "./pages/Reports";
 import Stats from "./pages/Stats";
 import SettingsPage from "./pages/Settings";
@@ -48,7 +50,7 @@ const PAGES: Record<string, React.ComponentType> = {
   "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": PurchaseRequests, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,
   "/estadisticas": Stats, "/informes": Reports, "/importar": ImportPage, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
   "/personalizacion": Personalization, "/historial-configuracion": ConfigHistory, "/tareas": Tasks, "/tableros": Dashboards,
-  "/disenar-informes": ReportBuilder,
+  "/disenar-informes": ReportBuilder, "/formatos-codigos": BarcodeFormats,
 };
 
 export default function App() {
@@ -72,6 +74,7 @@ function Main() {
       <Routes>
         {allowed.filter((i) => PAGES[i.to]).map((i) => { const C = PAGES[i.to]; return <Route key={i.to} path={i.to} element={<C />} />; })}
         <Route path="/m/:code" element={<ModuleRecords />} />
+        {can("receipts.create") && <Route path="/ingresos/recepcion/:id" element={<Reception />} />}
         <Route path="/ayuda" element={<Help />} />
         <Route path="/ayuda/:slug" element={<Help />} />
         <Route path="/seguridad" element={<Security />} />

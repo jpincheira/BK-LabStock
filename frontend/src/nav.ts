@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
+import { ArrowLeftRight, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string }
 
@@ -41,6 +41,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/importar", label: "Importación masiva", icon: FileUp, perm: "imports.run" },
     { to: "/auditoria", label: "Auditoría", icon: ShieldCheck, perm: "audit.view" },
     { to: "/configuracion", label: "Configuración", icon: Settings, perm: "settings.manage" },
+    { to: "/formatos-codigos", label: "Formatos de códigos", icon: Barcode, perm: "barcodes.manage" },
     { to: "/personalizacion", label: "Personalización", icon: SlidersHorizontal, perm: "custom.manage" },
     { to: "/historial-configuracion", label: "Historial de configuración", icon: GitCompare, perm: "custom.history" },
   ] },
@@ -53,7 +54,8 @@ export const NAV: { group: string; items: NavItem[] }[] = [
 export const CONTEXT_HELP: Record<string, string> = {
   "/": "12_MANUAL_USUARIO",
   "/consumos": "12_MANUAL_USUARIO#122-registrar-un-consumo",
-  "/ingresos": "12_MANUAL_USUARIO#121-registrar-el-ingreso-de-un-reactivo-y-un-lote-nuevo",
+  "/ingresos": "21_RECEPCION_POR_ESCANEO",
+  "/formatos-codigos": "21_RECEPCION_POR_ESCANEO#219-formatos-propietarios-de-fabricantes",
   "/inventario": "07_CONFIGURACION_INVENTARIO#78-verificar-la-consistencia",
   "/lotes": "12_MANUAL_USUARIO#129-liberar-rechazar-o-retirar-un-lote",
   "/abiertos": "12_MANUAL_USUARIO#124-registrar-la-apertura-de-un-reactivo",
