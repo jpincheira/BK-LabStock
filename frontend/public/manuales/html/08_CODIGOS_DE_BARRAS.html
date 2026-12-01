@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>08. Lectores de códigos de barras — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="08-lectores-de-códigos-de-barras">08. Lectores de códigos de barras</h1>
+<h2 id="81-cómo-funciona">8.1 Cómo funciona</h2>
+<p>LabStock no necesita controladores: el lector USB funciona como <strong>teclado</strong> (modo <em>USB HID Keyboard</em>).
+Al leer, «escribe» el código en el campo activo y envía <strong>Enter</strong>. La pantalla <strong>Operación → Consumos</strong>
+mantiene el cursor en el campo de lectura.</p>
+<p>Códigos reconocidos, en este orden:</p>
+<ol>
+<li><strong>Identificador interno del lote</strong> (el de las etiquetas de LabStock, con QR y Code 128).</li>
+<li><strong>GS1-128 o GS1 DataMatrix</strong> del fabricante: GTIN (01), lote (10), vencimiento (17) y serie (21). Con
+   GTIN y lote identifica el lote exacto.</li>
+<li><strong>Código del producto</strong> (GTIN/EAN del fabricante o código interno): si hay varios lotes, el sistema
+   muestra los candidatos ordenados según FEFO/FIFO para elegir.</li>
+</ol>
+<p>En <strong>Ingresos → Registrar ingreso</strong> el lector se usa para recibir productos: se reconocen además
+EAN-8/13, UPC-A/E, ITF-14, Code 39, códigos con prefijo de simbología (<code>]C1</code>, <code>]d2</code>, <code>]Q3</code>) y formatos
+propietarios configurables. Vea <a href="21_RECEPCION_POR_ESCANEO.html">21_RECEPCION_POR_ESCANEO.md</a>.</p>
+<h2 id="82-configurar-el-lector">8.2 Configurar el lector</h2>
+<p>Use el manual del fabricante para leer los códigos de configuración. Lo necesario:</p>
+<table>
+<thead>
+<tr>
+<th>Ajuste</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Interfaz</td>
+<td>USB HID Keyboard (a veces «USB KBW» o «Keyboard Emulation»)</td>
+</tr>
+<tr>
+<td>Sufijo</td>
+<td><strong>CR / Enter</strong></td>
+</tr>
+<tr>
+<td>Idioma del teclado</td>
+<td>El mismo del sistema operativo (p. ej. <em>Spanish – Latin America</em>); si no coincide, los guiones y paréntesis salen cambiados</td>
+</tr>
+<tr>
+<td>Simbologías</td>
+<td>Code 128, GS1-128, QR, DataMatrix, EAN-13</td>
+</tr>
+<tr>
+<td>GS1</td>
+<td>Transmitir el separador FNC1 como carácter GS (ASCII 29) o, si no es posible, el formato con paréntesis</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Honeywell</strong> (Voyager, Xenon, Granit): por defecto ya es USB HID con sufijo CR en la mayoría de los
+  modelos. Para DataMatrix necesita un modelo 2D. En el manual: «Keyboard Country» y «Add CR Suffix».</li>
+<li><strong>Zebra</strong> (DS2208, DS4608, DS8108): use el código «USB HID Keyboard» y «Add Enter Key (Carriage Return/Line Feed)» de la guía rápida; «Country Keyboard Type» para el idioma.</li>
+<li><strong>Otros</strong>: busque en el manual «HID keyboard», «Terminator / Suffix: CR» y «Keyboard language».</li>
+</ul>
+<p><strong>Lectores serie (puerto COM / RS-232 o USB-serial):</strong> el navegador no puede leer puertos COM. Configure
+el lector en modo teclado si lo permite; si no, use un programa de «wedge» de teclado del fabricante
+(p. ej. Honeywell/Zebra lo incluyen) que convierta la lectura serie en pulsaciones de teclado. LabStock no
+incluye un servicio local para puertos serie.</p>
+<h2 id="83-verificar-la-lectura">8.3 Verificar la lectura</h2>
+<ol>
+<li>Abra el Bloc de notas y lea un código: debe aparecer completo y saltar de línea.</li>
+<li>En LabStock → <strong>Consumos</strong>, lea la etiqueta de un lote: aparece la confirmación verde y un sonido.</li>
+</ol>
+<h2 id="84-opciones-de-la-pantalla-de-consumo">8.4 Opciones de la pantalla de consumo</h2>
+<p>En <strong>Configuración → Reglas de inventario</strong>:</p>
+<ul>
+<li><strong>Descontar automáticamente al escanear</strong>: si el código identifica un solo lote, se descuenta 1 unidad
+  de inmediato. Desactívelo para revisar antes de confirmar. También puede cambiarse en la misma
+  pantalla de Consumos para la sesión.</li>
+<li><strong>Ventana anti-duplicados (segundos)</strong>: si el mismo código se lee dos veces dentro de ese lapso, se pide
+  confirmación antes de descontar de nuevo. 0 la desactiva.</li>
+<li><strong>Estrategia de rotación (FEFO/FIFO)</strong>: si existe otro lote que debería usarse antes, se muestra una
+  advertencia. Solo quien tiene <code>consumption.fefo_override</code> puede continuar, con justificación.</li>
+</ul>
+<p>Sonidos: un tono agudo confirma; uno grave indica error o advertencia. El navegador debe tener el sonido
+permitido para el sitio. Los errores se muestran además en rojo, con texto.</p>
+<p>Bloqueos automáticos: lotes vencidos (según vencimiento efectivo tras apertura), en cuarentena, rechazados
+o retirados, y stock insuficiente. El stock nunca queda negativo.</p>
+<h2 id="85-códigos-internos-y-etiquetas">8.5 Códigos internos y etiquetas</h2>
+<p>Cada lote recibe un identificador interno al ingresar. Imprima su etiqueta desde <strong>Lotes y vencimientos</strong>
+(vea <a href="09_IMPRESION_ETIQUETAS.html">09_IMPRESION_ETIQUETAS.md</a>) y péguela en el envase: así cada lectura
+identifica el lote exacto aunque el fabricante no use GS1.</p>
+<h2 id="86-prueba-de-consumo-recomendada">8.6 Prueba de consumo recomendada</h2>
+<ol>
+<li>Ingrese un lote de prueba con 3 unidades.</li>
+<li>En Consumos, lea su etiqueta: queda en 2, aparece en la lista de la sesión y en Movimientos.</li>
+<li>Léala dos veces seguidas: debe pedir confirmación de duplicado.</li>
+<li>Revierta los movimientos de prueba desde <strong>Movimientos</strong> (con justificación).</li>
+</ol><p class="pie">LabStock Manager 1.1.0 · 08. Lectores de códigos de barras</p></body></html>

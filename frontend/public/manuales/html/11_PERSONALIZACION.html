@@ -1,0 +1,312 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>11. Personalización — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="11-personalización">11. Personalización</h1>
+<p>LabStock se adapta al laboratorio <strong>sin programar y sin reiniciar</strong>: campos y formularios propios,
+módulos nuevos con su flujo de aprobación, automatizaciones, informes y tableros, nombres, menú y
+apariencia. Todo se configura en <strong>Administración → Personalización</strong> (permiso <code>custom.manage</code>) y cada
+cambio queda en el <strong>Historial de configuración</strong>, desde donde puede compararse y revertirse.</p>
+<p>Lo que <strong>no</strong> es configurable, por diseño: el cálculo del stock, el libro de movimientos inmutable, la
+auditoría y las reglas de seguridad (stock nunca negativo, bloqueo de vencidos, FEFO con justificación).
+Ninguna personalización puede saltarse los permisos ni el alcance por sección.</p>
+<h2 id="111-qué-puede-personalizarse">11.1 Qué puede personalizarse</h2>
+<table>
+<thead>
+<tr>
+<th>Qué</th>
+<th>Dónde</th>
+<th>Ejemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nombre del laboratorio y del software, color, moneda</td>
+<td>Configuración → Institución</td>
+<td>«Inventario BK», <code>#0f766e</code>, CLP</td>
+</tr>
+<tr>
+<td>Logotipo, ícono, color secundario, densidad, tamaño de letra, modo oscuro por defecto</td>
+<td>Personalización → Apariencia</td>
+<td>Logo en el menú y en la pantalla de acceso</td>
+</tr>
+<tr>
+<td>Campos propios en 13 entidades</td>
+<td>Personalización → Campos y formularios</td>
+<td>«Requiere cadena de frío» en productos</td>
+</tr>
+<tr>
+<td>Orden y grupos de los formularios</td>
+<td>Personalización → Campos y formularios</td>
+<td>Pestaña «Calidad» en lotes</td>
+</tr>
+<tr>
+<td>Módulos nuevos con estados y permisos</td>
+<td>Personalización → Módulos propios</td>
+<td>Mantención de equipos</td>
+</tr>
+<tr>
+<td>Reglas automáticas</td>
+<td>Personalización → Automatizaciones</td>
+<td>Avisar si un lote llega sobre 8 °C</td>
+</tr>
+<tr>
+<td>Nombres de la interfaz</td>
+<td>Personalización → Terminología</td>
+<td>«Producto» → «Insumo»</td>
+</tr>
+<tr>
+<td>Menú lateral</td>
+<td>Personalización → Menú</td>
+<td>Ocultar Cotizaciones; renombrar «Consumos»</td>
+</tr>
+<tr>
+<td>Ajustes por sección</td>
+<td>Personalización → Ajustes por sección</td>
+<td>Ventana anti-duplicados de 10 s en Urgencia</td>
+</tr>
+<tr>
+<td>Informes propios</td>
+<td>Análisis → Diseñador de informes</td>
+<td>Stock por familia de reactivo</td>
+</tr>
+<tr>
+<td>Tableros</td>
+<td>Operación → Mis tableros</td>
+<td>Tablero del jefe de Microbiología</td>
+</tr>
+<tr>
+<td>Vistas de listados</td>
+<td>Botones «Vistas» y «Columnas» de cada listado</td>
+<td>«Vencen este mes, solo Hematología»</td>
+</tr>
+<tr>
+<td>Roles, permisos individuales</td>
+<td>Usuarios y permisos</td>
+<td>Ver 6.5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="112-campos-personalizados">11.2 Campos personalizados</h2>
+<p>Entidades: productos, lotes, ingresos, egresos/consumos, transferencias, proveedores, órdenes y
+solicitudes de compra, evaluaciones de calidad, ubicaciones, secciones, usuarios, inventarios físicos y
+los módulos propios.</p>
+<p><strong>Crear un campo.</strong> Personalización → Campos y formularios → elija la entidad → <strong>Nuevo campo</strong>:</p>
+<ol>
+<li><em>Nombre visible</em> (el identificador interno se propone solo: minúsculas y guion bajo; se usa en
+   fórmulas, filtros, importaciones y la API, y no puede cambiarse cuando el campo tiene datos).</li>
+<li><em>Tipo</em>: texto corto o largo, texto enriquecido, número entero o decimal, porcentaje, moneda, fecha,
+   hora, fecha y hora, casilla, interruptor Sí/No, lista desplegable, selección múltiple, botones de
+   opción, correo, teléfono, dirección web, código de barras, código QR, archivo adjunto, imagen, campo
+   calculado, autoincremental, relación con otro registro, tabla de datos, firma o aprobación, solo lectura.</li>
+<li><em>Grupo o pestaña</em>, ancho (un tercio, dos tercios, completo), descripción y texto de ayuda.</li>
+<li><em>Validaciones</em>: obligatorio, valor único, mínimo y máximo, largo máximo, formato (expresión regular con
+   su mensaje), rango de fechas; para listas, opciones propias (con color) o una <strong>lista centralizada</strong> de
+   Categorías y listas; para autoincrementales, prefijo y dígitos (<code>INS-0001</code>).</li>
+<li><em>Condiciones</em>: <strong>Mostrar solo si</strong> y <strong>Obligatorio si</strong> (fórmulas, 11.11).</li>
+<li><em>Alcance</em>: solo en algunas secciones o categorías de producto.</li>
+<li><em>Seguridad</em>: permiso para ver y permiso para editar (p. ej. un «Costo interno» visible solo con
+   <code>products.view_prices</code>). Quien no tiene el permiso no ve el campo en pantallas, informes ni API.</li>
+<li><em>Uso</em>: columna en listados, disponible en filtros, en informes y exportaciones, en etiquetas.</li>
+</ol>
+<p>El servidor valida todo al guardar —desde la interfaz, la API o la importación masiva—, recalcula los
+campos calculados y asigna los autoincrementales. Los campos marcados «columna» y «filtro» aparecen en los
+listados; en la API se filtran con <code>?cf_&lt;identificador&gt;=valor</code> (también <code>__gte</code>, <code>__lte</code>, <code>__contains</code>).
+La importación masiva agrega una columna por campo con el nombre visible del campo.</p>
+<p><strong>Modificar sin perder datos.</strong> El editor muestra el <strong>impacto</strong> del campo: cuántos registros tienen
+datos y qué fórmulas, automatizaciones, informes, tableros o plantillas de etiqueta lo usan. Un campo
+con datos no puede cambiar de tipo ni de identificador. <strong>Archivar</strong> oculta el campo y conserva los
+valores (puede restaurarse); solo un campo sin datos se elimina.</p>
+<p><strong>Ejemplos de laboratorio clínico:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Entidad</th>
+<th>Campo</th>
+<th>Tipo y regla</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Producto</td>
+<td>Requiere cadena de frío</td>
+<td>Interruptor</td>
+</tr>
+<tr>
+<td>Lote</td>
+<td>Temperatura de llegada (°C)</td>
+<td>Decimal, visible si <code>producto.requiere_frio = verdadero</code></td>
+</tr>
+<tr>
+<td>Lote</td>
+<td>N.º de certificado de análisis</td>
+<td>Texto, obligatorio si <code>categoria.name = 'Calibradores'</code></td>
+</tr>
+<tr>
+<td>Producto</td>
+<td>Costo por determinación</td>
+<td>Calculado: <code>reference_price / tests_per_kit</code></td>
+</tr>
+<tr>
+<td>Egreso</td>
+<td>Equipo en que se usó</td>
+<td>Relación con el módulo «Equipos»</td>
+</tr>
+<tr>
+<td>Proveedor</td>
+<td>Registro sanitario</td>
+<td>Texto con formato <code>^[A-Z]{2}-\d{4}$</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="113-formularios">11.3 Formularios</h2>
+<p>En la misma pestaña, los campos se ordenan <strong>arrastrándolos</strong>, también de un grupo a otro. Cada grupo
+puede presentarse como sección, pestaña o bloque desplegable y llevar instrucciones para el usuario.
+<strong>Vista previa</strong> permite probar las condiciones y los cálculos sin guardar nada. El orden queda en el
+historial.</p>
+<h2 id="114-módulos-personalizados">11.4 Módulos personalizados</h2>
+<p>Para registros que el sistema no trae: mantención y calibración de equipos, control diario de
+temperatura de refrigeradores, no conformidades, préstamos de reactivos entre laboratorios…</p>
+<ol>
+<li>Personalización → <strong>Módulos propios → Nuevo módulo</strong>: nombre, código (dirección <code>/m/&lt;código&gt;</code> y
+   permisos), prefijo de numeración (<code>EQ-00001</code>), ícono, posición en el menú y si los registros
+   pertenecen a una sección.</li>
+<li><strong>Estados</strong>: nombre, color, significado (normal, pendiente de aprobación, aprobado, rechazado),
+   inicial y finales.</li>
+<li><strong>Transiciones</strong>: desde → hacia, texto del botón, quién puede (quien ve el módulo, quien edita o quien
+   aprueba), si exige comentario, a quién notifica (creador, editores o aprobadores) y una condición
+   opcional (p. ej. <code>resultado = 'conforme'</code>).</li>
+<li><strong>Campos</strong>: botón <em>Campos</em> del módulo (mismas opciones que 11.2).</li>
+<li>Asigne los permisos <em>Módulos personalizados</em> a los roles en Usuarios y permisos.</li>
+</ol>
+<p>El módulo aparece en el menú, grupo <em>Módulos</em>, con listado, filtros, vistas guardadas, adjuntos,
+historial de estados y auditoría. Sus datos están disponibles en el diseñador de informes y en los
+tableros. Un módulo con registros no se elimina: se archiva.</p>
+<p><strong>Ejemplo — Mantención de equipos:</strong> estados <em>Programada → Realizada → Verificada</em>; campos <em>Equipo</em>
+(lista), <em>Fecha programada</em>, <em>Técnico</em>, <em>Resultado</em> (conforme / no conforme), <em>Informe</em> (archivo);
+transición <em>Verificar</em> solo para aprobadores, con comentario obligatorio; automatización semanal que
+avisa de las mantenciones vencidas.</p>
+<h2 id="115-automatizaciones-y-tareas">11.5 Automatizaciones y tareas</h2>
+<p>Una automatización es <strong>evento → condición → acciones</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Eventos</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inmediatos</td>
+<td>creación de un producto, recepción de un lote, registro de un consumo, cambio de un campo personalizado, cambio de estado de calidad de un lote, aprobación o rechazo, creación o cambio de estado de un registro de módulo, fin de una sesión de consumo</td>
+</tr>
+<tr>
+<td>Programados (revisión cada hora)</td>
+<td>diario, semanal, stock bajo un umbral (o el punto de reposición de cada producto), proximidad de vencimiento</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Acciones:</strong> notificar en el sistema, enviar correo (con un informe adjunto si se desea), crear una
+solicitud de compra, crear una tarea, cambiar el estado de un registro de módulo, asignar un campo y
+llamar a un webhook. En títulos y mensajes, <code>{campo}</code> inserta valores: <code>Lote {lot_number} llegó a
+{temperatura} °C</code>.</p>
+<p><strong>Destinatarios:</strong> roles, responsables de la sección del registro, quien lo registró y correos
+adicionales; siempre limitados a quienes tienen acceso a la sección.</p>
+<p><strong>Protecciones:</strong> cada regla tiene un período de <strong>no repetición</strong> por registro (24 h por defecto); una
+acción que dispara otra regla se encadena como máximo tres niveles; los webhooks solo pueden llamar a los
+hosts autorizados en <em>Integraciones</em>. Cada ejecución (correcta, omitida o fallida) queda en el registro
+de la regla. <strong>Probar</strong> evalúa la condición sin ejecutar acciones.</p>
+<p><strong>Tareas</strong> (Operación → Tareas): pendientes asignados a una persona o a un rol, con vencimiento y
+enlace al registro; los crean las automatizaciones o los usuarios.</p>
+<h2 id="116-diseñador-de-informes">11.6 Diseñador de informes</h2>
+<p>Análisis → <strong>Diseñador de informes</strong> (permiso <code>custom.design</code>):</p>
+<ol>
+<li>Fuente de datos: existencias, lotes, productos, movimientos, ingresos, órdenes de compra o un módulo
+   propio. Las columnas disponibles incluyen los campos personalizados marcados «en informes».</li>
+<li>Columnas en el orden deseado, filtros fijos (las fechas admiten <code>hoy</code>, <code>hoy+30</code>, <code>hoy-7</code>),
+   agrupación con totales (cantidad, suma, promedio, mínimo, máximo, distintos) y orden.</li>
+<li>Orientación del PDF y espacio para firmas. <strong>Vista previa</strong> muestra las primeras filas.</li>
+</ol>
+<p>Al guardar, el informe aparece en <strong>Informes</strong> junto a los del sistema, con exportación a PDF, Excel y
+CSV, envío por correo y programación. Siempre se ejecuta con los permisos y secciones de quien lo abre:
+dos usuarios pueden ver resultados distintos del mismo informe.</p>
+<h2 id="117-tableros">11.7 Tableros</h2>
+<p>Operación → <strong>Mis tableros</strong> → <em>Nuevo tablero</em>. Widgets: indicador (un número), gráfico de barras o
+de línea, tabla, texto, lotes próximos a vencer, stock bajo el punto de reposición, notificaciones,
+tareas y aprobaciones pendientes. Los indicadores y gráficos usan las mismas fuentes del diseñador de
+informes. Cada usuario crea tableros personales; con <code>custom.design</code> pueden compartirse con todos o con
+algunos roles. Un tablero puede marcarse como predeterminado.</p>
+<h2 id="118-terminología-menú-apariencia-y-ajustes-por-sección">11.8 Terminología, menú, apariencia y ajustes por sección</h2>
+<ul>
+<li><strong>Terminología:</strong> pares <em>término del sistema → término del laboratorio</em>. Se aplica a menú, títulos,
+  columnas y etiquetas de los formularios, respetando mayúscula inicial y plurales simples.</li>
+<li><strong>Menú:</strong> activar o desactivar módulos, renombrarlos, cambiar su orden y limitar qué roles los ven
+  (además de los permisos). Configuración, Personalización y Ayuda no pueden desactivarse.</li>
+<li><strong>Apariencia:</strong> logotipo e ícono del navegador (imágenes de hasta 300 KB), color secundario,
+  densidad de tablas y formularios, tamaño de letra, modo oscuro por defecto y recorridos guiados.</li>
+<li><strong>Ajustes por sección:</strong> ventana anti-duplicados, descuento automático al leer, anticipación de
+  vencimiento y estrategia de rotación propios de cada sección; vacío = valor institucional.</li>
+</ul>
+<h2 id="119-historial-de-cambios-exportación-e-importación">11.9 Historial de cambios, exportación e importación</h2>
+<p>Administración → <strong>Historial de configuración</strong> (permiso <code>custom.history</code>): cada versión de campos,
+formularios, módulos, automatizaciones, informes, tableros y ajustes, con fecha, autor y motivo (el
+campo <em>Motivo del cambio</em> de cada editor). <strong>Comparar</strong> muestra qué cambió respecto de la versión
+anterior; <strong>Restaurar</strong> aplica una versión anterior (pide motivo y genera una versión nueva, de modo que
+también puede deshacerse).</p>
+<p><strong>Exportar configuración</strong> descarga un JSON con toda la personalización (sin datos de inventario ni
+usuarios). <strong>Importar</strong> muestra primero qué se creará, modificará o quedará igual; nada se aplica hasta
+confirmar con un motivo, y nada se elimina. Útil para replicar la configuración en un servidor de
+pruebas o en otra sede.</p>
+<h2 id="1110-vistas-guardadas-y-columnas">11.10 Vistas guardadas y columnas</h2>
+<p>En cada listado, <strong>Columnas</strong> elige qué columnas ver (se recuerda por usuario) y <strong>Vistas</strong> guarda la
+combinación actual de filtros y columnas con un nombre. Una vista puede marcarse como predeterminada
+(se aplica al abrir la pantalla) y, con <code>custom.manage</code>, compartirse con todos.</p>
+<h2 id="1111-fórmulas-y-condiciones">11.11 Fórmulas y condiciones</h2>
+<p>Se usan en campos calculados, condiciones de visibilidad u obligatoriedad, transiciones y
+automatizaciones. Se evalúan con un intérprete propio: no pueden ejecutar código ni acceder a otros datos.</p>
+<table>
+<thead>
+<tr>
+<th>Elemento</th>
+<th>Sintaxis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Campos</td>
+<td>su identificador: <code>pruebas_por_kit</code>, <code>expiry_date</code>; de registros relacionados: <code>product.name</code>, <code>categoria.name</code></td>
+</tr>
+<tr>
+<td>Números y textos</td>
+<td><code>10</code>, <code>2,5</code>, <code>'conforme'</code></td>
+</tr>
+<tr>
+<td>Operadores</td>
+<td><code>+ - * / %</code>, <code>= != &lt; &gt; &lt;= &gt;=</code>, <code>y</code>, <code>o</code>, <code>no</code></td>
+</tr>
+<tr>
+<td>Constantes</td>
+<td><code>verdadero</code>, <code>falso</code>, <code>nulo</code></td>
+</tr>
+<tr>
+<td>Funciones</td>
+<td><code>hoy()</code>, <code>dias(fecha)</code> (días que faltan), <code>dias(desde, hasta)</code>, <code>sumar_dias(fecha, n)</code>, <code>si(cond, a, b)</code>, <code>redondear(x, dec)</code>, <code>min(…)</code>, <code>max(…)</code>, <code>abs(x)</code>, <code>vacio(x)</code>, <code>contiene(texto, buscado)</code>, <code>numero(x)</code>, <code>texto(x)</code>, <code>anio(fecha)</code>, <code>mes(fecha)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Ejemplos: <code>dias(expiry_date) &lt;= 30</code> · <code>si(stock &lt; 5, 'Bajo', 'OK')</code> · <code>temperatura &gt; 8 y requiere_frio</code>
+· <code>sumar_dias(fecha_apertura, 28)</code>. Una división por cero da vacío. El botón <strong>Probar</strong> del editor valida
+la fórmula y lista los campos disponibles.</p>
+<h2 id="1112-buenas-prácticas">11.12 Buenas prácticas</h2>
+<ul>
+<li>Pruebe los cambios grandes primero en un servidor de pruebas y trasládelos con exportar/importar.</li>
+<li>Escriba siempre el motivo del cambio: es lo que leerá un auditor.</li>
+<li>Prefiera listas centralizadas para opciones que se repiten en varios campos.</li>
+<li>Use «Archivar» en vez de eliminar; no reutilice identificadores de campos archivados.</li>
+<li>Mantenga pocas automatizaciones con notificaciones: demasiados avisos hacen que se ignoren.</li>
+</ul><p class="pie">LabStock Manager 1.1.0 · 11. Personalización</p></body></html>

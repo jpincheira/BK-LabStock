@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>05. Acceso desde otros computadores y HTTPS — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="05-acceso-desde-otros-computadores-y-https">05. Acceso desde otros computadores y HTTPS</h1>
+<p>Valores de ejemplo usados en esta guía (adáptelos a su red):</p>
+<table>
+<thead>
+<tr>
+<th>Dato</th>
+<th>Ejemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IP del servidor</td>
+<td><code>192.168.1.100</code></td>
+</tr>
+<tr>
+<td>Nombre interno</td>
+<td><code>inventario.bklab.test</code></td>
+</tr>
+<tr>
+<td>Dirección final</td>
+<td><code>https://inventario.bklab.test</code></td>
+</tr>
+</tbody>
+</table>
+<p>PostgreSQL y Redis nunca quedan expuestos: el único servicio con puertos publicados es <code>web</code>.
+No publique LabStock en Internet.</p>
+<h2 id="51-identificar-la-ip-del-servidor">5.1 Identificar la IP del servidor</h2>
+<ul>
+<li>Linux: <code>ip -4 addr show | grep inet</code></li>
+<li>Windows (PowerShell): <code>Get-NetIPAddress -AddressFamily IPv4 | Select-Object IPAddress, InterfaceAlias</code></li>
+</ul>
+<p>Asigne una <strong>IP fija</strong> al servidor, o mejor una <strong>reserva DHCP</strong> en el router (por la dirección MAC del
+servidor), para que la dirección no cambie.</p>
+<h2 id="52-acceso-por-http-en-la-red-local-rápido-para-comenzar">5.2 Acceso por HTTP en la red local (rápido, para comenzar)</h2>
+<ol>
+<li>Edite <code>.env</code> en la carpeta del programa (Linux: <code>nano .env</code>; Windows: Bloc de notas o VS Code):</li>
+</ol>
+<div class="highlight"><pre><span></span><code>DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,192.168.1.100
+DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost:8080,http://192.168.1.100:8080
+</code></pre></div>
+<ol start="2">
+<li>Aplique: <code>./scripts/start.sh</code> (Linux) o <code>.\scripts\start.ps1</code> (Windows).</li>
+<li>Abra el firewall (siguiente sección) y pruebe desde otro computador: <code>http://192.168.1.100:8080</code>.</li>
+</ol>
+<h2 id="53-firewall">5.3 Firewall</h2>
+<p><strong>Linux (ufw)</strong>, en la terminal del servidor:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span>from<span class="w"> </span><span class="m">192</span>.168.1.0/24<span class="w"> </span>to<span class="w"> </span>any<span class="w"> </span>port<span class="w"> </span><span class="m">8080</span><span class="w"> </span>proto<span class="w"> </span>tcp
+sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span>from<span class="w"> </span><span class="m">192</span>.168.1.0/24<span class="w"> </span>to<span class="w"> </span>any<span class="w"> </span>port<span class="w"> </span><span class="m">443</span><span class="w"> </span>proto<span class="w"> </span>tcp
+sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span>from<span class="w"> </span><span class="m">192</span>.168.1.0/24<span class="w"> </span>to<span class="w"> </span>any<span class="w"> </span>port<span class="w"> </span><span class="m">80</span><span class="w"> </span>proto<span class="w"> </span>tcp
+sudo<span class="w"> </span>ufw<span class="w"> </span>status
+</code></pre></div>
+<blockquote>
+<p>Docker publica los puertos por sus propias reglas de iptables, que pueden saltarse ufw. Si el servidor
+está en una red no confiable, restrinja el acceso en el firewall de la red o publique el puerto solo en
+la IP interna (en <code>docker-compose.yml</code>: <code>"192.168.1.100:8443:443"</code>).</p>
+</blockquote>
+<p><strong>Windows</strong>, PowerShell (administrador):</p>
+<div class="highlight"><pre><span></span><code><span class="nb">New-NetFirewallRule</span> <span class="n">-DisplayName</span> <span class="s2">"LabStock HTTP"</span> <span class="n">-Direction</span> <span class="n">Inbound</span> <span class="n">-Protocol</span> <span class="n">TCP</span> <span class="n">-LocalPort</span> <span class="n">8080</span> <span class="n">-RemoteAddress</span> <span class="n">LocalSubnet</span> <span class="n">-Action</span> <span class="n">Allow</span>
+<span class="nb">New-NetFirewallRule</span> <span class="n">-DisplayName</span> <span class="s2">"LabStock HTTPS"</span> <span class="n">-Direction</span> <span class="n">Inbound</span> <span class="n">-Protocol</span> <span class="n">TCP</span> <span class="n">-LocalPort</span> <span class="n">443</span> <span class="n">-RemoteAddress</span> <span class="n">LocalSubnet</span> <span class="n">-Action</span> <span class="n">Allow</span>
+</code></pre></div>
+<p><strong>Verificar</strong> desde otro computador (PowerShell): <code>Test-NetConnection 192.168.1.100 -Port 8080</code>
+→ <code>TcpTestSucceeded : True</code>.</p>
+<h2 id="54-nombre-interno-dns">5.4 Nombre interno (DNS)</h2>
+<p>Opción A, recomendada: en el servidor DNS de la red (router, Active Directory o Pi-hole) cree un
+registro <strong>A</strong> <code>inventario.bklab.test → 192.168.1.100</code>.</p>
+<p>Opción B, sin DNS: agregue en cada computador cliente una línea al archivo <em>hosts</em>:</p>
+<ul>
+<li>Windows (Bloc de notas como administrador): <code>C:\Windows\System32\drivers\etc\hosts</code></li>
+<li>Linux/macOS: <code>/etc/hosts</code></li>
+</ul>
+<div class="highlight"><pre><span></span><code>192.168.1.100   inventario.bklab.test
+</code></pre></div>
+<p><strong>Verificar:</strong> <code>ping inventario.bklab.test</code> debe responder desde <code>192.168.1.100</code>.</p>
+<p>Use dominios <code>.test</code> o el dominio interno de su institución; no invente dominios públicos reales.</p>
+<h2 id="55-activar-https">5.5 Activar HTTPS</h2>
+<p>El proxy <strong>Caddy</strong> incluido gestiona HTTPS. Hay dos modos.</p>
+<h3 id="modo-a-autoridad-certificadora-interna-sin-comprar-certificados">Modo A: autoridad certificadora interna (sin comprar certificados)</h3>
+<p>Caddy crea una autoridad certificadora propia (válida 10 años) y emite y renueva solo el certificado del
+sitio. Cada computador cliente debe confiar una vez en el certificado raíz.</p>
+<ol>
+<li>Edite <code>.env</code>:</li>
+</ol>
+<div class="highlight"><pre><span></span><code>LABSTOCK_SITE=https://inventario.bklab.test, https://192.168.1.100
+LABSTOCK_TLS=internal
+LABSTOCK_DEFAULT_SNI=192.168.1.100
+LABSTOCK_HTTPS_PORT=443
+LABSTOCK_PORT=80
+USE_HTTPS=true
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,inventario.bklab.test,192.168.1.100
+DJANGO_CSRF_TRUSTED_ORIGINS=https://inventario.bklab.test,https://192.168.1.100
+</code></pre></div>
+<ul>
+<li>Incluir la IP en <code>LABSTOCK_SITE</code> y en <code>LABSTOCK_DEFAULT_SNI</code> permite entrar también por <code>https://192.168.1.100</code>.</li>
+<li>Con <code>LABSTOCK_HTTPS_PORT=443</code> la dirección no lleva puerto y <code>http://inventario.bklab.test</code>
+     redirige solo a HTTPS. Si 443 está ocupado use <code>8443</code> y agregue <code>:8443</code> a los orígenes de
+     <code>DJANGO_CSRF_TRUSTED_ORIGINS</code> (p. ej. <code>https://inventario.bklab.test:8443</code>).</li>
+</ul>
+<ol start="2">
+<li>Aplique: <code>./scripts/install.sh</code> (o <code>.\scripts\install.ps1</code>). Es seguro repetirlo.</li>
+<li>Exporte el certificado raíz: <code>./scripts/export-ca.sh</code> (o <code>.\scripts\export-ca.ps1</code>). Queda en
+   <code>certs/labstock-ca.crt</code>. Este archivo es público (no contiene claves privadas).</li>
+<li>Instálelo en cada computador cliente:</li>
+</ol>
+<ul>
+<li><strong>Windows</strong> (PowerShell como administrador, en la carpeta donde copió el archivo):
+     <div class="highlight"><pre><span></span><code><span class="nb">Import-Certificate</span> <span class="n">-FilePath</span> <span class="p">.\</span><span class="n">labstock-ca</span><span class="p">.</span><span class="n">crt</span> <span class="n">-CertStoreLocation</span> <span class="n">Cert</span><span class="p">:\</span><span class="n">LocalMachine</span><span class="p">\</span><span class="n">Root</span>
+</code></pre></div>
+     O con doble clic → <em>Instalar certificado</em> → <em>Equipo local</em> → <em>Colocar en el almacén:
+     Entidades de certificación raíz de confianza</em>. En un dominio de Active Directory puede distribuirse
+     por GPO (<em>Configuración del equipo → Directivas → Configuración de Windows → Configuración de
+     seguridad → Directivas de clave pública</em>).</li>
+<li><strong>Ubuntu/Debian</strong>:
+     <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>cp<span class="w"> </span>labstock-ca.crt<span class="w"> </span>/usr/local/share/ca-certificates/labstock-ca.crt<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>update-ca-certificates
+</code></pre></div></li>
+<li><strong>Firefox</strong> usa su propio almacén: <em>Ajustes → Privacidad y seguridad → Certificados → Ver
+     certificados → Autoridades → Importar</em>, marcando «Confiar en esta CA para identificar sitios web».</li>
+</ul>
+<ol start="5">
+<li>Cierre y abra el navegador y entre a <code>https://inventario.bklab.test</code>. Debe verse el candado sin advertencias.</li>
+</ol>
+<h3 id="modo-b-certificados-de-la-institución">Modo B: certificados de la institución</h3>
+<p>Si su institución entrega un certificado para <code>inventario.bklab.test</code>:</p>
+<ol>
+<li>Copie el certificado (con la cadena intermedia) como <code>certs/cert.pem</code> y la clave privada como
+   <code>certs/key.pem</code>. Proteja la clave: <code>chmod 600 certs/key.pem</code> (Linux).</li>
+<li>En <code>.env</code>: <code>LABSTOCK_SITE=https://inventario.bklab.test</code>, <code>LABSTOCK_TLS=files</code>, más <code>USE_HTTPS</code>,
+   <code>DJANGO_ALLOWED_HOSTS</code> y <code>DJANGO_CSRF_TRUSTED_ORIGINS</code> como en el modo A.</li>
+<li>Aplique con <code>install.sh</code>/<code>install.ps1</code>. Renueve los archivos antes de su vencimiento y ejecute
+   <code>docker compose restart web</code>. <code>healthcheck.sh</code> avisa 30 días antes.</li>
+</ol>
+<h3 id="verificar">Verificar</h3>
+<div class="highlight"><pre><span></span><code>./scripts/healthcheck.sh
+</code></pre></div>
+<p>Debe mostrar <code>[OK] acceso web https://… con certificado válido</code>. Desde un cliente Windows:
+<code>Invoke-WebRequest https://inventario.bklab.test/api/public-info/ -UseBasicParsing</code> debe responder sin error de certificado.</p>
+<h2 id="56-problemas-frecuentes-de-acceso">5.6 Problemas frecuentes de acceso</h2>
+<table>
+<thead>
+<tr>
+<th>Síntoma</th>
+<th>Causa probable</th>
+<th>Solución</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Otro PC no carga la página</td>
+<td>Firewall o IP equivocada</td>
+<td>5.3; <code>Test-NetConnection</code></td>
+</tr>
+<tr>
+<td>«Bad Request (400)»</td>
+<td>El nombre o IP no está en <code>DJANGO_ALLOWED_HOSTS</code></td>
+<td>Agréguelo y ejecute <code>start</code></td>
+</tr>
+<tr>
+<td>Inicia sesión pero vuelve a pedir usuario / error CSRF 403</td>
+<td>El origen no está en <code>DJANGO_CSRF_TRUSTED_ORIGINS</code>, o <code>USE_HTTPS=true</code> usando HTTP</td>
+<td>Corrija <code>.env</code> (incluya el puerto si no es 443)</td>
+</tr>
+<tr>
+<td>«La conexión no es privada»</td>
+<td>El cliente no confía en la autoridad interna</td>
+<td>Instale <code>labstock-ca.crt</code> (5.5)</td>
+</tr>
+<tr>
+<td><code>ERR_SSL_PROTOCOL_ERROR</code> al entrar por IP</td>
+<td>Falta la IP en <code>LABSTOCK_SITE</code> o en <code>LABSTOCK_DEFAULT_SNI</code></td>
+<td>Agréguela y reinicie <code>web</code></td>
+</tr>
+<tr>
+<td>El nombre no resuelve</td>
+<td>Falta DNS u hosts</td>
+<td>5.4</td>
+</tr>
+</tbody>
+</table>
+<p>Más casos en <a href="16_RESOLUCION_DE_PROBLEMAS.html">16_RESOLUCION_DE_PROBLEMAS.md</a>.</p><p class="pie">LabStock Manager 1.1.0 · 05. Acceso desde otros computadores y HTTPS</p></body></html>

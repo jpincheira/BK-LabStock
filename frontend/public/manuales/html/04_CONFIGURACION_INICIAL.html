@@ -1,0 +1,154 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>04. Configuración inicial — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="04-configuración-inicial">04. Configuración inicial</h1>
+<h2 id="41-asistente-de-primer-inicio">4.1 Asistente de primer inicio</h2>
+<p>Al abrir la dirección del sistema por primera vez aparece <strong>Configuración inicial</strong>. Complete:</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Ejemplo</th>
+<th>Nota</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nombre del laboratorio</td>
+<td>Laboratorio Clínico BK</td>
+<td>Aparece en el encabezado y en los informes</td>
+</tr>
+<tr>
+<td>Nombre del software</td>
+<td>LabStock Manager</td>
+<td>Puede cambiarse después</td>
+</tr>
+<tr>
+<td>Nombre y apellido</td>
+<td>Jorge Pérez</td>
+<td>Del administrador principal</td>
+</tr>
+<tr>
+<td>Usuario administrador</td>
+<td>jperez</td>
+<td>No use «admin»</td>
+</tr>
+<tr>
+<td>Correo electrónico</td>
+<td>jperez@bklab.cl</td>
+<td></td>
+</tr>
+<tr>
+<td>Contraseña y repetición</td>
+<td>(mínimo 10 caracteres)</td>
+<td>No puede ser una contraseña común</td>
+</tr>
+</tbody>
+</table>
+<p>Pulse <strong>Crear administrador y comenzar</strong>. El asistente se ejecuta <strong>una sola vez</strong>: después queda desactivado y nadie
+puede usarlo para crear otro administrador. No existen usuarios ni contraseñas predeterminados.</p>
+<h3 id="asistente-de-puesta-en-marcha">Asistente de puesta en marcha</h3>
+<p>Al entrar por primera vez como administrador se abre el <strong>asistente de puesta en marcha</strong>, con seis pasos
+que pueden omitirse y retomarse después desde los menús:</p>
+<ol>
+<li><strong>Institución:</strong> nombre del laboratorio y del software, logotipo, color, idioma (español), moneda
+   principal y zona horaria.</li>
+<li><strong>Secciones:</strong> las áreas con inventario propio (al menos una).</li>
+<li><strong>Correo:</strong> servidor SMTP y envío de prueba (detalle en <code>10_CONFIGURACION_EMAIL</code>).</li>
+<li><strong>Respaldos:</strong> estado del cifrado y de la copia externa, y un respaldo de prueba.</li>
+<li><strong>Datos iniciales:</strong> enlace a la importación masiva o carga de <strong>datos de demostración</strong> (prefijo DEMO-).</li>
+<li><strong>Listo:</strong> opción de iniciar el recorrido guiado.</li>
+</ol>
+<p>Ubicaciones, categorías, unidades y reglas de inventario se configuran como se describe abajo.
+Cada pantalla ofrece un <strong>recorrido guiado</strong> (botón de brújula de la barra superior).</p>
+<h2 id="42-proteger-la-cuenta-del-administrador">4.2 Proteger la cuenta del administrador</h2>
+<ol>
+<li>Pulse el icono de <strong>escudo</strong> junto a su nombre (arriba a la derecha) → <strong>Configurar</strong>.</li>
+<li>Escanee el código QR con una aplicación de autenticación (Google Authenticator, Microsoft
+   Authenticator, FreeOTP, Aegis) e ingrese el código de 6 dígitos.</li>
+<li>Guarde los 10 <strong>códigos de recuperación</strong> (descárguelos o imprímalos) y pulse <strong>Ya los guardé</strong>.</li>
+</ol>
+<p>Detalle en <a href="06_USUARIOS_Y_PERMISOS.html#verificación-en-dos-pasos">06_USUARIOS_Y_PERMISOS.md</a>.</p>
+<h2 id="43-configuración-institucional">4.3 Configuración institucional</h2>
+<p>Menú <strong>Administración → Configuración</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Grupo</th>
+<th>Parámetro</th>
+<th>Valor inicial</th>
+<th>Recomendación</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Institución</td>
+<td>Nombre del laboratorio y del software, color institucional</td>
+<td>El del asistente</td>
+<td>Color en formato <code>#0f766e</code></td>
+</tr>
+<tr>
+<td>Reglas de inventario</td>
+<td>Estrategia de rotación</td>
+<td>FEFO</td>
+<td>FEFO (sale primero lo que vence antes)</td>
+</tr>
+<tr>
+<td></td>
+<td>Anticipación de alerta de vencimiento</td>
+<td>30 días</td>
+<td>Entre 30 y 60</td>
+</tr>
+<tr>
+<td></td>
+<td>Ventana anti-duplicados de escaneo</td>
+<td>3 segundos</td>
+<td>3; 0 la desactiva</td>
+</tr>
+<tr>
+<td></td>
+<td>Descontar automáticamente al escanear</td>
+<td>Activo</td>
+<td>Desactívelo si prefiere confirmar cada lectura</td>
+</tr>
+<tr>
+<td></td>
+<td>Retención de respaldos</td>
+<td>30 días</td>
+<td>30 o más; 0 conserva todos</td>
+</tr>
+<tr>
+<td>Seguridad</td>
+<td>Exigir verificación en dos pasos</td>
+<td>No</td>
+<td>Actívelo cuando todos tengan teléfono; antes active la suya</td>
+</tr>
+</tbody>
+</table>
+<p>Más abajo están <strong>Respaldos</strong> (crear uno ahora, historial) y <strong>Tokens de API</strong> (integraciones).</p>
+<h2 id="44-orden-sugerido-para-dejar-el-sistema-operativo">4.4 Orden sugerido para dejar el sistema operativo</h2>
+<ol>
+<li><strong>Secciones</strong> (Catálogo → Secciones): Hematología, Bioquímica, Microbiología…</li>
+<li><strong>Ubicaciones</strong> (Catálogo → Ubicaciones): bodegas, refrigeradores, congeladores, con rango de temperatura.</li>
+<li><strong>Categorías, unidades y listas</strong> (Catálogo → Categorías y listas), incluidos los motivos de egreso.</li>
+<li><strong>Proveedores</strong> (Abastecimiento → Proveedores).</li>
+<li><strong>Productos</strong> (Catálogo → Catálogo de reactivos) o importación masiva.</li>
+<li><strong>Usuarios y roles</strong> (Administración → Usuarios y permisos).</li>
+<li><strong>Inventario inicial</strong>: ingreso manual o importación del stock.</li>
+</ol>
+<p>Cada paso se explica en <a href="07_CONFIGURACION_INVENTARIO.html">07_CONFIGURACION_INVENTARIO.md</a> y
+<a href="06_USUARIOS_Y_PERMISOS.html">06_USUARIOS_Y_PERMISOS.md</a>.</p>
+<h2 id="45-datos-de-demostración-solo-para-pruebas">4.5 Datos de demostración (solo para pruebas)</h2>
+<p>Para conocer el sistema con datos de ejemplo <strong>en una instalación de pruebas</strong>, después del asistente:</p>
+<p>Terminal de Linux o PowerShell, desde la carpeta del programa:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>backend<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>seed_demo
+</code></pre></div>
+<p>Crea secciones, ubicaciones, 7 productos con lotes (uno vencido y uno sin liberar) y movimientos. El
+usuario <code>operador.demo</code> queda inactivo y sin contraseña. <strong>No cargue datos de demostración en la
+instalación de producción</strong>: se mezclarían con los datos reales.</p><p class="pie">LabStock Manager 1.1.0 · 04. Configuración inicial</p></body></html>

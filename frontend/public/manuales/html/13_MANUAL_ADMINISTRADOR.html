@@ -1,0 +1,301 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>13. Manual del administrador — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="13-manual-del-administrador">13. Manual del administrador</h1>
+<p>Resumen de las tareas del administrador del sistema y dónde se explica cada una.</p>
+<h2 id="131-arquitectura-en-una-página">13.1 Arquitectura en una página</h2>
+<div class="highlight"><pre><span></span><code>Navegadores ──HTTP/HTTPS──▶ web (Caddy) ──/api──▶ backend (Django) ──▶ db (PostgreSQL)
+                                │                        │
+                                └─ interfaz (archivos)    └─▶ redis ◀── worker (tareas programadas)
+</code></pre></div>
+<ul>
+<li>Solo <code>web</code> publica puertos. La base de datos y Redis quedan en la red interna de Docker.</li>
+<li>Datos persistentes: volúmenes <code>db_data</code> (base de datos), <code>media_data</code> (adjuntos), <code>caddy_data</code>
+  (autoridad certificadora interna); carpetas <code>backups/</code>, <code>certs/</code>, <code>logs/</code> y el archivo <code>.env</code>.</li>
+<li>Las migraciones de la base de datos se aplican solas al iniciar el backend.</li>
+</ul>
+<h2 id="132-tareas-y-referencias">13.2 Tareas y referencias</h2>
+<table>
+<thead>
+<tr>
+<th>Tarea</th>
+<th>Documento</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Instalar</td>
+<td><a href="02_INSTALACION_WINDOWS.html">02 Windows</a>, <a href="03_INSTALACION_LINUX.html">03 Linux</a></td>
+</tr>
+<tr>
+<td>Primer inicio y configuración institucional</td>
+<td><a href="04_CONFIGURACION_INICIAL.html">04</a></td>
+</tr>
+<tr>
+<td>Red, firewall, DNS y HTTPS</td>
+<td><a href="05_CONFIGURACION_RED.html">05</a></td>
+</tr>
+<tr>
+<td>Usuarios, roles, 2FA, auditoría de accesos</td>
+<td><a href="06_USUARIOS_Y_PERMISOS.html">06</a></td>
+</tr>
+<tr>
+<td>Catálogos e inventario inicial, importación</td>
+<td><a href="07_CONFIGURACION_INVENTARIO.html">07</a></td>
+</tr>
+<tr>
+<td>Lectores y etiquetas</td>
+<td><a href="08_CODIGOS_DE_BARRAS.html">08</a>, <a href="09_IMPRESION_ETIQUETAS.html">09</a></td>
+</tr>
+<tr>
+<td>Correo y alertas por correo</td>
+<td><a href="10_CONFIGURACION_EMAIL.html">10</a></td>
+</tr>
+<tr>
+<td>Campos, módulos, automatizaciones, tableros, terminología</td>
+<td><a href="11_PERSONALIZACION.html">11</a></td>
+</tr>
+<tr>
+<td>Respaldos y restauración</td>
+<td><a href="14_RESPALDOS_Y_RESTAURACION.html">14</a></td>
+</tr>
+<tr>
+<td>Actualizaciones</td>
+<td><a href="15_ACTUALIZACIONES.html">15</a></td>
+</tr>
+<tr>
+<td>Problemas</td>
+<td><a href="16_RESOLUCION_DE_PROBLEMAS.html">16</a></td>
+</tr>
+<tr>
+<td>Mantenimiento periódico</td>
+<td><a href="17_MANTENIMIENTO.html">17</a></td>
+</tr>
+<tr>
+<td>Validación antes de producción</td>
+<td><a href="18_VALIDACION_FUNCIONAL.html">18</a></td>
+</tr>
+<tr>
+<td>API e integraciones</td>
+<td><a href="19_DOCUMENTACION_API.html">19</a></td>
+</tr>
+<tr>
+<td>Seguridad</td>
+<td><a href="20_SEGURIDAD.html">20</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="133-variables-de-entorno-env">13.3 Variables de entorno (<code>.env</code>)</h2>
+<p>El archivo <code>.env</code> está en la carpeta del programa. <strong>Es confidencial</strong>: contiene la clave secreta y la
+contraseña de la base de datos. Tras modificarlo, aplique con <code>start.sh</code>/<code>start.ps1</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Obligatoria</th>
+<th>Confidencial</th>
+<th>Descripción</th>
+<th>Valor inicial</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DJANGO_SECRET_KEY</code></td>
+<td>Sí</td>
+<td><strong>Sí</strong></td>
+<td>Clave criptográfica (sesiones, firmas). No la cambie después de instalar: cerraría todas las sesiones</td>
+<td>Aleatoria (install)</td>
+</tr>
+<tr>
+<td><code>POSTGRES_PASSWORD</code></td>
+<td>Sí</td>
+<td><strong>Sí</strong></td>
+<td>Contraseña de la base de datos. Se fija al crear la base; cambiarla luego exige cambiarla también dentro de PostgreSQL</td>
+<td>Aleatoria (install)</td>
+</tr>
+<tr>
+<td><code>LABSTOCK_ENV</code></td>
+<td>Sí</td>
+<td>No</td>
+<td><code>production</code> (seguro) o <code>development</code></td>
+<td><code>production</code></td>
+</tr>
+<tr>
+<td><code>DJANGO_ALLOWED_HOSTS</code></td>
+<td>Sí</td>
+<td>No</td>
+<td>Nombres/IP con que se accede, separados por coma</td>
+<td><code>localhost,127.0.0.1</code></td>
+</tr>
+<tr>
+<td><code>DJANGO_CSRF_TRUSTED_ORIGINS</code></td>
+<td>Sí</td>
+<td>No</td>
+<td>Orígenes completos (esquema, nombre y puerto si no es el estándar)</td>
+<td><code>http://localhost:8080</code></td>
+</tr>
+<tr>
+<td><code>LABSTOCK_PORT</code></td>
+<td>No</td>
+<td>No</td>
+<td>Puerto HTTP publicado</td>
+<td><code>8080</code></td>
+</tr>
+<tr>
+<td><code>LABSTOCK_SITE</code></td>
+<td>No</td>
+<td>No</td>
+<td><code>:80</code> (HTTP) o <code>https://nombre[, https://ip]</code></td>
+<td><code>:80</code></td>
+</tr>
+<tr>
+<td><code>LABSTOCK_TLS</code></td>
+<td>No</td>
+<td>No</td>
+<td><code>off</code>, <code>internal</code> o <code>files</code></td>
+<td><code>off</code></td>
+</tr>
+<tr>
+<td><code>LABSTOCK_DEFAULT_SNI</code></td>
+<td>No</td>
+<td>No</td>
+<td>IP con la que se accede por HTTPS sin nombre</td>
+<td><code>localhost</code></td>
+</tr>
+<tr>
+<td><code>LABSTOCK_HTTPS_PORT</code></td>
+<td>No</td>
+<td>No</td>
+<td>Puerto HTTPS publicado (443 en producción)</td>
+<td><code>8443</code></td>
+</tr>
+<tr>
+<td><code>USE_HTTPS</code></td>
+<td>No</td>
+<td>No</td>
+<td><code>true</code> con HTTPS: cookies seguras y HSTS</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>TZ</code></td>
+<td>No</td>
+<td>No</td>
+<td>Zona horaria del servidor y de la aplicación</td>
+<td><code>America/Santiago</code></td>
+</tr>
+<tr>
+<td><code>POSTGRES_DB</code>, <code>POSTGRES_USER</code></td>
+<td>No</td>
+<td>No</td>
+<td>Nombre de la base y su usuario</td>
+<td><code>labstock</code></td>
+</tr>
+<tr>
+<td><code>SESSION_IDLE_MINUTES</code></td>
+<td>No</td>
+<td>No</td>
+<td>Minutos de inactividad antes de cerrar la sesión</td>
+<td><code>30</code></td>
+</tr>
+<tr>
+<td><code>LOGIN_MAX_ATTEMPTS</code>, <code>LOGIN_LOCKOUT_MINUTES</code></td>
+<td>No</td>
+<td>No</td>
+<td>Intentos fallidos antes del bloqueo y su duración</td>
+<td><code>5</code>, <code>15</code></td>
+</tr>
+<tr>
+<td><code>PASSWORD_MIN_LENGTH</code></td>
+<td>No</td>
+<td>No</td>
+<td>Largo mínimo de contraseñas</td>
+<td><code>10</code></td>
+</tr>
+<tr>
+<td><code>GUNICORN_WORKERS</code></td>
+<td>No</td>
+<td>No</td>
+<td>Procesos del backend (≈ 2 × núcleos + 1)</td>
+<td><code>3</code></td>
+</tr>
+<tr>
+<td><code>BACKUP_HOUR</code></td>
+<td>No</td>
+<td>No</td>
+<td>Hora local del respaldo diario; <code>-1</code> lo desactiva</td>
+<td><code>2</code></td>
+</tr>
+<tr>
+<td><code>BACKUP_PASSPHRASE</code></td>
+<td>No</td>
+<td><strong>Sí</strong></td>
+<td>Cifra los respaldos (AES-256-GCM). Guárdela también fuera del servidor: sin ella no se restauran</td>
+<td>vacía (sin cifrar)</td>
+</tr>
+<tr>
+<td><code>BACKUP_OFFSITE_DIR</code></td>
+<td>No</td>
+<td>No</td>
+<td>Carpeta montada (disco externo, recurso de red) donde se copia y verifica cada respaldo</td>
+<td>vacía</td>
+</tr>
+</tbody>
+</table>
+<p>Idioma (español de Chile), moneda principal (CLP), monedas secundarias (USD, EUR) y formato de fecha
+(DD-MM-AAAA) vienen configurados en la aplicación. El correo se configura desde la aplicación, no en <code>.env</code> (<a href="10_CONFIGURACION_EMAIL.html">10</a>).
+Redis y los directorios de almacenamiento se definen en <code>docker-compose.yml</code> y no necesitan cambios.</p>
+<h2 id="134-comandos-útiles">13.4 Comandos útiles</h2>
+<p>Terminal de Linux (o PowerShell en Windows), en la carpeta del programa:</p>
+<table>
+<thead>
+<tr>
+<th>Para</th>
+<th>Comando</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Estado</td>
+<td><code>docker compose ps</code></td>
+</tr>
+<tr>
+<td>Registros en vivo</td>
+<td><code>docker compose logs -f --tail 100 backend web worker</code></td>
+</tr>
+<tr>
+<td>Diagnóstico completo</td>
+<td><code>./scripts/healthcheck.sh</code></td>
+</tr>
+<tr>
+<td>Reiniciar un servicio</td>
+<td><code>docker compose restart backend</code></td>
+</tr>
+<tr>
+<td>Consola de la base de datos (solo lectura recomendada)</td>
+<td><code>docker compose exec db sh -c 'psql -U $POSTGRES_USER $POSTGRES_DB'</code></td>
+</tr>
+<tr>
+<td>Contraseña de un usuario</td>
+<td><code>docker compose exec backend python manage.py changepassword &lt;usuario&gt;</code></td>
+</tr>
+<tr>
+<td>Ejecutar alertas ahora</td>
+<td><code>docker compose exec backend python manage.py shell -c "from apps.inventory.tasks import generate_alerts_task; generate_alerts_task()"</code></td>
+</tr>
+</tbody>
+</table>
+<p>Registro de los scripts: <code>logs/scripts.log</code>.</p>
+<h2 id="135-buenas-prácticas">13.5 Buenas prácticas</h2>
+<ul>
+<li>Al menos dos superadministradores con verificación en dos pasos.</li>
+<li>Revise la auditoría de accesos semanalmente.</li>
+<li>Copie los respaldos fuera del servidor (regla 3-2-1, <a href="14_RESPALDOS_Y_RESTAURACION.html">14</a>).</li>
+<li>Pruebe una restauración al menos cada seis meses en una instalación de pruebas.</li>
+<li>Antes de cada actualización, lea <code>docs/CAMBIOS.md</code>.</li>
+</ul><p class="pie">LabStock Manager 1.1.0 · 13. Manual del administrador</p></body></html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>16. Resolución de problemas — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="16-resolución-de-problemas">16. Resolución de problemas</h1>
+<p><strong>Primer paso siempre:</strong> ejecute el diagnóstico, que no modifica nada.</p>
+<ul>
+<li>Linux: <code>./scripts/healthcheck.sh</code></li>
+<li>Windows: <code>powershell -ExecutionPolicy Bypass -File .\scripts\healthcheck.ps1</code></li>
+</ul>
+<p>Y mire los registros: <code>docker compose logs --tail 100 backend web worker db</code>.</p>
+<blockquote>
+<p><strong>Prioridad:</strong> use primero soluciones no destructivas. <strong>Nunca</strong> ejecute <code>docker compose down -v</code>,
+<code>docker volume rm</code> ni «Clean / Purge data» de Docker Desktop: borran la base de datos. Si cree que lo
+necesita, haga y copie antes un respaldo verificado.</p>
+</blockquote>
+<p>Formato de cada caso: <strong>Síntomas · Causas · Diagnóstico · Solución · Resultado esperado.</strong></p>
+<h2 id="infraestructura">Infraestructura</h2>
+<h3 id="docker-desktop-no-inicia-windows">Docker Desktop no inicia (Windows)</h3>
+<ul>
+<li><strong>Síntomas:</strong> se queda en «Starting», o «Docker Desktop stopped».</li>
+<li><strong>Causas:</strong> WSL2 desactualizado o detenido, virtualización desactivada, poca memoria.</li>
+<li><strong>Diagnóstico</strong> (PowerShell): <code>wsl --status</code>, <code>wsl -l -v</code>.</li>
+<li><strong>Solución:</strong> <code>wsl --update</code>; <code>wsl --shutdown</code> y abrir Docker Desktop de nuevo; activar la
+  virtualización en la BIOS; <em>Troubleshoot → Restart Docker Desktop</em>. No use «Reset to factory defaults»
+  ni «Clean / Purge data» sin respaldo.</li>
+<li><strong>Resultado esperado:</strong> «Engine running».</li>
+</ul>
+<h3 id="wsl2-presenta-errores">WSL2 presenta errores</h3>
+<ul>
+<li><strong>Síntomas:</strong> <code>WslRegisterDistribution failed</code>, <code>0x80370102</code>, Ubuntu no abre.</li>
+<li><strong>Causas:</strong> característica de Windows desactivada, virtualización apagada.</li>
+<li><strong>Solución</strong> (PowerShell administrador):
+  <code>dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart</code> y
+  <code>dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart</code>;
+  reinicie; <code>wsl --update</code>.</li>
+</ul>
+<h3 id="los-contenedores-no-se-ejecutan">Los contenedores no se ejecutan</h3>
+<ul>
+<li><strong>Diagnóstico:</strong> <code>docker compose ps</code> (columna STATUS) y <code>docker compose logs --tail 50 &lt;servicio&gt;</code>.</li>
+<li><strong>Causas frecuentes:</strong> <code>.env</code> sin <code>DJANGO_SECRET_KEY</code> o <code>POSTGRES_PASSWORD</code>; puerto ocupado; disco lleno;
+  error de una migración (ver registros de <code>backend</code>).</li>
+<li><strong>Solución:</strong> corrija la causa y ejecute <code>start.sh</code>/<code>start.ps1</code>.</li>
+</ul>
+<h3 id="postgresql-no-responde">PostgreSQL no responde</h3>
+<ul>
+<li><strong>Síntomas:</strong> backend «unhealthy», registros con <code>connection refused</code> o <code>could not connect to server</code>.</li>
+<li><strong>Diagnóstico:</strong> <code>docker compose logs --tail 50 db</code>; <code>docker compose exec db pg_isready</code>.</li>
+<li><strong>Causas:</strong> disco lleno; <code>POSTGRES_PASSWORD</code> cambiada en <code>.env</code> después de crear la base (la base
+  conserva la contraseña original); apagado brusco (PostgreSQL se recupera solo al iniciar).</li>
+<li><strong>Solución:</strong> libere disco; si cambió la contraseña en <code>.env</code>, vuelva a la original. Reinicie: <code>docker compose restart db backend</code>.</li>
+</ul>
+<h3 id="redis-no-responde">Redis no responde</h3>
+<ul>
+<li><strong>Diagnóstico:</strong> <code>docker compose exec redis redis-cli ping</code> → <code>PONG</code>.</li>
+<li><strong>Solución:</strong> <code>docker compose restart redis worker</code>. Redis no guarda datos permanentes de LabStock.</li>
+</ul>
+<h3 id="puerto-ocupado">Puerto ocupado</h3>
+<ul>
+<li><strong>Síntoma:</strong> <code>el puerto 8080 está ocupado</code> o <code>port is already allocated</code>.</li>
+<li><strong>Diagnóstico:</strong> Linux <code>sudo ss -ltnp | grep 8080</code>; Windows <code>Get-NetTCPConnection -LocalPort 8080</code>.</li>
+<li><strong>Solución:</strong> cambie <code>LABSTOCK_PORT</code> (o <code>LABSTOCK_HTTPS_PORT</code>) en <code>.env</code>, actualice
+  <code>DJANGO_CSRF_TRUSTED_ORIGINS</code> con el nuevo puerto y ejecute <code>install</code>.</li>
+</ul>
+<h3 id="espacio-insuficiente-en-disco">Espacio insuficiente en disco</h3>
+<ul>
+<li><strong>Diagnóstico:</strong> <code>df -h</code> (Linux); el diagnóstico lo advierte bajo 2 GB. <code>docker system df</code>.</li>
+<li><strong>Solución:</strong> mueva respaldos antiguos a otro medio; reduzca la retención; elimine imágenes
+  viejas con <code>docker image prune</code> (seguro: no toca volúmenes). <strong>No</strong> use <code>docker system prune --volumes</code>.</li>
+</ul>
+<h3 id="problemas-de-rendimiento">Problemas de rendimiento</h3>
+<ul>
+<li><strong>Diagnóstico:</strong> <code>docker stats</code> (CPU y memoria por contenedor); tamaño de la base en el diagnóstico.</li>
+<li><strong>Solución:</strong> aumente la memoria asignada a Docker (Docker Desktop → Settings → Resources); suba
+  <code>GUNICORN_WORKERS</code> (≈ 2 × núcleos + 1); use disco SSD; red cableada para los clientes.</li>
+</ul>
+<h2 id="la-aplicación">La aplicación</h2>
+<h3 id="la-aplicación-no-carga">La aplicación no carga</h3>
+<ul>
+<li><strong>Diagnóstico:</strong> <code>docker compose ps</code> (web y backend deben estar <em>running</em> y backend <em>healthy</em>);
+  desde el servidor <code>curl http://127.0.0.1:8080/api/public-info/</code>.</li>
+<li><strong>Solución:</strong> si backend no está sano, revise sus registros (migraciones, base de datos). Si responde en
+  el servidor pero no desde otros PC, vea «conexión desde otros computadores».</li>
+</ul>
+<h3 id="error-400-bad-request">Error 400 (Bad Request)</h3>
+<ul>
+<li><strong>Causa:</strong> el nombre o IP usado no está en <code>DJANGO_ALLOWED_HOSTS</code>, o datos inválidos en un formulario
+  (en ese caso la pantalla muestra el motivo).</li>
+<li><strong>Solución:</strong> agregue el nombre/IP y ejecute <code>start</code>.</li>
+</ul>
+<h3 id="error-401-no-autenticado">Error 401 (no autenticado)</h3>
+<ul>
+<li><strong>Causa:</strong> la sesión expiró por inactividad (<code>SESSION_IDLE_MINUTES</code>) o se cerró en otro lugar.</li>
+<li><strong>Solución:</strong> vuelva a ingresar. Si ocurre enseguida tras ingresar por HTTPS, revise
+  <code>USE_HTTPS</code> y <code>DJANGO_CSRF_TRUSTED_ORIGINS</code>.</li>
+</ul>
+<h3 id="error-403-prohibido">Error 403 (prohibido)</h3>
+<ul>
+<li><strong>Causas:</strong> falta un permiso o acceso a la sección; error CSRF (origen no confiado); la institución
+  exige verificación en dos pasos y la cuenta no la tiene.</li>
+<li><strong>Solución:</strong> el administrador asigna el permiso/sección; corrija <code>DJANGO_CSRF_TRUSTED_ORIGINS</code>
+  (con esquema y puerto); configure la verificación en dos pasos.</li>
+</ul>
+<h3 id="error-404">Error 404</h3>
+<ul>
+<li><strong>Causa:</strong> dirección mal escrita o registro inexistente/desactivado.</li>
+<li><strong>Solución:</strong> vuelva al inicio desde el menú.</li>
+</ul>
+<h3 id="error-500">Error 500</h3>
+<ul>
+<li><strong>Diagnóstico:</strong> <code>docker compose logs --tail 100 backend</code> (aparece el detalle del error).</li>
+<li><strong>Solución:</strong> anote fecha, hora y acción; reporte el registro. No reintente operaciones de stock a
+  ciegas: revise Movimientos (las operaciones son atómicas e idempotentes; un error no deja datos a medias).</li>
+</ul>
+<h3 id="error-502-bad-gateway">Error 502 (Bad Gateway)</h3>
+<ul>
+<li><strong>Causa:</strong> <code>web</code> funciona pero el backend no (reiniciando o caído).</li>
+<li><strong>Solución:</strong> <code>docker compose ps</code>; espere a que backend esté <em>healthy</em>; revise sus registros.</li>
+</ul>
+<h3 id="problemas-de-conexión-a-la-base-de-datos">Problemas de conexión a la base de datos</h3>
+<p>Vea «PostgreSQL no responde». Nunca exponga el puerto 5432 para «probar».</p>
+<h3 id="problemas-de-permisos-de-archivos">Problemas de permisos de archivos</h3>
+<ul>
+<li><strong>Síntomas:</strong> el respaldo falla con <code>Permission denied</code>; <code>restore.sh</code> dice que no puede leer el archivo.</li>
+<li><strong>Solución:</strong> la carpeta <code>backups</code> debe pertenecer al usuario 10001 del contenedor
+  (<code>sudo chown 10001:10001 backups</code>); ejecute <code>restore.sh</code> con <code>sudo</code> (los respaldos son legibles solo por su dueño).</li>
+</ul>
+<h3 id="problemas-con-archivos-adjuntos">Problemas con archivos adjuntos</h3>
+<p>Los adjuntos viven en el volumen <code>media_data</code> y se incluyen en los respaldos (<code>-adjuntos.tar.gz</code>). Si
+faltan tras restaurar, el respaldo no los incluía. (La carga de adjuntos desde la interfaz está pendiente.)</p>
+<h2 id="red-y-acceso">Red y acceso</h2>
+<h3 id="problemas-de-conexión-desde-otros-computadores--firewall">Problemas de conexión desde otros computadores / firewall</h3>
+<ul>
+<li><strong>Diagnóstico</strong> desde el cliente: <code>ping 192.168.1.100</code> y <code>Test-NetConnection 192.168.1.100 -Port 8080</code>.</li>
+<li><strong>Solución:</strong> abra el puerto en el firewall del servidor (<a href="05_CONFIGURACION_RED.html#53-firewall">05</a>);
+  verifique que la IP no haya cambiado (reserva DHCP); agregue el nombre/IP a <code>DJANGO_ALLOWED_HOSTS</code>.</li>
+</ul>
+<h3 id="problemas-con-certificados-https">Problemas con certificados HTTPS</h3>
+<ul>
+<li><strong>«La conexión no es privada»:</strong> el cliente no confía en la autoridad interna → instale <code>labstock-ca.crt</code> (<a href="05_CONFIGURACION_RED.html#55-activar-https">05</a>); en Firefox, impórtelo en su propio almacén.</li>
+<li><strong><code>ERR_SSL_PROTOCOL_ERROR</code> por IP:</strong> agregue la IP a <code>LABSTOCK_SITE</code> y <code>LABSTOCK_DEFAULT_SNI</code>.</li>
+<li><strong>Certificado vencido (modo <code>files</code>):</strong> renueve <code>certs/cert.pem</code> y <code>docker compose restart web</code>.</li>
+<li><strong>Se recreó el volumen <code>caddy_data</code>:</strong> la autoridad interna cambió; exporte e instale el nuevo certificado raíz.</li>
+</ul>
+<h2 id="acceso-y-usuarios">Acceso y usuarios</h2>
+<h3 id="problemas-de-autenticación">Problemas de autenticación</h3>
+<ul>
+<li><strong>«Demasiados intentos fallidos»:</strong> espere <code>LOGIN_LOCKOUT_MINUTES</code> (15) o pida a un administrador que revise la auditoría.</li>
+<li><strong>«Código incorrecto» con la verificación en dos pasos:</strong> active la hora automática del teléfono; use un código de recuperación; pida a un administrador <strong>Restablecer</strong> (<a href="06_USUARIOS_Y_PERMISOS.html#66-verificación-en-dos-pasos">06</a>).</li>
+<li><strong>«La verificación expiró»:</strong> pasaron más de 5 minutos entre la contraseña y el código; reingrese.</li>
+</ul>
+<h3 id="contraseña-del-administrador-olvidada">Contraseña del administrador olvidada</h3>
+<p>Vea <a href="06_USUARIOS_Y_PERMISOS.html#68-contraseña-del-administrador-olvidada">06 §6.8</a>.</p>
+<h2 id="operación">Operación</h2>
+<h3 id="lectores-de-códigos-de-barras-que-no-funcionan">Lectores de códigos de barras que no funcionan</h3>
+<ul>
+<li>Pruebe en el Bloc de notas: si no escribe nada, es el lector o el cable (o está en modo serie).</li>
+<li>Si escribe caracteres cambiados (<code>'</code> en vez de <code>-</code>): idioma de teclado del lector distinto al del sistema.</li>
+<li>Si no salta de línea: falta el sufijo Enter. Vea <a href="08_CODIGOS_DE_BARRAS.html">08</a>.</li>
+</ul>
+<h3 id="códigos-de-barras-no-reconocidos">Códigos de barras no reconocidos</h3>
+<ul>
+<li>El producto no tiene el GTIN cargado en <em>Código de barras del fabricante</em>; cárguelo.</li>
+<li>El código GS1 llega sin separadores: configure el lector para transmitir FNC1/GS.</li>
+<li>Use la etiqueta interna del lote, que siempre se reconoce.</li>
+</ul>
+<h3 id="descuentos-duplicados">Descuentos duplicados</h3>
+<ul>
+<li>Configure la <em>ventana anti-duplicados</em> (3 s o más); desactive el descuento automático si el lector
+  repite lecturas; corrija con <strong>Revertir</strong> en Movimientos. El sistema evita duplicados por reintentos de red.</li>
+</ul>
+<h3 id="problemas-de-impresión">Problemas de impresión</h3>
+<p>Vea <a href="09_IMPRESION_ETIQUETAS.html#94-impresión-de-prueba-y-alineación">09 §9.4</a>.</p>
+<h3 id="fallos-de-correo-electrónico">Fallos de correo electrónico</h3>
+<p>El envío de correo aún no está implementado (<a href="10_CONFIGURACION_EMAIL.html">10</a>).</p>
+<h3 id="fallos-de-respaldo">Fallos de respaldo</h3>
+<ul>
+<li><strong>Diagnóstico:</strong> Configuración → Respaldos (estado y error); notificación de fallo; <code>docker compose logs worker</code>.</li>
+<li><strong>Causas:</strong> disco lleno; carpeta <code>backups</code> sin permisos de escritura para el usuario 10001; <code>worker</code> detenido.</li>
+<li><strong>Solución:</strong> libere espacio; <code>sudo chown 10001:10001 backups</code>; <code>docker compose up -d worker</code>; ejecute <code>backup.sh</code> y confirme «Respaldo creado y verificado».</li>
+</ul>
+<h3 id="errores-de-actualización">Errores de actualización</h3>
+<p>Vea <a href="15_ACTUALIZACIONES.html#155-si-algo-falla-reversión">15 §15.5</a>. El respaldo previo queda indicado en <code>logs/update-previous.txt</code>.</p><p class="pie">LabStock Manager 1.1.0 · 16. Resolución de problemas</p></body></html>

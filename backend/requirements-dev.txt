@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8
+pytest-django>=4.11
+markdown>=3.7,<4  # scripts/build-docs.py
+pymdown-extensions>=10,<11  # scripts/build-docs.py

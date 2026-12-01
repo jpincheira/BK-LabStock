@@ -1,0 +1,89 @@
+# Historial de cambios
+
+## 1.1.0 — 01-12-2026 (recepción por escaneo)
+
+**Nuevo**
+- Ingresos → **Registrar ingreso** es ahora una pantalla de recepción para lector de códigos: cada lectura
+  suma 1 unidad, se agrupa por producto, lote, vencimiento, presentación y ubicación, y el stock solo
+  cambia al **Confirmar ingreso** (todo o nada, sin duplicar con doble clic o reintentos). Sigue
+  disponible el ingreso manual. Tutorial: [21_RECEPCION_POR_ESCANEO.md](21_RECEPCION_POR_ESCANEO.md).
+- Intérprete GS1 completo (identificadores 00–99, con o sin separador, paréntesis y prefijos de
+  simbología). Si un código sin separadores admite varias lecturas, no adivina: pide elegir.
+- Borradores de recepción con guardado automático, recepciones pendientes, deshacer, historial de cada
+  lectura, cola sin conexión y comprobante PDF.
+- Varios códigos por producto (GTIN alternativos, interno, proveedor, propietario) con presentación.
+- **Formatos de códigos** de fabricantes (posiciones, separador o expresión regular) con simulador,
+  validación y versiones.
+- Trazabilidad del código original escaneado desde Ingresos y Movimientos.
+
+**Cambios que requieren acción**
+- Ejecute `update.sh` (o `update.ps1`): crea un respaldo verificado y aplica migraciones **solo
+  aditivas** (tablas nuevas y permisos). Los códigos de barras existentes de cada producto se copian a la
+  tabla de códigos; los campos originales no se modifican. Si un mismo código figura en dos productos, no
+  se copia y la consola lo informa para resolverlo en la ficha.
+- Permisos nuevos: `barcodes.manage` (superadmin y administrador de inventario),
+  `receipts.manage_drafts` y `receipts.authorize_serial` (además el supervisor). Los roles predeterminados
+  los reciben al migrar; revise los roles personalizados.
+- Configuración → Reglas de inventario: «Recepción: lectura doble del lector» (700 ms) y «Recepción:
+  carácter que el lector usa como separador GS» (vacío), para lectores que no envían el carácter GS.
+- El formulario antiguo «Nuevo ingreso» fue reemplazado por la nueva pantalla; los ingresos anteriores
+  no cambian.
+
+## 1.0.0 — 29-11-2026 (especificación completa)
+
+**Nuevo**
+- Correo: SMTP configurable con prueba de envío, alertas por correo según la preferencia de cada usuario,
+  resúmenes diarios y semanales, informes programados y envío de órdenes de compra al proveedor.
+- Inventario: anticipación de vencimiento por producto, categoría o sección; unidades alternativas;
+  plantillas de etiqueta editables; conteos cíclicos programados; devolución de transferencias; alerta de
+  consumo inusual.
+- Calidad y compras: formularios de evaluación por tipo de reactivo, evaluación de proveedores,
+  cotizaciones y comparación de precios, adjuntos, autorización de sobre-recepción y tipos de cambio.
+- Datos: importación de usuarios y de lotes sin stock, estacionalidad en la predicción, consumo por equipo
+  o metodología, respaldos cifrados y copia externa verificada.
+- Personalización sin programar (manual 11): campos personalizados con fórmulas y condiciones, diseño de
+  formularios, módulos propios con estados y numeración, automatizaciones, tareas, tableros e informes
+  propios, terminología, menú, tema, ajustes por sección, vistas guardadas, permisos individuales,
+  historial de configuración y exportación e importación de la configuración.
+- Asistente de puesta en marcha para el primer administrador y recorridos guiados.
+
+**Cambios que requieren acción**
+- `.env` admite `BACKUP_PASSPHRASE` (cifra los respaldos; guárdela fuera del servidor: sin ella no se
+  pueden restaurar) y `BACKUP_OFFSITE_DIR` (carpeta de la copia externa). Sin ellas los respaldos siguen
+  como antes, sin cifrar y solo en `backups/`.
+- Las instalaciones existentes no ven el asistente de puesta en marcha; los usuarios sí ven el recorrido de
+  bienvenida una vez (se puede desactivar en Personalización → Apariencia).
+- Ejecute `update.sh` (o `update.ps1`): aplica las migraciones nuevas después de un respaldo verificado.
+
+## 0.5.0 — 29-11-2026 (fase 6: seguridad, despliegue y documentación)
+
+**Nuevo**
+- Verificación en dos pasos (TOTP) opcional u obligatoria por configuración, con QR, 10 códigos de
+  recuperación de un solo uso y restablecimiento por un administrador.
+- HTTPS con autoridad certificadora interna (Caddy) o certificados de la institución; HSTS.
+- Scripts `healthcheck`, `update` (con respaldo verificado y reversión) y `export-ca` para Linux, y
+  versiones PowerShell de todos los scripts para Windows. Registro común en `logs/scripts.log`.
+- Documentación 01–20, guía de inicio rápido, protocolo de validación descargable (Excel), manuales en
+  HTML y PDF, y centro de ayuda dentro de la aplicación con buscador y artículos propios del laboratorio.
+
+**Cambios que requieren acción**
+- `.env` admite nuevas variables (`LABSTOCK_SITE`, `LABSTOCK_TLS`, `LABSTOCK_DEFAULT_SNI`,
+  `LABSTOCK_HTTPS_PORT`). Si no las agrega, todo sigue funcionando por HTTP como antes.
+- El servicio `web` publica además el puerto `LABSTOCK_HTTPS_PORT` (8443 por defecto). Si está ocupado,
+  cámbielo en `.env` antes de actualizar.
+
+**Sin probar todavía:** los scripts PowerShell en un Windows real.
+
+## 0.4.0 — 28-11-2026 (fase 5)
+Informes PDF/Excel/CSV, estadísticas y predicción, importación masiva, respaldos programados y
+restauración, tokens de API.
+
+## 0.3.0 — 28-11-2026 (fase 4)
+Evaluación y liberación de lotes, solicitudes y órdenes de compra, recepción contra orden.
+
+## 0.2.0 — 28-11-2026 (fase 3)
+Transferencias, inventario físico, reactivos abiertos, alertas y notificaciones, etiquetas.
+
+## 0.1.0 — 28-11-2026 (fases 1 y 2)
+Núcleo: autenticación, usuarios y permisos, secciones, productos, lotes, ubicaciones, ingresos, consumos,
+inventario y auditoría.

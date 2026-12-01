@@ -1,0 +1,44 @@
+# Proxy inverso: sirve la interfaz y deriva /api al backend. PostgreSQL y Redis nunca se exponen.
+#
+# Modo de acceso (variables en .env, vea docs/05_CONFIGURACION_RED.md):
+#   HTTP  (predeterminado): LABSTOCK_SITE=:80  y  LABSTOCK_TLS=off
+#   HTTPS con certificados internos generados por Caddy:
+#         LABSTOCK_SITE=https://inventario.bklab.test  y  LABSTOCK_TLS=internal
+#   HTTPS con certificados de la institución (copiados en ./certs como cert.pem y key.pem):
+#         LABSTOCK_SITE=https://inventario.bklab.test  y  LABSTOCK_TLS=files
+{
+	# La autoridad interna se crea dentro del contenedor; no intenta instalarse en el sistema.
+	skip_install_trust
+	# Al entrar por IP (https://192.168.1.100) el navegador no indica el nombre del sitio (SNI);
+	# este valor dice qué certificado usar. Debe ser una de las direcciones de LABSTOCK_SITE.
+	default_sni {$LABSTOCK_DEFAULT_SNI:localhost}
+}
+
+(tls_off) {
+}
+(tls_internal) {
+	tls internal
+	header Strict-Transport-Security "max-age=31536000"
+}
+(tls_files) {
+	tls /certs/cert.pem /certs/key.pem
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+{$LABSTOCK_SITE::80} {
+	import tls_{$LABSTOCK_TLS:off}
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+	}
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

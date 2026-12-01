@@ -1,0 +1,141 @@
+"""Catálogo de permisos y validación en backend.
+
+Cada endpoint declara `perm_map`: acción (ViewSet) o método HTTP (APIView) → código de permiso.
+`None` significa «cualquier usuario autenticado». Una acción no declarada se deniega (seguro por defecto).
+"""
+from rest_framework.permissions import BasePermission
+
+PERMISSION_GROUPS = [
+    ("Dashboard", [("dashboard.view", "Ver dashboard")]),
+    ("Catálogo", [
+        ("products.view", "Ver productos"),
+        ("products.manage", "Crear y modificar productos"),
+        ("products.view_prices", "Ver precios y costos"),
+        ("catalogs.manage", "Administrar categorías, unidades y listas"),
+        ("barcodes.manage", "Administrar formatos de códigos de barras propietarios"),
+    ]),
+    ("Inventario", [
+        ("inventory.view", "Ver existencias"),
+        ("lots.manage", "Modificar datos de lotes"),
+        ("lots.edit_expiry", "Modificar fechas de vencimiento"),
+        ("lots.release", "Liberar, rechazar o retirar lotes"),
+        ("lots.evaluate", "Registrar evaluaciones de lotes"),
+        ("receipts.view", "Ver ingresos"),
+        ("receipts.create", "Registrar ingresos"),
+        ("receipts.manage_drafts", "Ver, continuar o descartar borradores de recepción de otros usuarios"),
+        ("receipts.authorize_serial", "Autorizar números de serie repetidos en una recepción"),
+        ("consumption.create", "Registrar consumos"),
+        ("consumption.dispose", "Dar de baja (vencimiento, deterioro, pérdida)"),
+        ("consumption.fefo_override", "Continuar un consumo pese a la advertencia FEFO"),
+        ("movements.view", "Ver historial de movimientos"),
+        ("movements.reverse", "Revertir movimientos"),
+        ("locations.manage", "Administrar ubicaciones"),
+        ("opened.use", "Abrir reactivos y registrar su uso parcial"),
+        ("transfers.view", "Ver transferencias"),
+        ("transfers.request", "Solicitar transferencias"),
+        ("transfers.approve", "Aprobar o rechazar transferencias"),
+        ("transfers.execute", "Despachar y recibir transferencias"),
+        ("counts.view", "Ver inventarios físicos"),
+        ("counts.count", "Crear inventarios físicos y registrar conteos"),
+        ("counts.approve", "Aprobar ajustes de inventario físico"),
+        ("alerts.receive", "Recibir alertas de las secciones a las que accede"),
+    ]),
+    ("Abastecimiento", [
+        ("suppliers.view", "Ver proveedores"),
+        ("suppliers.manage", "Administrar proveedores"),
+        ("purchasing.view", "Ver solicitudes y órdenes de compra"),
+        ("purchasing.request", "Crear solicitudes de compra"),
+        ("purchasing.manage", "Crear y gestionar órdenes de compra"),
+        ("purchasing.approve", "Aprobar solicitudes y órdenes de compra"),
+    ]),
+    ("Análisis", [
+        ("reports.view", "Ver informes, estadísticas y predicción; exportar"),
+        ("reports.schedule", "Programar envío periódico de informes por correo"),
+    ]),
+    ("Administración", [
+        ("imports.run", "Importar datos masivamente"),
+        ("backups.manage", "Gestionar respaldos"),
+        ("api_tokens.manage", "Administrar tokens de API"),
+        ("sections.manage", "Administrar secciones"),
+        ("users.view", "Ver usuarios y roles"),
+        ("users.manage", "Administrar usuarios y roles"),
+        ("audit.view", "Ver auditoría"),
+        ("settings.manage", "Modificar configuración institucional"),
+        ("help.manage", "Administrar artículos del centro de ayuda"),
+    ]),
+    ("Personalización", [
+        ("custom.manage", "Configurar campos, formularios, módulos, flujos, terminología, tema y automatizaciones"),
+        ("custom.design", "Diseñar informes y tableros personalizados"),
+        ("custom.history", "Ver y restaurar versiones de la configuración"),
+        ("tasks.view", "Ver y completar tareas asignadas"),
+    ]),
+]
+ALL_PERMISSIONS = [code for _, perms in PERMISSION_GROUPS for code, _ in perms]
+
+MODULE_ACTIONS = [("view", "Ver registros"), ("manage", "Crear y editar registros"), ("approve", "Cambiar estados con aprobación")]
+
+
+def module_permissions():
+    """Permisos dinámicos de los módulos personalizados (mod.<código>.<acción>)."""
+    try:
+        from apps.custom.models import CustomModule
+        mods = list(CustomModule.objects.filter(archived=False).only("code", "name"))
+    except Exception:  # tablas aún no creadas (migraciones iniciales)
+        return []
+    return [(f"mod.{m.code}.{a}", f"{label}: {m.name}") for m in mods for a, label in MODULE_ACTIONS]
+
+
+def permission_groups():
+    groups = list(PERMISSION_GROUPS)
+    dyn = module_permissions()
+    if dyn:
+        groups.append(("Módulos personalizados", dyn))
+    return groups
+
+
+def all_permission_codes():
+    return set(ALL_PERMISSIONS) | {c for c, _ in module_permissions()}
+
+_DENY = object()
+
+
+class HasModulePermission(BasePermission):
+    message = "No tiene permisos para realizar esta acción."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not (user and user.is_authenticated and user.is_active):
+            return False
+        perm_map = getattr(view, "perm_map", None)
+        if perm_map is None:
+            return False
+        key = getattr(view, "action", None) or request.method
+        if request.method == "OPTIONS":
+            return True
+        required = perm_map.get(key, _DENY)
+        if required is _DENY:
+            return False
+        token = getattr(request, "auth", None)
+        is_token = token is not None and hasattr(token, "scopes")
+        if not is_token and not getattr(view, "allow_without_2fa", False) and must_setup_2fa(user):
+            self.message = "La institución exige la verificación en dos pasos. Configúrela para continuar."
+            return False
+        if is_token:
+            # Un token de API solo alcanza los permisos que se le otorgaron explícitamente.
+            if required is not None and required not in token.scopes:
+                return False
+            if getattr(view, "session_only", False):
+                return False
+        return required is None or user.has_code(required)
+
+
+def must_setup_2fa(user):
+    """Verdadero si la configuración exige 2FA y la cuenta aún no lo tiene (solo puede configurarlo)."""
+    if getattr(user, "totp_enabled", True):
+        return False
+    from apps.core.models import SystemSetting
+    return bool(SystemSetting.get("require_2fa"))
+
+
+# Permisos que nunca pueden delegarse en un token de API.
+TOKEN_FORBIDDEN = {"custom.manage", "custom.history", "users.manage", "settings.manage", "api_tokens.manage", "backups.manage", "sections.manage"}

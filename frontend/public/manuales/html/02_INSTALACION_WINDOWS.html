@@ -1,0 +1,161 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>02. Instalación en Windows 11 — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="02-instalación-en-windows-11">02. Instalación en Windows 11</h1>
+<p>Esta guía instala LabStock en un computador con Windows 11 usando Docker Desktop. Cada paso indica
+<strong>dónde</strong> se ejecuta cada comando. Siga los pasos en orden y no continúe si el resultado esperado no aparece.</p>
+<blockquote>
+<p>En los bloques de código, «PowerShell» significa la aplicación <em>Windows PowerShell</em> (menú Inicio →
+escriba <em>PowerShell</em>). «PowerShell (administrador)» significa clic derecho → <em>Ejecutar como administrador</em>.</p>
+</blockquote>
+<h2 id="paso-1-activar-wsl2">Paso 1. Activar WSL2</h2>
+<p><strong>Objetivo:</strong> Docker Desktop necesita el Subsistema de Windows para Linux (WSL2).</p>
+<p>PowerShell (administrador):</p>
+<div class="highlight"><pre><span></span><code><span class="n">wsl</span> <span class="p">-</span><span class="n">-install</span> <span class="n">-d</span> <span class="n">Ubuntu</span>
+</code></pre></div>
+<p><strong>Resultado esperado:</strong> mensaje de que se instaló WSL y Ubuntu. Reinicie el computador si lo pide.
+Al volver, se abre una ventana de Ubuntu que pide crear un usuario y contraseña de Linux (no tienen
+relación con LabStock; anótelos).</p>
+<p><strong>Verificar</strong> (PowerShell):</p>
+<div class="highlight"><pre><span></span><code><span class="n">wsl</span> <span class="p">-</span><span class="n">-status</span>
+</code></pre></div>
+<p>Debe indicar «Versión predeterminada: 2».</p>
+<p><strong>Errores frecuentes:</strong> «La virtualización no está habilitada»: active <em>Intel VT-x</em> o <em>AMD-V/SVM</em> en la
+BIOS/UEFI del equipo y repita.</p>
+<h2 id="paso-2-instalar-docker-desktop">Paso 2. Instalar Docker Desktop</h2>
+<ol>
+<li>Descargue el instalador oficial: <a href="https://www.docker.com/products/docker-desktop/">https://www.docker.com/products/docker-desktop/</a>.</li>
+<li>Ejecútelo y deje marcada la opción <strong>Use WSL 2 instead of Hyper-V</strong>.</li>
+<li>Al terminar, cierre sesión de Windows y vuelva a entrar.</li>
+<li>Abra Docker Desktop y acepte los términos. Espere a que abajo a la izquierda diga <strong>Engine running</strong>.</li>
+<li>En <em>Settings → General</em> marque <strong>Start Docker Desktop when you sign in to your computer</strong>.</li>
+</ol>
+<p><strong>Verificar</strong> (PowerShell):</p>
+<div class="highlight"><pre><span></span><code><span class="n">docker</span> <span class="n">version</span>
+<span class="n">docker</span> <span class="n">compose</span> <span class="n">version</span>
+<span class="n">docker</span> <span class="n">run</span> <span class="p">-</span><span class="n">-rm</span> <span class="n">hello-world</span>
+</code></pre></div>
+<p><strong>Resultado esperado:</strong> versiones del cliente y del servidor, <code>Docker Compose version v2…</code> y el texto
+«Hello from Docker!».</p>
+<p><strong>Errores frecuentes:</strong> «error during connect»: Docker Desktop no está abierto o aún está iniciando.</p>
+<h2 id="paso-3-instalar-git-recomendado">Paso 3. Instalar Git (recomendado)</h2>
+<p>Descargue <a href="https://git-scm.com/download/win">https://git-scm.com/download/win</a> e instale con las opciones predeterminadas.</p>
+<p><strong>Verificar</strong> (PowerShell): <code>git --version</code>.</p>
+<p>Visual Studio Code (<a href="https://code.visualstudio.com/">https://code.visualstudio.com/</a>) es opcional y sirve para editar el archivo <code>.env</code>.</p>
+<h2 id="paso-4-obtener-el-programa">Paso 4. Obtener el programa</h2>
+<p>Se usará la carpeta de ejemplo <code>C:\BKLab\LabStock</code>. Puede usar otra; ningún archivo del programa depende de la ruta.</p>
+<p>PowerShell:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">New-Item</span> <span class="n">-ItemType</span> <span class="n">Directory</span> <span class="n">-Force</span> <span class="n">C</span><span class="p">:\</span><span class="n">BKLab</span> <span class="p">|</span> <span class="nb">Out-Null</span>
+<span class="nb">cd </span><span class="n">C</span><span class="p">:\</span><span class="n">BKLab</span>
+<span class="n">git</span> <span class="n">clone</span> <span class="n">https</span><span class="p">://</span><span class="n">github</span><span class="p">.</span><span class="n">com</span><span class="p">/</span><span class="n">jpincheira</span><span class="p">/</span><span class="n">bk-labstock</span><span class="p">.</span><span class="n">git</span> <span class="n">LabStock</span>
+<span class="nb">cd </span><span class="n">C</span><span class="p">:\</span><span class="n">BKLab</span><span class="p">\</span><span class="n">LabStock</span>
+</code></pre></div>
+<p>Si recibió el programa como archivo ZIP, descomprímalo para que exista <code>C:\BKLab\LabStock\docker-compose.yml</code>.</p>
+<p><strong>Estructura principal:</strong></p>
+<div class="highlight"><pre><span></span><code>C:\BKLab\LabStock
+├── docker-compose.yml   definición de los servicios
+├── .env.example         plantilla de configuración (se copia a .env)
+├── backend\             servidor (API) y base de datos
+├── frontend\            interfaz web y proxy inverso (Caddyfile)
+├── scripts\             instalar, iniciar, detener, actualizar, respaldar, restaurar, diagnosticar
+├── docs\                esta documentación
+├── backups\             respaldos (se crea al instalar)
+├── certs\               certificados HTTPS (se crea al instalar)
+└── logs\                registro de los scripts (se crea al instalar)
+</code></pre></div>
+<h2 id="paso-5-instalar-y-arrancar">Paso 5. Instalar y arrancar</h2>
+<p>PowerShell, desde <code>C:\BKLab\LabStock</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">install</span><span class="p">.</span><span class="n">ps1</span>
+</code></pre></div>
+<p><code>-ExecutionPolicy Bypass</code> permite ejecutar este script sin cambiar la política de seguridad del sistema.</p>
+<p><strong>Qué hace:</strong> verifica Docker; si no existe <code>.env</code>, lo crea desde <code>.env.example</code> con claves aleatorias y
+lo protege para que solo su usuario lo lea; verifica que los puertos estén libres; construye las
+imágenes e inicia los servicios; espera a que la aplicación responda.</p>
+<p><strong>Resultado esperado</strong> (la primera vez tarda entre 5 y 15 minutos):</p>
+<div class="highlight"><pre><span></span><code>LabStock Manager está disponible en http://localhost:8080
+Abra esa dirección para crear la cuenta del administrador (no existen credenciales predeterminadas).
+</code></pre></div>
+<p>Abra <a href="http://localhost:8080">http://localhost:8080</a> y continúe con <a href="04_CONFIGURACION_INICIAL.html">04_CONFIGURACION_INICIAL.md</a>.</p>
+<p><strong>Errores frecuentes:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Mensaje</th>
+<th>Solución</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>el puerto 8080 está ocupado</code></td>
+<td>Edite <code>.env</code> y cambie <code>LABSTOCK_PORT=8080</code> por otro, p. ej. <code>8090</code>. Ejecute de nuevo.</td>
+</tr>
+<tr>
+<td><code>Docker Desktop no está en ejecución</code></td>
+<td>Abra Docker Desktop y espere «Engine running».</td>
+</tr>
+<tr>
+<td><code>la aplicación no respondió</code></td>
+<td><code>docker compose logs backend web</code> y vea <a href="16_RESOLUCION_DE_PROBLEMAS.html">16</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>Equivalente sin script (PowerShell, desde la carpeta del programa): copie <code>.env.example</code> a <code>.env</code>,
+complete <code>DJANGO_SECRET_KEY</code> y <code>POSTGRES_PASSWORD</code> con valores aleatorios largos y ejecute
+<code>docker compose up -d --build</code>.</p>
+<h2 id="operación-diaria">Operación diaria</h2>
+<p>PowerShell, desde <code>C:\BKLab\LabStock</code> (anteponga <code>powershell -ExecutionPolicy Bypass -File</code> a cada script):</p>
+<table>
+<thead>
+<tr>
+<th>Acción</th>
+<th>Comando</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Iniciar</td>
+<td><code>.\scripts\start.ps1</code></td>
+</tr>
+<tr>
+<td>Detener (conserva los datos)</td>
+<td><code>.\scripts\stop.ps1</code></td>
+</tr>
+<tr>
+<td>Diagnóstico</td>
+<td><code>.\scripts\healthcheck.ps1</code></td>
+</tr>
+<tr>
+<td>Respaldar ahora</td>
+<td><code>.\scripts\backup.ps1</code></td>
+</tr>
+<tr>
+<td>Restaurar</td>
+<td><code>.\scripts\restore.ps1 backups\&lt;archivo&gt;.dump</code></td>
+</tr>
+<tr>
+<td>Actualizar</td>
+<td><code>.\scripts\update.ps1</code></td>
+</tr>
+<tr>
+<td>Ver registros</td>
+<td><code>docker compose logs -f backend web</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="inicio-automático-en-windows">Inicio automático en Windows</h2>
+<p>Los contenedores tienen <code>restart: unless-stopped</code>: vuelven solos cuando Docker arranca. Pero
+<strong>Docker Desktop solo arranca cuando un usuario inicia sesión en Windows.</strong> Para un servidor que debe
+funcionar sin nadie conectado:</p>
+<ul>
+<li>Opción recomendada: use Linux (Ubuntu Server) como servidor; vea <a href="03_INSTALACION_LINUX.html">03</a>.</li>
+<li>Alternativa en Windows: configure el inicio de sesión automático del usuario que ejecuta Docker
+  Desktop (<code>netplwiz</code>) y bloquee la pantalla con una tarea programada; marque en Docker Desktop
+  <em>Start Docker Desktop when you sign in</em>. En <em>Opciones de energía</em> desactive la suspensión.</li>
+<li>Tras un corte de luz: configure en la BIOS «Restore on AC power loss = Power On» y use un UPS.</li>
+</ul><p class="pie">LabStock Manager 1.1.0 · 02. Instalación en Windows 11</p></body></html>

@@ -1,0 +1,95 @@
+# LabStock Manager — despliegue con Docker Compose.
+# Solo el servicio «web» publica un puerto. La base de datos y Redis quedan en la red interna.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-labstock}
+      POSTGRES_USER: ${POSTGRES_USER:-labstock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en el archivo .env}
+      TZ: ${TZ:-America/Santiago}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      BACKUP_DIR: /backups
+      # Copia fuera del servidor (NAS, disco externo, carpeta de red montada en el anfitrión): ver .env.example.
+      BACKUP_OFFSITE_PATH: ${BACKUP_OFFSITE_DIR:+/offsite}
+    volumes:
+      - media_data:/app/media
+      - ./backups:/backups
+      - ${BACKUP_OFFSITE_DIR:-./backups-offsite}:/offsite
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/public-info/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      # La primera vez se aplican todas las migraciones antes de atender solicitudes.
+      start_period: 120s
+
+  # Tareas programadas (alertas cada hora). Usa la misma imagen que el backend.
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      BACKUP_DIR: /backups
+      # Copia fuera del servidor (NAS, disco externo, carpeta de red montada en el anfitrión): ver .env.example.
+      BACKUP_OFFSITE_PATH: ${BACKUP_OFFSITE_DIR:+/offsite}
+    volumes:
+      - media_data:/app/media
+      - ./backups:/backups
+      - ${BACKUP_OFFSITE_DIR:-./backups-offsite}:/offsite
+    command: ["celery", "-A", "config", "worker", "--beat", "--loglevel", "info", "--concurrency", "1", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      backend: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      LABSTOCK_SITE: ${LABSTOCK_SITE:-:80}
+      LABSTOCK_TLS: ${LABSTOCK_TLS:-off}
+      LABSTOCK_DEFAULT_SNI: ${LABSTOCK_DEFAULT_SNI:-localhost}
+    ports:
+      - "${LABSTOCK_PORT:-8080}:80"
+      - "${LABSTOCK_HTTPS_PORT:-8443}:443"
+    volumes:
+      # Autoridad certificadora interna y certificados emitidos (modo LABSTOCK_TLS=internal).
+      - caddy_data:/data
+      - caddy_config:/config
+      # Certificados propios de la institución (modo LABSTOCK_TLS=files): cert.pem y key.pem.
+      - ./certs:/certs:ro
+    depends_on:
+      backend: { condition: service_healthy }
+
+volumes:
+  db_data:
+  media_data:
+  caddy_data:
+  caddy_config:

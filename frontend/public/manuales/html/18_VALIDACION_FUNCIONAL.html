@@ -1,0 +1,363 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>18. Validación funcional antes de la puesta en producción — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="18-validación-funcional-antes-de-la-puesta-en-producción">18. Validación funcional antes de la puesta en producción</h1>
+<p>LabStock <strong>no debe usarse con datos reales</strong> hasta completar y aprobar todas las pruebas marcadas como
+<strong>críticas</strong>. La validación confirma que esta instalación concreta (servidor, red, lectores, impresoras,
+usuarios) funciona; no reemplaza la validación que exija su sistema de gestión de calidad (ISO 15189:2022).</p>
+<h2 id="cómo-ejecutarla">Cómo ejecutarla</h2>
+<ol>
+<li>Use la instalación definitiva, con la configuración real de red y HTTPS, <strong>antes</strong> de cargar el inventario real.</li>
+<li>Cree usuarios de prueba (uno por rol) y una sección y productos de prueba, o cargue los datos de
+   demostración en una copia y valide primero ahí.</li>
+<li>Descargue la lista de verificación <strong><a href="/manuales/protocolo_validacion.xlsx">protocolo_validacion.xlsx</a></strong>
+   (también desde el centro de ayuda de la aplicación) y complete por cada prueba: resultado obtenido,
+   estado (Aprobado/Rechazado/No aplica), observaciones, fecha, responsable y supervisor.</li>
+<li>Si una prueba crítica es rechazada: corrija, repita la prueba y registre ambos intentos.</li>
+<li>Al terminar, el supervisor firma la hoja de resumen. Archive el protocolo con la documentación de calidad.</li>
+<li>Elimine o desactive los datos y usuarios de prueba antes de cargar el inventario real (los movimientos
+   de prueba se revierten; los usuarios se desactivan).</li>
+</ol>
+<h2 id="pruebas">Pruebas</h2>
+<!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
+<p>39 pruebas, 27 críticas.</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Área</th>
+<th>Crítica</th>
+<th>Descripción</th>
+<th>Procedimiento</th>
+<th>Resultado esperado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VAL-A01</td>
+<td>Acceso</td>
+<td><strong>Sí</strong></td>
+<td>Acceso desde múltiples computadores</td>
+<td>Desde al menos tres computadores de la red, abra la dirección oficial (https://inventario.bklab.test) e ingrese con usuarios distintos.</td>
+<td>La página carga con candado (sin advertencias de certificado) en todos; cada usuario ve su nombre.</td>
+</tr>
+<tr>
+<td>VAL-A02</td>
+<td>Acceso</td>
+<td><strong>Sí</strong></td>
+<td>Autenticación: credenciales incorrectas y bloqueo</td>
+<td>Ingrese 5 veces con contraseña errónea para un usuario de prueba; luego intente con la correcta.</td>
+<td>Mensaje «Usuario o contraseña incorrectos» y después bloqueo temporal; los intentos aparecen en Auditoría.</td>
+</tr>
+<tr>
+<td>VAL-A03</td>
+<td>Acceso</td>
+<td><strong>Sí</strong></td>
+<td>Verificación en dos pasos</td>
+<td>Active la verificación en dos pasos en un usuario de prueba, cierre sesión e ingrese; pruebe un código erróneo, uno correcto y un código de recuperación.</td>
+<td>Se pide el código tras la contraseña; el erróneo se rechaza; el correcto y el de recuperación permiten entrar; el de recuperación no sirve dos veces.</td>
+</tr>
+<tr>
+<td>VAL-A04</td>
+<td>Acceso</td>
+<td>No</td>
+<td>Cierre por inactividad</td>
+<td>Ingrese y deje la sesión sin uso más de SESSION_IDLE_MINUTES; luego intente navegar.</td>
+<td>Se pide ingresar nuevamente.</td>
+</tr>
+<tr>
+<td>VAL-U01</td>
+<td>Usuarios y permisos</td>
+<td><strong>Sí</strong></td>
+<td>Permisos por rol</td>
+<td>Con un usuario Operador intente abrir Usuarios, Configuración y Auditoría (menú y dirección directa).</td>
+<td>No aparecen en el menú y la dirección directa no muestra datos (sin permisos).</td>
+</tr>
+<tr>
+<td>VAL-U02</td>
+<td>Usuarios y permisos</td>
+<td><strong>Sí</strong></td>
+<td>Restricción por sección</td>
+<td>Con un operador asignado solo a Hematología revise Inventario y Movimientos e intente consumir un lote de Microbiología.</td>
+<td>Solo ve Hematología; el consumo de otra sección es rechazado.</td>
+</tr>
+<tr>
+<td>VAL-U03</td>
+<td>Usuarios y permisos</td>
+<td>No</td>
+<td>Ocultamiento de precios</td>
+<td>Con un rol sin «Ver precios y costos» abra Inventario, un producto y el informe valorizado.</td>
+<td>No se muestran precios ni valores.</td>
+</tr>
+<tr>
+<td>VAL-U04</td>
+<td>Usuarios y permisos</td>
+<td>No</td>
+<td>Desactivación de usuarios</td>
+<td>Desactive un usuario de prueba e intente ingresar con él.</td>
+<td>No puede ingresar; su historial sigue visible en Movimientos y Auditoría.</td>
+</tr>
+<tr>
+<td>VAL-P01</td>
+<td>Catálogo</td>
+<td><strong>Sí</strong></td>
+<td>Creación de productos</td>
+<td>Cree un producto con identificador, unidad, stock mínimo, GTIN, estabilidad tras apertura y cuarentena.</td>
+<td>Se guarda y aparece en el catálogo con los datos ingresados; queda en Auditoría.</td>
+</tr>
+<tr>
+<td>VAL-I01</td>
+<td>Ingresos</td>
+<td><strong>Sí</strong></td>
+<td>Registro de ingresos con varios lotes</td>
+<td>Registre un ingreso con dos lotes (uno con vencimiento próximo) del producto de VAL-P01.</td>
+<td>Ambos lotes aparecen con su cantidad; los movimientos muestran stock anterior y posterior; el lote del producto con cuarentena queda bloqueado.</td>
+</tr>
+<tr>
+<td>VAL-I02</td>
+<td>Ingresos</td>
+<td>No</td>
+<td>Ingreso todo o nada</td>
+<td>Intente guardar un ingreso con una línea válida y otra con cantidad 0.</td>
+<td>Se rechaza completo; no se crea ningún lote.</td>
+</tr>
+<tr>
+<td>VAL-I03</td>
+<td>Ingresos</td>
+<td><strong>Sí</strong></td>
+<td>Recepción por escaneo: conteo y agrupación</td>
+<td>En Ingresos → Registrar ingreso, lea 3 veces el mismo envase GS1 y 1 vez un envase del mismo producto con otro lote.</td>
+<td>Escaneos 4, Unidades 4, dos filas (3 y 1); Enter nunca confirma el ingreso; el stock no cambia hasta confirmar.</td>
+</tr>
+<tr>
+<td>VAL-I04</td>
+<td>Ingresos</td>
+<td><strong>Sí</strong></td>
+<td>Recepción por escaneo: código ambiguo</td>
+<td>Lea un GS1 sin separadores con lote variable (p. ej. 010880613210152110H731B17270726).</td>
+<td>La fila queda «Pendiente de revisión» con «Elegir lectura»; no se puede confirmar hasta elegir la interpretación.</td>
+</tr>
+<tr>
+<td>VAL-I05</td>
+<td>Ingresos</td>
+<td>No</td>
+<td>Recepción por escaneo: producto no reconocido</td>
+<td>Lea un GTIN válido que no esté en el catálogo y asócielo a un producto existente.</td>
+<td>El diálogo muestra lo extraído; tras asociar, la siguiente lectura lo reconoce y la asociación aparece en Auditoría.</td>
+</tr>
+<tr>
+<td>VAL-I06</td>
+<td>Ingresos</td>
+<td><strong>Sí</strong></td>
+<td>Recepción por escaneo: borrador y confirmación única</td>
+<td>Lea 2 envases, recargue la página, continúe desde Recepciones pendientes y confirme con doble clic.</td>
+<td>El borrador se recupera completo; se crea un solo ingreso; el comprobante PDF y el código original se ven desde Movimientos.</td>
+</tr>
+<tr>
+<td>VAL-I07</td>
+<td>Ingresos</td>
+<td>No</td>
+<td>Formato propietario de fabricante</td>
+<td>En Formatos de códigos cree una regla por posiciones para 116470?2500013959 (lote 1–6, referencia 8–17), pruébela en el simulador y lea el código en recepción.</td>
+<td>El simulador muestra lote 116470 y referencia 2500013959; la recepción usa la regla y registra su versión.</td>
+</tr>
+<tr>
+<td>VAL-E01</td>
+<td>Egresos</td>
+<td><strong>Sí</strong></td>
+<td>Registro de egresos (consumo)</td>
+<td>Consuma 1 unidad de un lote liberado desde Consumos.</td>
+<td>El stock baja en 1; el movimiento registra usuario, motivo y stock anterior/posterior.</td>
+</tr>
+<tr>
+<td>VAL-E02</td>
+<td>Egresos</td>
+<td><strong>Sí</strong></td>
+<td>Prevención de stock negativo</td>
+<td>Intente consumir más unidades de las disponibles en un lote.</td>
+<td>Se rechaza con mensaje de stock insuficiente; el stock no cambia.</td>
+</tr>
+<tr>
+<td>VAL-E03</td>
+<td>Egresos</td>
+<td><strong>Sí</strong></td>
+<td>Consumo simultáneo</td>
+<td>Con un lote de 1 unidad, desde dos computadores lean su código al mismo tiempo (o pulse consumir casi a la vez).</td>
+<td>Solo un consumo se registra; el otro recibe stock insuficiente; el stock queda en 0, nunca negativo.</td>
+</tr>
+<tr>
+<td>VAL-E04</td>
+<td>Egresos</td>
+<td><strong>Sí</strong></td>
+<td>Corrección por reversión</td>
+<td>Revierta el movimiento de VAL-E01 con justificación.</td>
+<td>Se crea un movimiento compensatorio; el original sigue visible; no puede revertirse dos veces.</td>
+</tr>
+<tr>
+<td>VAL-B01</td>
+<td>Códigos de barras</td>
+<td><strong>Sí</strong></td>
+<td>Lectura con lector USB</td>
+<td>Lea la etiqueta interna de un lote y el código GS1 del fabricante de otro producto en Consumos.</td>
+<td>Ambos se reconocen, con confirmación visual y sonora.</td>
+</tr>
+<tr>
+<td>VAL-B02</td>
+<td>Códigos de barras</td>
+<td>No</td>
+<td>Escaneo duplicado</td>
+<td>Lea el mismo código dos veces en menos de 3 segundos.</td>
+<td>Se pide confirmar el duplicado antes de descontar.</td>
+</tr>
+<tr>
+<td>VAL-F01</td>
+<td>FEFO</td>
+<td><strong>Sí</strong></td>
+<td>Alertas FEFO</td>
+<td>Con dos lotes del mismo producto, consuma el de vencimiento más lejano.</td>
+<td>Advertencia de que existe un lote que debe usarse antes; solo con permiso y justificación se puede continuar.</td>
+</tr>
+<tr>
+<td>VAL-F02</td>
+<td>FEFO</td>
+<td><strong>Sí</strong></td>
+<td>Bloqueo de reactivos vencidos</td>
+<td>Intente consumir un lote vencido (o un envase abierto con vencimiento efectivo pasado).</td>
+<td>Consumo bloqueado; solo puede darse de baja con el permiso correspondiente.</td>
+</tr>
+<tr>
+<td>VAL-T01</td>
+<td>Transferencias</td>
+<td><strong>Sí</strong></td>
+<td>Transferencia entre secciones</td>
+<td>Solicite, apruebe, despache y reciba 2 unidades entre dos secciones; revise el stock en cada paso.</td>
+<td>En tránsito el stock no está en origen ni en destino; al recibir aparece en destino; total sin duplicación.</td>
+</tr>
+<tr>
+<td>VAL-L01</td>
+<td>Liberación de lotes</td>
+<td><strong>Sí</strong></td>
+<td>Liberación de un lote en cuarentena</td>
+<td>Intente consumir el lote en cuarentena de VAL-I01; luego libérelo (supervisor) y consuma.</td>
+<td>Primero bloqueado; tras liberar se consume; el cambio de estado queda en Auditoría.</td>
+</tr>
+<tr>
+<td>VAL-L02</td>
+<td>Liberación de lotes</td>
+<td>No</td>
+<td>Rechazo y retiro</td>
+<td>Rechace un lote y retire otro; intente consumirlos.</td>
+<td>Ambos bloqueados para consumo.</td>
+</tr>
+<tr>
+<td>VAL-R01</td>
+<td>Trazabilidad</td>
+<td><strong>Sí</strong></td>
+<td>Trazabilidad de un lote</td>
+<td>Abra un lote usado en las pruebas y su informe de trazabilidad.</td>
+<td>Muestra ingreso, consumos, transferencias, aperturas, cambios de estado y reversiones con usuario y fecha.</td>
+</tr>
+<tr>
+<td>VAL-R02</td>
+<td>Auditoría</td>
+<td><strong>Sí</strong></td>
+<td>Auditoría inmutable</td>
+<td>Revise que las acciones de esta validación estén en Auditoría. (Opcional, personal técnico) intente modificar un registro de auditoría por SQL.</td>
+<td>Todas las acciones registradas con valores anterior y nuevo; la modificación por SQL es rechazada.</td>
+</tr>
+<tr>
+<td>VAL-N01</td>
+<td>Notificaciones</td>
+<td>No</td>
+<td>Notificaciones</td>
+<td>Tras crear un lote por vencer y dejar un producto bajo el mínimo, espere la tarea horaria (o ejecútela) y revise la campana.</td>
+<td>Aparecen las alertas correspondientes, sin repeticiones, solo para usuarios de la sección.</td>
+</tr>
+<tr>
+<td>VAL-N02</td>
+<td>Informes</td>
+<td><strong>Sí</strong></td>
+<td>Informes</td>
+<td>Exporte Inventario actual y Vencimientos a PDF, Excel y CSV.</td>
+<td>Los tres formatos abren; los totales coinciden con la pantalla; el PDF tiene encabezado institucional, filtros, usuario y fecha.</td>
+</tr>
+<tr>
+<td>VAL-C01</td>
+<td>Personalización</td>
+<td>No</td>
+<td>Campos personalizados</td>
+<td>No disponible en esta versión (motor de personalización pendiente).</td>
+<td>No aplica: registrar «No aplica» hasta que la función exista.</td>
+</tr>
+<tr>
+<td>VAL-C02</td>
+<td>Personalización</td>
+<td>No</td>
+<td>Formularios personalizados</td>
+<td>No disponible en esta versión (motor de personalización pendiente).</td>
+<td>No aplica: registrar «No aplica» hasta que la función exista.</td>
+</tr>
+<tr>
+<td>VAL-S01</td>
+<td>Respaldos</td>
+<td><strong>Sí</strong></td>
+<td>Respaldo manual y automático</td>
+<td>Ejecute un respaldo manual; al día siguiente verifique el respaldo automático en Configuración → Respaldos y su integridad.</td>
+<td>Ambos con estado OK y verificación SHA-256 correcta.</td>
+</tr>
+<tr>
+<td>VAL-S02</td>
+<td>Respaldos</td>
+<td><strong>Sí</strong></td>
+<td>Restauración</td>
+<td>Anote el stock de un producto; respalde; consuma 1 unidad; restaure el respaldo.</td>
+<td>Tras restaurar, el stock vuelve al valor anotado; se creó además un respaldo de seguridad previo.</td>
+</tr>
+<tr>
+<td>VAL-S03</td>
+<td>Respaldos</td>
+<td><strong>Sí</strong></td>
+<td>Copia fuera del servidor</td>
+<td>Verifique que la copia externa (disco o red) contiene el respaldo más reciente y que su huella es correcta.</td>
+<td>Archivo presente y sha256 «OK».</td>
+</tr>
+<tr>
+<td>VAL-X01</td>
+<td>Continuidad</td>
+<td><strong>Sí</strong></td>
+<td>Reinicio del servidor</td>
+<td>Reinicie el servidor (o Windows) sin detener la aplicación; al volver, espere 3 minutos e ingrese desde un cliente.</td>
+<td>La aplicación vuelve sola; el diagnóstico no informa problemas.</td>
+</tr>
+<tr>
+<td>VAL-X02</td>
+<td>Continuidad</td>
+<td><strong>Sí</strong></td>
+<td>Persistencia de datos</td>
+<td>Tras VAL-X01, verifique los datos creados durante la validación.</td>
+<td>Todos los datos siguen presentes.</td>
+</tr>
+<tr>
+<td>VAL-X03</td>
+<td>Continuidad</td>
+<td>No</td>
+<td>Diagnóstico</td>
+<td>Ejecute healthcheck.sh / healthcheck.ps1.</td>
+<td>«Diagnóstico: sin problemas.»</td>
+</tr>
+</tbody>
+</table>
+<!-- PRUEBAS:FIN -->
+
+<h2 id="criterio-de-aceptación">Criterio de aceptación</h2>
+<ul>
+<li>100 % de las pruebas críticas aprobadas.</li>
+<li>Las no críticas rechazadas tienen un plan de corrección con fecha y responsable.</li>
+<li>Repetir las pruebas afectadas después de cada actualización mayor o cambio de servidor.</li>
+</ul><p class="pie">LabStock Manager 1.1.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>
