@@ -22,6 +22,10 @@ const browser = await chromium.launch({ args: (process.env.CHROMIUM_ARGS || "").
 // El navegador usa la zona horaria del laboratorio (la misma TZ del servidor); si no, cerca de medianoche
 // la fecha "de hoy" del navegador y la del servidor difieren y se rechazan fechas como "futuras".
 const page = await browser.newPage({ ignoreHTTPSErrors: !!process.env.IGNORE_HTTPS_ERRORS, timezoneId: process.env.BROWSER_TZ || "America/Santiago", viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
+// Tras navegar, esperar a que terminen las cargas iniciales: evita interactuar con una pantalla que aún
+// reemplazará su estado con los datos recibidos (fallas intermitentes en equipos lentos).
+const _goto = page.goto.bind(page);
+page.goto = async (url, opts) => { const r = await _goto(url, opts); await page.waitForLoadState("networkidle").catch(() => {}); return r; };
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|403|409)/.test(m.text())) errors.push(m.text()); });

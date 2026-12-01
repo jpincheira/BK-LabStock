@@ -187,7 +187,8 @@ export default function Reception() {
 
   const lines: any[] = draft?.lines ?? [];
   const s = draft?.summary;
-  const last = lines.find((l) => l.id === lastLine);
+  const lastId = lastLine ?? draft?.last_scan?.line ?? null;
+  const last = lines.find((l) => l.id === lastId);
   const visible = COLUMNS.filter(([k]) => cols.includes(k));
 
   if (q.isError) return <ErrorNote>{(q.error as Error).message}</ErrorNote>;
@@ -320,7 +321,7 @@ export default function Reception() {
             <thead className="bg-slate-50 dark:bg-slate-900/60"><tr>{visible.map(([k, label]) => <th key={k} className={`th ${k === "qty" || k === "actions" ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {lines.map((l) => (
-                <tr key={l.id} data-line={l.line_no} className={`${LINE_STATES[l.state]?.row ?? ""} ${l.id === lastLine ? "outline outline-2 -outline-offset-2 outline-primary" : ""}`}>
+                <tr key={l.id} data-line={l.line_no} className={`${LINE_STATES[l.state]?.row ?? ""} ${l.id === lastId ? "outline outline-2 -outline-offset-2 outline-primary" : ""}`}>
                   {visible.map(([k]) => <td key={k} className={`td align-top ${k === "qty" || k === "actions" ? "text-right" : ""}`}>{cell(l, k)}</td>)}
                 </tr>
               ))}

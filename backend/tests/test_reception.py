@@ -93,6 +93,9 @@ def test_07_ten_scans_same_lot_one_row_quantity_ten(rx):
     assert len(data["lines"]) == 1 and Decimal(data["lines"][0]["quantity"]) == 10
     assert data["summary"]["scans"] == 10 and data["summary"]["units"] == "10"
     assert stock(rx) == 0  # escanear no modifica las existencias
+    # Al recargar: sin proveedor no aparece texto basura y se conoce la fila del último escaneo.
+    assert data["supplier_name"] is None
+    assert data["last_scan"]["line"] == data["lines"][0]["id"]
 
 
 def test_08_same_product_different_lots_new_rows(rx):

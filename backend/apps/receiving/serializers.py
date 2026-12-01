@@ -13,7 +13,7 @@ class ProductCodeSerializer(serializers.ModelSerializer):
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     packaging_label_display = serializers.CharField(source="get_packaging_display", read_only=True)
     unit_name = serializers.CharField(source="unit.name", read_only=True, default=None)
-    supplier_name = serializers.CharField(source="supplier.__str__", read_only=True, default=None)
+    supplier_name = serializers.SerializerMethodField()
     product_name = serializers.CharField(source="product.name", read_only=True)
     in_use = serializers.SerializerMethodField()
 
@@ -23,6 +23,9 @@ class ProductCodeSerializer(serializers.ModelSerializer):
                   "packaging_label", "packaging_label_display", "unit", "unit_name", "supplier", "supplier_name",
                   "is_active", "notes", "created_at", "updated_at", "in_use"]
         read_only_fields = ["normalized", "created_at", "updated_at"]
+
+    def get_supplier_name(self, obj):
+        return str(obj.supplier) if obj.supplier_id else None
 
     def get_in_use(self, obj):
         return ReceptionLine.objects.filter(product_code=obj).exists()
@@ -66,13 +69,16 @@ class ScanSerializer(serializers.ModelSerializer):
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)
     line_no = serializers.IntegerField(source="line.line_no", read_only=True, default=None)
-    rule_name = serializers.CharField(source="rule.__str__", read_only=True, default=None)
+    rule_name = serializers.SerializerMethodField()
 
     class Meta:
         model = ScanEvent
         fields = ["id", "seq", "line", "line_no", "raw_code", "normalized", "symbology", "content", "rule", "rule_name",
                   "rule_version", "gtin", "product", "status", "status_label", "username", "scanned_at",
                   "changed_at", "justification"]
+
+    def get_rule_name(self, obj):
+        return str(obj.rule) if obj.rule_id else None
 
 
 class LineSerializer(serializers.ModelSerializer):
@@ -81,7 +87,7 @@ class LineSerializer(serializers.ModelSerializer):
     manufacturer = serializers.CharField(source="product.manufacturer", read_only=True, default=None)
     brand = serializers.CharField(source="product.brand", read_only=True, default=None)
     catalog_number = serializers.CharField(source="product.catalog_number", read_only=True, default=None)
-    category_name = serializers.CharField(source="product.category.__str__", read_only=True, default=None)
+    category_name = serializers.SerializerMethodField()
     base_unit_name = serializers.CharField(source="product.unit.name", read_only=True, default=None)
     unit_name = serializers.CharField(source="unit.name", read_only=True, default=None)
     has_expiry = serializers.BooleanField(source="product.has_expiry", read_only=True, default=True)
@@ -103,6 +109,9 @@ class LineSerializer(serializers.ModelSerializer):
                   "pending_identification", "serial_authorized_by", "state", "state_label", "messages", "scan_count",
                   "receipt_item", "receipt_number", "created_at", "updated_at"]
 
+    def get_category_name(self, obj):
+        return str(obj.product.category) if obj.product_id and obj.product.category_id else None
+
     def get_scan_count(self, obj):
         return obj.scans.filter(status=ScanEvent.Status.COUNTED).count()
 
@@ -112,7 +121,7 @@ class DraftSerializer(serializers.ModelSerializer):
     user_full_name = serializers.SerializerMethodField()
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True, default=None)
-    supplier_name = serializers.CharField(source="supplier.__str__", read_only=True, default=None)
+    supplier_name = serializers.SerializerMethodField()
     default_location_code = serializers.CharField(source="default_location.code", read_only=True, default=None)
     receipt_numbers = serializers.SerializerMethodField()
     line_count = serializers.IntegerField(source="lines.count", read_only=True)
@@ -124,6 +133,9 @@ class DraftSerializer(serializers.ModelSerializer):
                   "purchase_order", "purchase_order_number", "document_number", "received_at", "transport_conditions",
                   "reception_temperature", "packaging_ok", "discrepancies", "notes", "over_receipt_justification",
                   "created_at", "updated_at", "confirmed_at", "receipt_numbers", "line_count", "warnings"]
+
+    def get_supplier_name(self, obj):
+        return str(obj.supplier) if obj.supplier_id else None
 
     def get_user_full_name(self, obj):
         return obj.user.get_full_name() or obj.user.username
@@ -149,7 +161,8 @@ class DraftDetailSerializer(DraftSerializer):
         return summary(obj)
 
     def get_last_scan(self, obj):
-        ev = obj.scans.order_by("-seq").first()
+        # Última lectura contada cuya fila sigue en la lista (sobrevive a recargar la página).
+        ev = obj.scans.filter(status="counted", line__isnull=False).order_by("-seq").first()
         return ScanSerializer(ev).data if ev else None
 
 
