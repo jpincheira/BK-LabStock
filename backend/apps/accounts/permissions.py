@@ -12,6 +12,7 @@ PERMISSION_GROUPS = [
         ("products.manage", "Crear y modificar productos"),
         ("products.view_prices", "Ver precios y costos"),
         ("catalogs.manage", "Administrar categorías, unidades y listas"),
+        ("barcodes.manage", "Administrar formatos de códigos de barras propietarios"),
     ]),
     ("Inventario", [
         ("inventory.view", "Ver existencias"),
@@ -21,6 +22,8 @@ PERMISSION_GROUPS = [
         ("lots.evaluate", "Registrar evaluaciones de lotes"),
         ("receipts.view", "Ver ingresos"),
         ("receipts.create", "Registrar ingresos"),
+        ("receipts.manage_drafts", "Ver, continuar o descartar borradores de recepción de otros usuarios"),
+        ("receipts.authorize_serial", "Autorizar números de serie repetidos en una recepción"),
         ("consumption.create", "Registrar consumos"),
         ("consumption.dispose", "Dar de baja (vencimiento, deterioro, pérdida)"),
         ("consumption.fefo_override", "Continuar un consumo pese a la advertencia FEFO"),

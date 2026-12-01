@@ -37,6 +37,13 @@ pantalla. Cada uso actualiza «último uso».
 | `POST /api/scan/` | `consumption.create` | Interpreta un código (`{"code": "..."}`) y devuelve los lotes candidatos |
 | `POST /api/consume/` | `consumption.create` | Consumo (ver abajo) |
 | `GET/POST /api/receipts/` | `receipts.view` / `receipts.create` | Ingresos |
+| `GET/POST /api/reception-drafts/` | `receipts.create` | Borradores de recepción por escaneo (`?status=open`, `?mine=1`) |
+| `POST /api/reception-drafts/{id}/scan/` | `receipts.create` | Una lectura: `{"code": "...", "client_id": "uuid"}`; repetir el mismo `client_id` no cuenta dos veces |
+| `POST /api/reception-drafts/{id}/confirm/` | `receipts.create` | Confirma: `{"confirm_key": "uuid"}`; idempotente |
+| `POST /api/barcode/interpret/` | `receipts.create` | Interpreta un código sin registrar nada (GS1, GTIN, reglas propietarias, ambigüedades) |
+| `GET/POST /api/product-codes/` | `products.view` / `products.manage` | Códigos de cada producto |
+| `GET/POST /api/barcode-rules/` | `barcodes.manage` | Formatos propietarios; acciones `simulate`, `check`, `versions` |
+| `GET /api/reception-trace/?movement=` | `movements.view` | Código original escaneado de un ingreso |
 | `GET/POST /api/transfers/` | `transfers.*` | Transferencias y sus acciones |
 | `GET /api/notifications/` | autenticado | Notificaciones del usuario |
 | `GET /api/labels/?lots=1,2` | `inventory.view` | PDF de etiquetas |

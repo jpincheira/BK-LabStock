@@ -15,7 +15,8 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
   const theme = usePersonalization().theme ?? info.theme ?? {};
   const qc = useQueryClient();
   const { pathname } = useLocation();
-  const helpTarget = CONTEXT_HELP[pathname] ?? (pathname.startsWith("/m/") ? "11_PERSONALIZACION#114-módulos-personalizados" : undefined);
+  const helpTarget = CONTEXT_HELP[pathname] ?? (pathname.startsWith("/m/") ? "11_PERSONALIZACION#114-módulos-personalizados"
+    : pathname.startsWith("/ingresos/recepcion/") ? "21_RECEPCION_POR_ESCANEO" : undefined);
   const [open, setOpen] = useState(() => localStorage.getItem("labstock:sidebar") !== "closed");
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const unread = useQuery({ queryKey: ["unread"], queryFn: () => api<{ count: number }>("/notifications/unread-count/"), refetchInterval: 60_000, enabled: !minimal });

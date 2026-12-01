@@ -18,6 +18,7 @@ urlpatterns = [
     path("api/", include("apps.purchasing.urls")),
     path("api/", include("apps.reports.urls")),
     path("api/", include("apps.custom.urls")),
+    path("api/", include("apps.receiving.urls")),
     path("api/schema/", SchemaView.as_view(), name="schema"),
     path("api/docs/", DocsView.as_view(url_name="schema"), name="docs"),
 ]

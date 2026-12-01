@@ -79,6 +79,41 @@ pantalla. Cada uso actualiza «último uso».</p>
 <td>Ingresos</td>
 </tr>
 <tr>
+<td><code>GET/POST /api/reception-drafts/</code></td>
+<td><code>receipts.create</code></td>
+<td>Borradores de recepción por escaneo (<code>?status=open</code>, <code>?mine=1</code>)</td>
+</tr>
+<tr>
+<td><code>POST /api/reception-drafts/{id}/scan/</code></td>
+<td><code>receipts.create</code></td>
+<td>Una lectura: <code>{"code": "...", "client_id": "uuid"}</code>; repetir el mismo <code>client_id</code> no cuenta dos veces</td>
+</tr>
+<tr>
+<td><code>POST /api/reception-drafts/{id}/confirm/</code></td>
+<td><code>receipts.create</code></td>
+<td>Confirma: <code>{"confirm_key": "uuid"}</code>; idempotente</td>
+</tr>
+<tr>
+<td><code>POST /api/barcode/interpret/</code></td>
+<td><code>receipts.create</code></td>
+<td>Interpreta un código sin registrar nada (GS1, GTIN, reglas propietarias, ambigüedades)</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/product-codes/</code></td>
+<td><code>products.view</code> / <code>products.manage</code></td>
+<td>Códigos de cada producto</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/barcode-rules/</code></td>
+<td><code>barcodes.manage</code></td>
+<td>Formatos propietarios; acciones <code>simulate</code>, <code>check</code>, <code>versions</code></td>
+</tr>
+<tr>
+<td><code>GET /api/reception-trace/?movement=</code></td>
+<td><code>movements.view</code></td>
+<td>Código original escaneado de un ingreso</td>
+</tr>
+<tr>
 <td><code>GET/POST /api/transfers/</code></td>
 <td><code>transfers.*</code></td>
 <td>Transferencias y sus acciones</td>
@@ -150,4 +185,4 @@ pantalla. Cada uso actualiza «último uso».</p>
 </tr>
 </tbody>
 </table>
-<p>Las listas son paginadas: <code>count</code>, <code>next</code>, <code>previous</code>, <code>results</code>; parámetro <code>page</code> y <code>page_size</code>.</p><p class="pie">LabStock Manager 1.0.0 · 19. API REST</p></body></html>
+<p>Las listas son paginadas: <code>count</code>, <code>next</code>, <code>previous</code>, <code>results</code>; parámetro <code>page</code> y <code>page_size</code>.</p><p class="pie">LabStock Manager 1.1.0 · 19. API REST</p></body></html>

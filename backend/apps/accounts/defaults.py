@@ -63,3 +63,11 @@ PHASE8_ADDITIONS = {"superadmin": ["custom.manage", "custom.design", "custom.his
 for _code, _perms in PHASE8_ADDITIONS.items():
     if _code != "superadmin":
         DEFAULT_ROLES[_code][2].extend(p for p in _perms if p not in DEFAULT_ROLES[_code][2])
+
+# Recepción por escaneo de códigos de barras (versión 1.1.0).
+PHASE9_ADDITIONS = {"superadmin": ["barcodes.manage", "receipts.manage_drafts", "receipts.authorize_serial"],
+                    "inventory_admin": ["barcodes.manage", "receipts.manage_drafts", "receipts.authorize_serial"],
+                    "supervisor": ["receipts.manage_drafts", "receipts.authorize_serial"]}
+for _code, _perms in PHASE9_ADDITIONS.items():
+    if _code != "superadmin":
+        DEFAULT_ROLES[_code][2].extend(p for p in _perms if p not in DEFAULT_ROLES[_code][2])

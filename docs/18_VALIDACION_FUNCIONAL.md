@@ -20,7 +20,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 ## Pruebas
 
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-34 pruebas, 24 críticas.
+39 pruebas, 27 críticas.
 
 | ID | Área | Crítica | Descripción | Procedimiento | Resultado esperado |
 |---|---|---|---|---|---|
@@ -35,6 +35,11 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 | VAL-P01 | Catálogo | **Sí** | Creación de productos | Cree un producto con identificador, unidad, stock mínimo, GTIN, estabilidad tras apertura y cuarentena. | Se guarda y aparece en el catálogo con los datos ingresados; queda en Auditoría. |
 | VAL-I01 | Ingresos | **Sí** | Registro de ingresos con varios lotes | Registre un ingreso con dos lotes (uno con vencimiento próximo) del producto de VAL-P01. | Ambos lotes aparecen con su cantidad; los movimientos muestran stock anterior y posterior; el lote del producto con cuarentena queda bloqueado. |
 | VAL-I02 | Ingresos | No | Ingreso todo o nada | Intente guardar un ingreso con una línea válida y otra con cantidad 0. | Se rechaza completo; no se crea ningún lote. |
+| VAL-I03 | Ingresos | **Sí** | Recepción por escaneo: conteo y agrupación | En Ingresos → Registrar ingreso, lea 3 veces el mismo envase GS1 y 1 vez un envase del mismo producto con otro lote. | Escaneos 4, Unidades 4, dos filas (3 y 1); Enter nunca confirma el ingreso; el stock no cambia hasta confirmar. |
+| VAL-I04 | Ingresos | **Sí** | Recepción por escaneo: código ambiguo | Lea un GS1 sin separadores con lote variable (p. ej. 010880613210152110H731B17270726). | La fila queda «Pendiente de revisión» con «Elegir lectura»; no se puede confirmar hasta elegir la interpretación. |
+| VAL-I05 | Ingresos | No | Recepción por escaneo: producto no reconocido | Lea un GTIN válido que no esté en el catálogo y asócielo a un producto existente. | El diálogo muestra lo extraído; tras asociar, la siguiente lectura lo reconoce y la asociación aparece en Auditoría. |
+| VAL-I06 | Ingresos | **Sí** | Recepción por escaneo: borrador y confirmación única | Lea 2 envases, recargue la página, continúe desde Recepciones pendientes y confirme con doble clic. | El borrador se recupera completo; se crea un solo ingreso; el comprobante PDF y el código original se ven desde Movimientos. |
+| VAL-I07 | Ingresos | No | Formato propietario de fabricante | En Formatos de códigos cree una regla por posiciones para 116470?2500013959 (lote 1–6, referencia 8–17), pruébela en el simulador y lea el código en recepción. | El simulador muestra lote 116470 y referencia 2500013959; la recepción usa la regla y registra su versión. |
 | VAL-E01 | Egresos | **Sí** | Registro de egresos (consumo) | Consuma 1 unidad de un lote liberado desde Consumos. | El stock baja en 1; el movimiento registra usuario, motivo y stock anterior/posterior. |
 | VAL-E02 | Egresos | **Sí** | Prevención de stock negativo | Intente consumir más unidades de las disponibles en un lote. | Se rechaza con mensaje de stock insuficiente; el stock no cambia. |
 | VAL-E03 | Egresos | **Sí** | Consumo simultáneo | Con un lote de 1 unidad, desde dos computadores lean su código al mismo tiempo (o pulse consumir casi a la vez). | Solo un consumo se registra; el otro recibe stock insuficiente; el stock queda en 0, nunca negativo. |

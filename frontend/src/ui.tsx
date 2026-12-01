@@ -96,9 +96,9 @@ export function DataTable<T>({ columns, rows, loading, empty = "No hay registros
   return (
     <div className="card overflow-x-auto">
       <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
-        <thead className="bg-slate-50 dark:bg-slate-900/60"><tr>{columns.map((c) => <th key={c.header} className={cx("th", c.className)}>{t(c.header)}</th>)}</tr></thead>
+        <thead className="bg-slate-50 dark:bg-slate-900/60"><tr>{columns.map((c, i) => <th key={`${i}-${c.header}`} className={cx("th", c.className)}>{t(c.header)}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-          {rows.map((r) => <tr key={rowKey(r)} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">{columns.map((c) => <td key={c.header} className={cx("td", c.className)}>{c.cell(r)}</td>)}</tr>)}
+          {rows.map((r) => <tr key={rowKey(r)} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">{columns.map((c, i) => <td key={`${i}-${c.header}`} className={cx("td", c.className)}>{c.cell(r)}</td>)}</tr>)}
           {!rows.length && <tr><td colSpan={columns.length} className="td py-8 text-center text-slate-500">{loading ? "Cargando…" : empty}</td></tr>}
         </tbody>
       </table>
@@ -123,6 +123,20 @@ export function Pagination({ page, count, pageSize = 25, onPage }: { page: numbe
 export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null;
   return <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{children}</div>;
+}
+
+/** Confirmación dentro de la aplicación (sin diálogos del navegador). Uso: const [ask, dialog] = useConfirm(); if (await ask("¿…?")) … */
+export function useConfirm(): [(text: string, yes?: string) => Promise<boolean>, ReactNode] {
+  const [state, setState] = useState<{ text: string; yes: string; resolve: (v: boolean) => void } | null>(null);
+  const ask = useCallback((text: string, yes = "Sí, continuar") => new Promise<boolean>((resolve) => setState({ text, yes, resolve })), []);
+  const close = (v: boolean) => { state?.resolve(v); setState(null); };
+  const dialog = state ? (
+    <Modal title="Confirmar" onClose={() => close(false)}>
+      <p className="mb-4 text-sm">{state.text}</p>
+      <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => close(false)}>Cancelar</Button><Button variant="danger" onClick={() => close(true)}>{state.yes}</Button></div>
+    </Modal>
+  ) : null;
+  return [ask, dialog];
 }
 
 type Toast = { id: number; kind: "ok" | "error" | "warn"; text: string };
