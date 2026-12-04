@@ -27,6 +27,9 @@ FORMULAS = {
     "perdidas": "Egresos con motivo de baja (vencimiento, deterioro, derrame, pérdida), valorizados al precio del lote.",
     "quiebres": "Número de movimientos que dejaron en 0 el saldo de un lote en una ubicación mientras el producto "
                 "quedaba sin stock en la sección.",
+    "tiempo_entrega": "Tiempo habitual de entrega del proveedor preferente del reactivo (Abastecimiento → Proveedores). "
+                      "Si el reactivo tiene un solo proveedor, se usa ese. Sin dato se muestra «No configurado»: no "
+                      "se calcula punto de reposición ni fecha límite y la necesidad se evalúa contra el stock mínimo.",
     "stock_seguridad": "1,65 × desviación estándar del consumo diario × √(tiempo de entrega en días). "
                        "Corresponde a un nivel de servicio aproximado de 95 %.",
     "punto_reposicion": "Consumo promedio diario × tiempo de entrega + stock de seguridad.",
@@ -223,13 +226,20 @@ def forecast(user, params):
     on_order = on_order_by_product()
 
     products = Product.objects.filter(is_active=True, id__in=set(daily) | set(usable) | set(blocked)) \
-        .select_related("unit").prefetch_related("suppliers")
+        .select_related("unit").prefetch_related("productsupplier_set__supplier")
     if p.get("category"):
         products = products.filter(category_id=p["category"])
     products = list(products)
 
+    def preferred_of(prod):
+        links = list(prod.productsupplier_set.all())
+        pref = next((link.supplier for link in links if link.is_preferred), None)
+        return pref or (links[0].supplier if len(links) == 1 else None)
+
     def lead_of(prod):
-        return prod.lead_time_days or next((s.lead_time_days for s in prod.suppliers.all() if s.lead_time_days), None)
+        # Tiempo de reposición = tiempo habitual de entrega del proveedor preferente (Abastecimiento → Proveedores).
+        pref = preferred_of(prod)
+        return pref.lead_time_days if pref is not None else None
 
     leads = {prod.id: (lead_of(prod) or 14) + REVIEW_DAYS for prod in products}
     from apps.core.models import SystemSetting
@@ -245,16 +255,26 @@ def forecast(user, params):
         mean = max(statistics.fmean(window), 0.0) if window else 0.0
         sd = statistics.pstdev(window) if len(window) > 1 else 0.0
         lead = lead_of(prod)
-        lead_used = lead if lead is not None else 14
+        supplier = preferred_of(prod)
         factor, season_note = seasonal.get(prod.id, (1.0, ""))
         expected = mean * factor  # consumo esperado para el horizonte de reposición
-        safety = Z_95 * sd * math.sqrt(lead_used)
-        reorder_point = expected * lead_used + safety
         stock, pending, quarantine = float(usable[prod.id]), float(on_order.get(prod.id) or 0), float(blocked[prod.id])
         coverage = stock / mean if mean > 0 else None
         depletion = today + datetime.timedelta(days=int(coverage)) if coverage is not None and coverage < 3650 else None
-        recommended = max(expected * (lead_used + REVIEW_DAYS) + safety - stock - pending - quarantine, 0.0)
-        order_date = max(depletion - datetime.timedelta(days=lead_used), today) if depletion else None
+        min_stock = float(prod.min_stock or 0)
+        if lead is not None:
+            safety = Z_95 * sd * math.sqrt(lead)
+            reorder_point = expected * lead + safety
+            recommended = max(expected * (lead + REVIEW_DAYS) + safety - stock - pending - quarantine, 0.0)
+            order_date = max(depletion - datetime.timedelta(days=lead), today) if depletion else None
+            needs_order = mean > 0 and stock + pending + quarantine <= reorder_point
+        else:
+            # Sin tiempo de entrega configurado no se supone uno: no hay fecha límite de pedido y la
+            # necesidad se evalúa solo contra el stock mínimo.
+            safety = reorder_point = order_date = None
+            target = float(prod.max_stock) if prod.max_stock else min_stock * 2
+            needs_order = min_stock > 0 and stock + pending + quarantine < min_stock
+            recommended = max(target - stock - pending - quarantine, 0.0) if needs_order else 0.0
 
         # Riesgo de vencimiento: consumo FEFO al ritmo promedio.
         at_risk, cursor_day = 0.0, 0.0
@@ -273,7 +293,14 @@ def forecast(user, params):
             reasons.append(f"Stock utilizable {es(stock)}; cobertura estimada de {int(coverage)} días.")
         else:
             reasons.append("Sin consumo registrado en los últimos 90 días.")
-        reasons.append(f"Tiempo de entrega considerado: {lead_used} días" + ("" if lead is not None else " (valor por defecto; no está configurado)") + ".")
+        if lead is not None:
+            reasons.append(f"Tiempo de entrega del proveedor {supplier}: {lead} días.")
+        elif supplier is not None:
+            reasons.append(f"Tiempo de entrega: No configurado (proveedor {supplier}); no se calcula la fecha límite de "
+                           "pedido y la necesidad se evalúa contra el stock mínimo.")
+        else:
+            reasons.append("Tiempo de entrega: No configurado (el reactivo no tiene proveedor preferente); no se "
+                           "calcula la fecha límite de pedido y la necesidad se evalúa contra el stock mínimo.")
         if season_note:
             reasons.append(season_note)
         if pending:
@@ -285,11 +312,14 @@ def forecast(user, params):
         out.append({
             "product": prod.id, "internal_code": prod.internal_code, "name": prod.name, "unit": prod.unit.name,
             "daily_average": round(mean, 3), "daily_sd": round(sd, 3), "seasonal_factor": round(factor, 2), "stock": stock, "quarantine": quarantine,
-            "on_order": pending, "lead_time_days": lead_used, "safety_stock": round(safety, 2),
-            "reorder_point": round(reorder_point, 2), "coverage_days": int(coverage) if coverage is not None else None,
+            "on_order": pending, "lead_time_days": lead, "lead_time_label": f"{lead} días" if lead is not None else "No configurado",
+            "supplier": str(supplier) if supplier else None,
+            "safety_stock": round(safety, 2) if safety is not None else None,
+            "reorder_point": round(reorder_point, 2) if reorder_point is not None else None,
+            "coverage_days": int(coverage) if coverage is not None else None,
             "depletion_date": depletion, "order_by_date": order_date,
             "recommended_quantity": math.ceil(recommended) if recommended > 0.01 else 0,
-            "needs_order": mean > 0 and stock + pending + quarantine <= reorder_point,
+            "needs_order": needs_order,
             "expiry_risk_quantity": round(at_risk, 1),
             "overstock_risk": bool(coverage is not None and coverage > 365) or (mean == 0 and stock > 0),
             "reliability": "limitada" if limited else "normal",

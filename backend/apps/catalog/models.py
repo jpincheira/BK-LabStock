@@ -1,18 +1,34 @@
+import re
+import unicodedata
+
 from django.conf import settings
 from django.db import models
 
 CURRENCIES = [("CLP", "Peso chileno"), ("USD", "Dólar estadounidense"), ("EUR", "Euro")]
 
 
+def normalize_name(value):
+    """Clave para detectar duplicados: sin tildes, sin mayúsculas y con los espacios colapsados."""
+    value = unicodedata.normalize("NFKD", value or "")
+    value = "".join(c for c in value if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", value).strip().casefold()
+
+
+def clean_name(value):
+    """Nombre para mostrar: sin espacios al inicio, al final ni repetidos."""
+    return re.sub(r"\s+", " ", value or "").strip()
+
+
 class Category(models.Model):
     name = models.CharField(max_length=120)
+    position = models.PositiveIntegerField("orden", default=0)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
     expiry_alert_days = models.PositiveIntegerField("anticipación de alerta de vencimiento (días)", null=True, blank=True,
                                                     help_text="Vacío: hereda de la categoría superior o de la configuración.")
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["position", "name"]
         constraints = [models.UniqueConstraint(fields=["parent", "name"], name="uniq_category_name_per_parent")]
 
     def __str__(self):
@@ -22,10 +38,36 @@ class Category(models.Model):
 class UnitOfMeasure(models.Model):
     code = models.CharField(max_length=20, unique=True)
     name = models.CharField(max_length=60)
+    position = models.PositiveIntegerField("orden", default=0)
     is_active = models.BooleanField(default=True)
 
     class Meta:
+        ordering = ["position", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Brand(models.Model):
+    """Registro maestro de marcas de reactivos e insumos (Abastecimiento → Marcas)."""
+
+    name = models.CharField("nombre de la marca", max_length=150)
+    normalized_name = models.CharField(max_length=150, unique=True, editable=False)
+    description = models.TextField("descripción", blank=True)
+    website = models.URLField("sitio web", blank=True)
+    country = models.CharField("país de origen", max_length=80, blank=True)
+    notes = models.TextField("observaciones", blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
         ordering = ["name"]
+
+    def save(self, *args, **kwargs):
+        self.name = clean_name(self.name)
+        self.normalized_name = normalize_name(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -43,6 +85,8 @@ class Supplier(models.Model):
     website = models.URLField(blank=True)
     commercial_terms = models.TextField(blank=True)
     lead_time_days = models.PositiveIntegerField("tiempo habitual de entrega (días)", null=True, blank=True)
+    brands = models.ManyToManyField(Brand, through="SupplierBrand", blank=True, related_name="suppliers",
+                                    verbose_name="marcas comercializadas")
     is_active = models.BooleanField(default=True)
     custom = models.JSONField("campos personalizados", default=dict, blank=True)
 
@@ -60,12 +104,6 @@ class Product(models.Model):
     """Producto del catálogo maestro. Las existencias físicas viven en Lot / StockBalance."""
     custom = models.JSONField("campos personalizados", default=dict, blank=True)
 
-    class Criticality(models.TextChoices):
-        LOW = "low", "Baja"
-        MEDIUM = "medium", "Media"
-        HIGH = "high", "Alta"
-        CRITICAL = "critical", "Crítica"
-
     class Regulatory(models.TextChoices):
         IVD = "IVD", "IVD"
         RUO = "RUO", "RUO"
@@ -75,14 +113,16 @@ class Product(models.Model):
     name = models.CharField(max_length=200)
     trade_name = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
-    manufacturer = models.CharField(max_length=150, blank=True)
-    brand = models.CharField(max_length=150, blank=True)
+    brand = models.ForeignKey(Brand, null=True, blank=True, on_delete=models.PROTECT, related_name="products",
+                              verbose_name="marca")
     catalog_number = models.CharField("referencia / n.º de catálogo", max_length=80, blank=True, db_index=True)
     manufacturer_barcode = models.CharField(max_length=80, blank=True, db_index=True)
     internal_barcode = models.CharField(max_length=80, null=True, blank=True, unique=True)
     category = models.ForeignKey(Category, null=True, blank=True, on_delete=models.PROTECT, related_name="products")
     sections = models.ManyToManyField("core.Section", blank=True, related_name="products",
                                       help_text="Secciones autorizadas. Vacío = todas.")
+    default_location = models.ForeignKey("inventory.Location", null=True, blank=True, on_delete=models.PROTECT,
+                                         related_name="default_for_products", verbose_name="ubicación predeterminada")
     suppliers = models.ManyToManyField(Supplier, through="ProductSupplier", blank=True, related_name="products")
     unit = models.ForeignKey(UnitOfMeasure, on_delete=models.PROTECT, related_name="products")
     presentation = models.CharField("presentación comercial", max_length=150, blank=True)
@@ -90,22 +130,23 @@ class Product(models.Model):
     tests_per_kit = models.PositiveIntegerField("determinaciones por kit", null=True, blank=True)
     min_stock = models.DecimalField(max_digits=14, decimal_places=3, default=0)
     max_stock = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
-    reorder_point = models.DecimalField(max_digits=14, decimal_places=3, null=True, blank=True)
-    lead_time_days = models.PositiveIntegerField(null=True, blank=True)
-    storage_conditions = models.CharField(max_length=200, blank=True)
-    temp_min = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
-    temp_max = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
+    storage_temperature = models.ForeignKey("core.OptionItem", null=True, blank=True, on_delete=models.PROTECT,
+                                            related_name="products_by_temperature",
+                                            verbose_name="temperatura de almacenamiento")
+    storage_conditions = models.CharField("condiciones especiales de almacenamiento", max_length=200, blank=True)
     stability_after_opening_days = models.PositiveIntegerField(null=True, blank=True)
     stability_after_reconstitution_days = models.PositiveIntegerField(null=True, blank=True)
     reference_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     currency = models.CharField(max_length=3, choices=CURRENCIES, default="CLP")
-    compatible_equipment = models.CharField("equipos o metodologías compatibles", max_length=255, blank=True)
-    criticality = models.CharField(max_length=10, choices=Criticality.choices, default=Criticality.MEDIUM)
+    equipment = models.ManyToManyField("core.OptionItem", blank=True, related_name="products_as_equipment",
+                                       verbose_name="equipos compatibles")
+    methodologies = models.ManyToManyField("core.OptionItem", blank=True, related_name="products_as_methodology",
+                                           verbose_name="metodologías asociadas")
     regulatory_class = models.CharField(max_length=3, choices=Regulatory.choices, default=Regulatory.NA)
     has_expiry = models.BooleanField("controla vencimiento", default=True)
     expiry_alert_days = models.PositiveIntegerField("anticipación de alerta de vencimiento (días)", null=True, blank=True,
                                                     help_text="Vacío: usa la de la categoría, la sección o la configuración.")
-    requires_quarantine = models.BooleanField("ingresa en cuarentena hasta su liberación", default=False)
+    requires_quarantine = models.BooleanField("requiere evaluación y liberación de lote", default=False)
     notes = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -115,13 +156,38 @@ class Product(models.Model):
         ordering = ["name"]
         constraints = [
             models.CheckConstraint(condition=models.Q(min_stock__gte=0), name="product_min_stock_gte_0"),
-            models.CheckConstraint(
-                condition=models.Q(temp_min__isnull=True) | models.Q(temp_max__isnull=True)
-                | models.Q(temp_min__lte=models.F("temp_max")), name="product_temp_range_valid"),
         ]
 
     def __str__(self):
         return f"{self.internal_code} · {self.name}"
+
+    def preferred_supplier(self):
+        """Proveedor preferente; si el reactivo tiene un solo proveedor, ese."""
+        links = list(self.productsupplier_set.select_related("supplier"))
+        pref = next((link.supplier for link in links if link.is_preferred), None)
+        return pref or (links[0].supplier if len(links) == 1 else None)
+
+    def replenishment_lead_time(self, supplier=None):
+        """Tiempo de reposición: el tiempo habitual de entrega del proveedor de la compra o del preferente.
+        None = no configurado (no se asume un valor)."""
+        supplier = supplier or self.preferred_supplier()
+        return supplier.lead_time_days if supplier is not None else None
+
+    def temperature_limits(self):
+        """(mínimo, máximo) en °C de la temperatura de almacenamiento, si la opción los tiene configurados."""
+        from decimal import Decimal, InvalidOperation
+
+        opt = self.storage_temperature
+        if opt is None:
+            return None, None
+
+        def num(v):
+            try:
+                return None if v in (None, "") else Decimal(str(v))
+            except InvalidOperation:
+                return None
+        b = opt.behavior or {}
+        return num(b.get("temp_min")), num(b.get("temp_max"))
 
 
 class ProductSupplier(models.Model):
@@ -131,7 +197,47 @@ class ProductSupplier(models.Model):
     is_preferred = models.BooleanField(default=False)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["product", "supplier"], name="uniq_product_supplier")]
+        constraints = [
+            models.UniqueConstraint(fields=["product", "supplier"], name="uniq_product_supplier"),
+            models.UniqueConstraint(fields=["product"], condition=models.Q(is_preferred=True),
+                                    name="uniq_preferred_supplier_per_product"),
+        ]
+
+
+class SupplierBrand(models.Model):
+    """Marca comercializada por un proveedor (relación muchos a muchos)."""
+
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name="brand_links")
+    brand = models.ForeignKey(Brand, on_delete=models.PROTECT, related_name="supplier_links")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["supplier", "brand"], name="uniq_supplier_brand")]
+
+    def __str__(self):
+        return f"{self.supplier} · {self.brand}"
+
+
+class CatalogMigrationRecord(models.Model):
+    """Valores de los campos retirados del catálogo en la versión 1.2.0 y acciones de la migración.
+    Conserva la trazabilidad y marca lo que requiere revisión manual."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    product = models.ForeignKey(Product, null=True, blank=True, on_delete=models.SET_NULL, related_name="migration_records")
+    entity = models.CharField(max_length=60, default="product")  # product, brand, supplier, option, custom
+    object_repr = models.CharField(max_length=255, blank=True)
+    field = models.CharField("campo", max_length=60)
+    old_value = models.TextField("valor anterior", blank=True)
+    new_value = models.TextField("valor nuevo", blank=True)
+    action = models.TextField("acción realizada", blank=True)
+    needs_review = models.BooleanField("requiere revisión", default=False)
+    review_reason = models.TextField("motivo de la revisión", blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    review_notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-needs_review", "object_repr", "field", "id"]
 
 
 class ProductUnit(models.Model):

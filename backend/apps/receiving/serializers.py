@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.catalog.models import Product, Supplier, UnitOfMeasure
-from apps.core.models import Section
+from apps.core.models import OptionItem, Section
 from apps.inventory.models import Location
 from apps.purchasing.models import PurchaseOrder
 
@@ -84,8 +84,7 @@ class ScanSerializer(serializers.ModelSerializer):
 class LineSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True, default=None)
     product_code_internal = serializers.CharField(source="product.internal_code", read_only=True, default=None)
-    manufacturer = serializers.CharField(source="product.manufacturer", read_only=True, default=None)
-    brand = serializers.CharField(source="product.brand", read_only=True, default=None)
+    brand = serializers.CharField(source="product.brand.name", read_only=True, default=None)
     catalog_number = serializers.CharField(source="product.catalog_number", read_only=True, default=None)
     category_name = serializers.SerializerMethodField()
     base_unit_name = serializers.CharField(source="product.unit.name", read_only=True, default=None)
@@ -101,7 +100,7 @@ class LineSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ReceptionLine
-        fields = ["id", "line_no", "source", "product", "product_name", "product_code_internal", "manufacturer", "brand",
+        fields = ["id", "line_no", "source", "product", "product_name", "product_code_internal", "brand",
                   "catalog_number", "category_name", "product_code", "packaging", "match_method", "unit", "unit_name",
                   "base_unit_name", "has_expiry", "gtin", "reference", "lot_number", "expiry_date", "manufacture_date",
                   "serial_number", "extra", "quantity", "location", "location_code", "section", "section_name",
@@ -123,13 +122,14 @@ class DraftSerializer(serializers.ModelSerializer):
     section_name = serializers.CharField(source="section.name", read_only=True, default=None)
     supplier_name = serializers.SerializerMethodField()
     default_location_code = serializers.CharField(source="default_location.code", read_only=True, default=None)
+    reason_label = serializers.CharField(source="reason.label", read_only=True, default=None)
     receipt_numbers = serializers.SerializerMethodField()
     line_count = serializers.IntegerField(source="lines.count", read_only=True)
 
     class Meta:
         model = ReceptionDraft
         fields = ["id", "uid", "number", "status", "status_label", "user", "username", "user_full_name", "section",
-                  "section_name", "default_location", "default_location_code", "supplier", "supplier_name",
+                  "section_name", "default_location", "default_location_code", "supplier", "supplier_name", "reason", "reason_label",
                   "purchase_order", "purchase_order_number", "document_number", "received_at", "transport_conditions",
                   "reception_temperature", "packaging_ok", "discrepancies", "notes", "over_receipt_justification",
                   "created_at", "updated_at", "confirmed_at", "receipt_numbers", "line_count", "warnings"]
@@ -172,6 +172,8 @@ class DraftHeaderSerializer(serializers.Serializer):
     default_location = serializers.PrimaryKeyRelatedField(queryset=Location.objects.filter(is_active=True),
                                                           required=False, allow_null=True)
     supplier = serializers.PrimaryKeyRelatedField(queryset=Supplier.objects.all(), required=False, allow_null=True)
+    reason = serializers.PrimaryKeyRelatedField(queryset=OptionItem.objects.filter(option_list__code="motivos_ingreso"),
+                                                required=False, allow_null=True)
     purchase_order = serializers.PrimaryKeyRelatedField(queryset=PurchaseOrder.objects.all(), required=False,
                                                         allow_null=True)
     purchase_order_number = serializers.CharField(max_length=60, required=False, allow_blank=True)

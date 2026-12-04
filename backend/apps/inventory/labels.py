@@ -85,19 +85,17 @@ def label_custom_options(kind):
 def lot_label_data(lot, fields=None):
     p = lot.product
     exp = lot.effective_expiry
-    temp = ""
-    if p.temp_min is not None or p.temp_max is not None:
-        temp = f"{p.temp_min if p.temp_min is not None else '…'} a {p.temp_max if p.temp_max is not None else '…'} °C"
+    temp = p.storage_temperature.label if p.storage_temperature_id else ""
     values = {
         "lot_number": f"Lote: {lot.lot_number}",
         "expiry": f"Vence: {exp:%d-%m-%Y}" if exp else "Sin vencimiento",
         "catalog_number": f"Ref.: {p.catalog_number}" if p.catalog_number else "",
         "internal_code": f"Cód.: {p.internal_code}",
-        "manufacturer": p.manufacturer or p.brand,
+        "manufacturer": p.brand.name if p.brand_id else "",  # clave histórica: imprime la marca
         "received": f"Recibido: {_d(lot.received_at)}" if getattr(lot, "received_at", None) else "",
         "opened": f"Abierto: {_d(lot.opened_at)}" if lot.opened_at else "",
         "quality": lot.get_quality_status_display(),
-        "storage": p.storage_conditions or temp,
+        "storage": " · ".join(x for x in (temp, p.storage_conditions) if x),
         "supplier": str(lot.supplier) if getattr(lot, "supplier_id", None) else "",
         "regulatory": p.regulatory_class if p.regulatory_class != "NA" else "",
     }

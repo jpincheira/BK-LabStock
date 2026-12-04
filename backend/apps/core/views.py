@@ -4,11 +4,13 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connection, transaction
 from rest_framework import mixins, serializers, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .audit import AuditedViewSetMixin, audit
+from .dependencies import DependencyAwareMixin
 from .exceptions import BusinessError
 from .models import AuditLog, HelpArticle, OptionItem, OptionList, Section, SystemSetting
 from .serializers import AuditLogSerializer, HelpArticleSerializer, OptionItemSerializer, OptionListSerializer, SectionSerializer
@@ -163,12 +165,47 @@ class OptionListViewSet(NoDeleteModelViewSet):
     pagination_class = None
 
 
-class OptionItemViewSet(NoDeleteModelViewSet):
-    queryset = OptionItem.objects.all()
+class OptionItemViewSet(DependencyAwareMixin, NoDeleteModelViewSet):
+    """Opciones de las listas de Categorías y listas. Se eliminan solo si nada las usa; si no, se desactivan."""
+
+    queryset = OptionItem.objects.select_related("option_list")
     serializer_class = OptionItemSerializer
-    perm_map = crud_perms(None, "catalogs.manage")
+    perm_map = {**crud_perms(None, "catalogs.manage"), "destroy": "catalogs.manage", "usage": None,
+                "reorder": "catalogs.manage", "move": "catalogs.manage"}
     filterset_fields = ["option_list", "option_list__code", "is_active"]
+    search_fields = ["label", "code"]
     pagination_class = None
+    entity_label = "La opción"
+
+    MOVABLE = {"equipos": "equipment", "metodologias": "methodologies"}
+
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def move(self, request, pk=None):
+        """Mueve una opción entre Equipos y Metodologías llevando consigo sus asociaciones con reactivos."""
+        from apps.catalog.models import Product, normalize_name
+
+        item = self.get_object()
+        target = OptionList.objects.filter(code=request.data.get("to")).first()
+        if item.option_list.code not in self.MOVABLE or target is None or target.code not in self.MOVABLE \
+                or target.pk == item.option_list_id:
+            raise BusinessError("Solo se puede mover una opción entre las listas Equipos y Metodologías.")
+        if any(normalize_name(x) == normalize_name(item.label) for x in target.items.values_list("label", flat=True)):
+            raise BusinessError(f"Ya existe «{item.label}» en {target.name}.")
+        old_field, new_field = self.MOVABLE[item.option_list.code], self.MOVABLE[target.code]
+        products = list(Product.objects.filter(**{old_field: item}))
+        for p in products:
+            getattr(p, old_field).remove(item)
+            getattr(p, new_field).add(item)
+        source = item.option_list.name
+        item.option_list = target
+        item.position = target.items.count()
+        if OptionItem.objects.filter(option_list=target, code=item.code).exists():
+            item.code = f"{item.code[:50]}_{item.pk}"
+        item.save()
+        audit("update", request=request, obj=item, changes={"option_list": [source, target.name]},
+              detail=f"Movida con {len(products)} reactivos asociados.")
+        return Response(OptionItemSerializer(item).data)
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):

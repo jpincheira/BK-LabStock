@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from apps.catalog.models import Product, ProductUnit, UnitOfMeasure
+from apps.catalog.models import Brand, Product, ProductUnit, UnitOfMeasure
 from apps.core.models import AuditLog, SystemSetting
 from apps.inventory.models import Lot, StockBalance, StockMovement
 from apps.receiving.models import BarcodeFormatRule, ProductCode, ReceptionDraft, ReceptionLog, ScanEvent
@@ -32,7 +32,7 @@ def rx(world):
     SystemSetting.put("reception_duplicate_ms", 0)
     ProductCode.objects.create(product=world.product, code=GTIN, kind="gtin")
     world.product.catalog_number = "REF-PCR"
-    world.product.manufacturer = "Fabricante A"
+    world.product.brand = Brand.objects.create(name="Marca A")
     world.product.save()
     world.api = world.client(world.supervisor)
     return world
@@ -70,7 +70,7 @@ def test_01_06_valid_gs1_extracts_data_and_recognizes_product(rx):
     assert ln["product"] == rx.product.pk and ln["match_method"] == "gtin"
     assert ln["gtin"] == GTIN and ln["lot_number"] == "L-100"
     assert ln["expiry_date"] == days(400).isoformat() and ln["manufacture_date"] == mfg.isoformat()
-    assert ln["manufacturer"] == "Fabricante A" and ln["catalog_number"] == "REF-PCR"
+    assert ln["brand"] == "Marca A" and ln["catalog_number"] == "REF-PCR"
     assert ln["location"] == rx.loc_a.pk and ln["quantity"] == "1.000" and ln["state"] == "ok"
     assert r["scan"]["symbology"] == "GS1 DataMatrix"
 

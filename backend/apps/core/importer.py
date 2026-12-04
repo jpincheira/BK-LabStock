@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from openpyxl import Workbook, load_workbook
 
-from apps.catalog.models import Category, Product, Supplier, UnitOfMeasure
+from apps.catalog.models import Brand, Category, Product, ProductSupplier, Supplier, UnitOfMeasure, normalize_name
 from apps.core.exceptions import BusinessError
 from apps.core.models import Section
 
@@ -183,7 +183,8 @@ class SupplierImporter(Importer):
               F("tax_id", "RUT", example="76.123.456-7"), F("contact_name", "Contacto"),
               F("email", "Correo electrónico", example="ventas@ejemplo.cl", aliases=("correo", "email")),
               F("phone", "Teléfono"), F("address", "Dirección"),
-              F("lead_time_days", "Tiempo de entrega (días)", example="15", aliases=("tiempo de entrega",))]
+              F("lead_time_days", "Tiempo de entrega (días)", example="15", aliases=("tiempo de entrega",)),
+              F("brands", "Marcas comercializadas", example="QIAGEN; Bio-Rad", aliases=("marcas",))]
 
     def row(self, r):
         legal = text(r["legal_name"], "Razón social", True, 200)
@@ -200,7 +201,77 @@ class SupplierImporter(Importer):
                 setattr(obj, key, text(r[key], key))
         if r.get("lead_time_days") not in (None, ""):
             obj.lead_time_days = to_int(r["lead_time_days"], "Tiempo de entrega")
+        brands = [find_brand(name, allow=set()) for name in split_list(r.get("brands"))]
         self.save(obj)
+        if brands:
+            obj.brands.add(*brands)  # agrega; las marcas ya asociadas se conservan
+        self.updated += bool(existing)
+        self.created += not existing
+
+
+def split_list(value):
+    """Valores múltiples en una celda, separados por punto y coma (o salto de línea)."""
+    return [x.strip() for x in re.split(r"[;\n]+", str(value or "")) if x.strip()]
+
+
+def find_brand(name, allow=()):
+    brand = Brand.objects.filter(normalized_name=normalize_name(name)).first()
+    if brand is None:
+        raise RowError(f"La marca «{name}» no existe. Créela en Abastecimiento → Marcas o en la importación de marcas.")
+    if not brand.is_active and brand.pk not in allow:
+        raise RowError(f"La marca «{brand.name}» está inactiva.")
+    return brand
+
+
+def find_supplier(name, allow=()):
+    key = normalize_name(name)
+    found = [s for s in Supplier.objects.all()
+             if key in (normalize_name(s.trade_name), normalize_name(s.legal_name), normalize_name(s.tax_id))]
+    if not found:
+        raise RowError(f"El proveedor «{name}» no existe. Regístrelo en Abastecimiento → Proveedores.")
+    if len(found) > 1:
+        raise RowError(f"«{name}» coincide con más de un proveedor; use el RUT.")
+    if not found[0].is_active and found[0].pk not in allow:
+        raise RowError(f"El proveedor «{found[0]}» está inactivo.")
+    return found[0]
+
+
+def find_option(list_code, label, allow=()):
+    from apps.core.models import OptionItem
+
+    key = normalize_name(label)
+    item = next((o for o in OptionItem.objects.filter(option_list__code=list_code)
+                 if normalize_name(o.label) == key or normalize_name(o.code) == key), None)
+    if item is None:
+        raise RowError(f"«{label}» no existe en la lista {list_code.replace('_', ' ')}. Agréguelo en Categorías y listas.")
+    if not item.is_active and item.pk not in allow:
+        raise RowError(f"«{item.label}» está inactiva en Categorías y listas.")
+    return item
+
+
+class BrandImporter(Importer):
+    title = "Marcas"
+    supports_update = True
+    fields = [F("name", "Nombre de la marca", True, "QIAGEN", aliases=("marca", "nombre")),
+              F("description", "Descripción"), F("website", "Sitio web", example="https://www.qiagen.com"),
+              F("country", "País de origen", example="Alemania", aliases=("pais",)), F("notes", "Observaciones"),
+              F("suppliers", "Proveedores", example="Proveedor Ejemplo SpA", aliases=("proveedores asociados",))]
+
+    def row(self, r):
+        name = text(r["name"], "Nombre de la marca", True, 150)
+        self.unique(normalize_name(name), "Marca")
+        existing = Brand.objects.filter(normalized_name=normalize_name(name)).first()
+        if existing and not self.update_existing:
+            raise RowError(f"La marca ya existe como «{existing.name}» (active «Actualizar existentes» para modificarla).")
+        obj = existing or Brand(name=name)
+        for key in ("description", "website", "country", "notes"):
+            if r.get(key) not in (None, ""):
+                setattr(obj, key, text(r[key], key))
+        suppliers = [find_supplier(n) for n in split_list(r.get("suppliers"))]
+        obj.normalized_name = normalize_name(obj.name)
+        self.save(obj)
+        if suppliers:
+            obj.suppliers.add(*suppliers)
         self.updated += bool(existing)
         self.created += not existing
 
@@ -249,20 +320,28 @@ class ProductImporter(Importer):
     fields = [
         F("internal_code", "Identificador interno", True, "RX-0001", aliases=("codigo", "codigo interno")),
         F("name", "Nombre", True, "Kit PCR SARS-CoV-2"), F("unit_code", "Unidad de medida", True, "kit", aliases=("unidad",)),
-        F("category", "Categoría", example="Reactivos"), F("manufacturer", "Fabricante"), F("brand", "Marca"),
+        F("category", "Categoría", example="Reactivos"),
+        F("subcategory", "Subcategoría", aliases=("sub categoria",)),
+        F("brand", "Marca", example="QIAGEN"),
+        F("suppliers", "Proveedores", example="Proveedor Ejemplo SpA", aliases=("proveedores asociados",)),
+        F("preferred_supplier", "Proveedor preferente"),
         F("catalog_number", "Referencia", aliases=("numero de catalogo", "ref")),
         F("manufacturer_barcode", "Código de barras del fabricante", aliases=("gtin", "ean", "codigo de barras")),
         F("min_stock", "Stock mínimo", example="2"), F("max_stock", "Stock máximo"),
-        F("reorder_point", "Punto de reposición"), F("lead_time_days", "Tiempo de reposición (días)"),
         F("reference_price", "Precio de referencia", aliases=("precio",)), F("currency", "Moneda", example="CLP"),
         F("tests_per_kit", "Determinaciones por kit"),
+        F("storage_temperature", "Temperatura de almacenamiento", example="2 a 8 °C", aliases=("temperatura",)),
+        F("equipment", "Equipos compatibles", example="CFX96; MiSeq", aliases=("equipos",)),
+        F("methodologies", "Metodologías asociadas", example="PCR en tiempo real", aliases=("metodologias",)),
         F("stability_after_opening_days", "Estabilidad tras apertura (días)"),
-        F("temp_min", "Temperatura mínima"), F("temp_max", "Temperatura máxima"),
         F("has_expiry", "Controla vencimiento (sí/no)", example="sí"),
-        F("requires_quarantine", "Ingresa en cuarentena (sí/no)", example="no"),
+        F("requires_quarantine", "Requiere evaluación y liberación de lote (sí/no)", example="no",
+          aliases=("ingresa en cuarentena (si/no)", "requiere evaluacion")),
     ]
 
     def row(self, r):
+        from apps.catalog.serializers import check_brand_suppliers
+
         code = text(r["internal_code"], "Identificador interno", True, 40)
         self.unique(norm(code), "Identificador interno")
         existing = Product.objects.filter(internal_code__iexact=code).first()
@@ -276,19 +355,25 @@ class ProductImporter(Importer):
             raise RowError(f"La unidad «{unit_text}» no existe. Créela en Categorías y listas.")
         obj.unit = unit
         if r.get("category"):
-            cat = Category.objects.filter(name__iexact=text(r["category"], "Categoría")).first()
+            cat = Category.objects.filter(name__iexact=text(r["category"], "Categoría"), parent__isnull=True).first() \
+                or Category.objects.filter(name__iexact=text(r["category"], "Categoría")).first()
             if cat is None:
                 raise RowError(f"La categoría «{r['category']}» no existe.")
             obj.category = cat
-        for key in ("manufacturer", "brand", "catalog_number", "manufacturer_barcode"):
+        if r.get("subcategory"):
+            sub = Category.objects.filter(name__iexact=text(r["subcategory"], "Subcategoría"),
+                                          parent=obj.category).first() if obj.category_id else None
+            if sub is None:
+                raise RowError(f"La subcategoría «{r['subcategory']}» no existe dentro de la categoría indicada.")
+            obj.category = sub
+        for key in ("catalog_number", "manufacturer_barcode"):
             if r.get(key) not in (None, ""):
                 setattr(obj, key, text(r[key], key))
         for key, label in (("min_stock", "Stock mínimo"), ("max_stock", "Stock máximo"),
-                           ("reorder_point", "Punto de reposición"), ("reference_price", "Precio de referencia"),
-                           ("temp_min", "Temperatura mínima"), ("temp_max", "Temperatura máxima")):
+                           ("reference_price", "Precio de referencia")):
             if r.get(key) not in (None, ""):
-                setattr(obj, key, to_decimal(r[key], label, minimum=None if key.startswith("temp") else 0))
-        for key, label in (("lead_time_days", "Tiempo de reposición"), ("tests_per_kit", "Determinaciones por kit"),
+                setattr(obj, key, to_decimal(r[key], label, minimum=0))
+        for key, label in (("tests_per_kit", "Determinaciones por kit"),
                            ("stability_after_opening_days", "Estabilidad tras apertura")):
             if r.get(key) not in (None, ""):
                 setattr(obj, key, to_int(r[key], label))
@@ -301,7 +386,39 @@ class ProductImporter(Importer):
             obj.has_expiry = to_bool(r["has_expiry"], True)
         if r.get("requires_quarantine") not in (None, ""):
             obj.requires_quarantine = to_bool(r["requires_quarantine"])
+        # Relaciones con los registros maestros: se buscan por nombre; nunca se crean desde aquí.
+        if r.get("brand") not in (None, ""):
+            obj.brand = find_brand(text(r["brand"], "Marca"), allow={existing.brand_id} if existing else set())
+        if r.get("storage_temperature") not in (None, ""):
+            obj.storage_temperature = find_option("temperaturas_almacenamiento", text(r["storage_temperature"], "Temperatura"),
+                                                  allow={existing.storage_temperature_id} if existing else set())
+        current = set(existing.suppliers.values_list("pk", flat=True)) if existing else set()
+        suppliers = None
+        if r.get("suppliers") not in (None, ""):
+            suppliers = [find_supplier(n, allow=current) for n in split_list(r["suppliers"])]
+        preferred = find_supplier(text(r["preferred_supplier"], "Proveedor preferente"), allow=current) \
+            if r.get("preferred_supplier") not in (None, "") else None
+        final = suppliers if suppliers is not None else (list(existing.suppliers.all()) if existing else [])
+        if preferred is not None and preferred not in final:
+            final = final + [preferred]
+            suppliers = final
+        error = check_brand_suppliers(obj.brand if obj.brand_id else None, final)
+        if error:
+            raise RowError(error)
+        equipment = [find_option("equipos", n) for n in split_list(r.get("equipment"))] if r.get("equipment") else None
+        methods = [find_option("metodologias", n) for n in split_list(r.get("methodologies"))] if r.get("methodologies") else None
         self.save(obj)
+        if suppliers is not None:
+            ProductSupplier.objects.filter(product=obj).exclude(supplier__in=suppliers).delete()
+            for s in suppliers:
+                ProductSupplier.objects.get_or_create(product=obj, supplier=s)
+        if preferred is not None:
+            ProductSupplier.objects.filter(product=obj).update(is_preferred=False)
+            ProductSupplier.objects.filter(product=obj, supplier=preferred).update(is_preferred=True)
+        if equipment is not None:
+            obj.equipment.set(equipment)
+        if methods is not None:
+            obj.methodologies.set(methods)
         self.updated += bool(existing)
         self.created += not existing
 
@@ -505,11 +622,11 @@ class UserImporter(Importer):
         self.created += not existing
 
 
-ENTITIES = {"categories": CategoryImporter, "suppliers": SupplierImporter, "locations": LocationImporter,
+ENTITIES = {"categories": CategoryImporter, "brands": BrandImporter, "suppliers": SupplierImporter, "locations": LocationImporter,
             "products": ProductImporter, "prices": PriceImporter, "stock": StockImporter, "lots": LotImporter,
             "users": UserImporter}
 # Permiso adicional exigido por entidad (además de imports.run).
-ENTITY_PERMS = {"categories": "catalogs.manage", "suppliers": "suppliers.manage", "locations": "locations.manage",
+ENTITY_PERMS = {"categories": "catalogs.manage", "brands": "suppliers.manage", "suppliers": "suppliers.manage", "locations": "locations.manage",
                 "products": "products.manage", "prices": "products.manage", "stock": "receipts.create",
                 "lots": "lots.manage", "users": "users.manage"}
 

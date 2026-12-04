@@ -167,7 +167,7 @@ def create_draft(user, **header):
     return draft
 
 
-HEADER_FIELDS = ["section", "default_location", "supplier", "purchase_order", "purchase_order_number",
+HEADER_FIELDS = ["section", "default_location", "supplier", "reason", "purchase_order", "purchase_order_number",
                  "document_number", "received_at", "transport_conditions", "reception_temperature", "packaging_ok",
                  "discrepancies", "notes", "over_receipt_justification"]
 
@@ -214,6 +214,10 @@ def _default_location(draft, product):
         return draft.default_location
     if product is None:
         return None
+    # Ubicación predeterminada del reactivo (catálogo), si pertenece a la sección de destino.
+    loc = product.default_location if product.default_location_id else None
+    if loc is not None and loc.is_active and (not draft.section_id or loc.section_id == draft.section_id):
+        return loc
     qs = ReceiptItem.objects.filter(product=product, location__is_active=True).select_related("location__section")
     if draft.section_id:
         qs = qs.filter(location__section_id=draft.section_id)
@@ -968,7 +972,7 @@ def confirm(draft_id, user, confirm_key, request=None):
     header = {"purchase_order_number": draft.purchase_order_number, "document_number": draft.document_number,
               "received_at": draft.received_at, "transport_conditions": draft.transport_conditions,
               "reception_temperature": draft.reception_temperature, "packaging_ok": draft.packaging_ok,
-              "discrepancies": draft.discrepancies}
+              "discrepancies": draft.discrepancies, "reason": draft.reason}
     all_warnings, receipts = [], []
     for section_id, group in groups.items():
         items = []
