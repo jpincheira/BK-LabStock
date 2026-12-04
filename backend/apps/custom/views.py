@@ -525,7 +525,7 @@ def builtin_widget(kind, user, params, limit):
             return {"error": "Sin permiso."}
         from apps.purchasing.services import suggestions
         items = suggestions()[:limit]
-        return {"items": [{"title": s["name"], "detail": f"Stock {s['stock']} / punto {s['threshold']}",
+        return {"items": [{"title": s["name"], "detail": f"Stock {s['stock']} / mínimo {s['threshold']}",
                            "link": "/compras"} for s in items]}
     if kind == "approvals":
         items = []

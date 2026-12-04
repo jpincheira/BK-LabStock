@@ -46,7 +46,27 @@ pantalla. Cada uso actualiza «último uso».</p>
 <tr>
 <td><code>GET /api/products/</code></td>
 <td><code>products.view</code></td>
-<td>Catálogo (filtros <code>search</code>, <code>category</code>, <code>is_active</code>)</td>
+<td>Catálogo. Filtros (varios valores separados por coma): <code>search</code>, <code>brand</code>, <code>suppliers</code>, <code>preferred_supplier</code>, <code>category</code> (incluye subcategorías), <code>subcategory</code>, <code>sections</code>, <code>storage_temperature</code>, <code>equipment</code>, <code>methodologies</code>, <code>is_active</code>. Escritura: <code>brand</code>, <code>suppliers</code> (lista), <code>preferred_supplier</code>, <code>storage_temperature</code>, <code>equipment</code> y <code>methodologies</code> (listas de ids), <code>default_location</code></td>
+</tr>
+<tr>
+<td><code>GET/POST /api/brands/</code></td>
+<td>lectura: autenticado; escritura: <code>suppliers.manage</code></td>
+<td>Marcas (<code>search</code>, <code>suppliers</code>); <code>suppliers</code> en escritura; <code>GET /api/brands/{id}/usage/</code> lista sus registros asociados; eliminar solo sin asociaciones</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/suppliers/</code></td>
+<td><code>suppliers.view</code> / <code>suppliers.manage</code></td>
+<td>Proveedores (<code>search</code>, <code>brands</code>); <code>brands</code> en escritura; <code>POST /api/suppliers/{id}/add-brand/</code> con <code>{"brand": id}</code></td>
+</tr>
+<tr>
+<td><code>GET/POST /api/option-items/</code></td>
+<td><code>catalogs.manage</code> para escribir</td>
+<td>Opciones de listas (<code>option_list__code=temperaturas_almacenamiento</code>, <code>equipos</code>, <code>metodologias</code>, <code>motivos_ingreso</code>…); acciones <code>usage</code>, <code>reorder</code> (<code>{"ids": [...]}</code>) y <code>move</code> (<code>{"to": "metodologias"}</code>)</td>
+</tr>
+<tr>
+<td><code>GET /api/catalog-migration/</code></td>
+<td><code>products.manage</code></td>
+<td>Informe de migración 1.2.0 (<code>pending=true</code>); <code>PATCH</code> marca revisado; <code>summary</code>, <code>export</code></td>
 </tr>
 <tr>
 <td><code>GET /api/stock/</code></td>
@@ -185,4 +205,4 @@ pantalla. Cada uso actualiza «último uso».</p>
 </tr>
 </tbody>
 </table>
-<p>Las listas son paginadas: <code>count</code>, <code>next</code>, <code>previous</code>, <code>results</code>; parámetro <code>page</code> y <code>page_size</code>.</p><p class="pie">LabStock Manager 1.1.0 · 19. API REST</p></body></html>
+<p>Las listas son paginadas: <code>count</code>, <code>next</code>, <code>previous</code>, <code>results</code>; parámetro <code>page</code> y <code>page_size</code>.</p><p class="pie">LabStock Manager 1.2.0 · 19. API REST</p></body></html>

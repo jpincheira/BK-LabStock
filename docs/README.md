@@ -27,6 +27,7 @@ Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y 
 | [19 API](19_DOCUMENTACION_API.md) | Integraciones |
 | [20 Seguridad](20_SEGURIDAD.md) | Informática, calidad |
 | [21 Recepción por escaneo](21_RECEPCION_POR_ESCANEO.md) | Operadores, administrador |
+| [22 Marcas, proveedores y actualización a 1.2.0](22_MARCAS_PROVEEDORES_Y_MIGRACION.md) | Administrador, informática |
 | [Historial de cambios](CAMBIOS.md) | Todos |
 | [Estado de funcionalidades](ESTADO.md) | Todos |
 | [Arquitectura](00_ARQUITECTURA.md) | Desarrollo |

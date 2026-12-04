@@ -16,9 +16,10 @@ Reglas que el sistema aplica siempre:
 códigos ambiguos, productos no reconocidos y formatos de fabricantes, está en
 [21_RECEPCION_POR_ESCANEO.md](21_RECEPCION_POR_ESCANEO.md).
 
-1. En **Datos de la recepción**: sección de destino, ubicación predeterminada, proveedor, n.º de factura o
-   guía, orden de compra si corresponde (**Cargar pendientes** trae sus líneas), fecha, temperatura,
-   condiciones de transporte y embalaje.
+1. En **Datos de la recepción**: sección de destino, ubicación predeterminada, proveedor, **motivo de
+   ingreso** (opcional: Compra, Donación, Devolución, Préstamo, Ajuste), n.º de factura o guía, orden de
+   compra si corresponde (**Cargar pendientes** trae sus líneas), fecha, temperatura, condiciones de
+   transporte y embalaje. Si el reactivo tiene **ubicación habitual**, se propone para sus filas.
 2. **Lea cada envase** con el lector en el campo de escaneo: cada lectura suma 1 unidad y se agrupa por
    producto, lote, vencimiento, presentación y ubicación. Sin lector, use **Agregar producto
    manualmente** (producto, lote, vencimiento, cantidad, ubicación y precio).
@@ -40,7 +41,8 @@ Ejemplo: 5 kits de «Control hematológico nivel normal», lote HC7781, vence 26
 
 **Dónde:** Operación → Consumos.
 
-1. Elija sección y motivo (p. ej. *Consumo rutinario*).
+1. Elija sección y motivo (p. ej. *Consumo rutinario*). Si corresponde, indique el **equipo o la
+   metodología** (la lista los muestra agrupados) para los informes de consumo por equipo.
 2. Lea la etiqueta o el código del fabricante, o escríbalo y presione Enter.
 3. Si el código corresponde a varios lotes, elija uno (aparecen en orden de rotación).
 
@@ -135,7 +137,7 @@ Los movimientos hechos durante el conteo se conservan y se consideran al ajustar
 ## 12.13 Generar solicitudes de compra
 
 **Dónde:** Abastecimiento → Solicitudes de compra → **Crear solicitud**. El sistema sugiere productos
-bajo el punto de reposición, explicando el cálculo y descontando lo pendiente de recibir. El supervisor
+bajo su **stock mínimo** (**Sugerir por stock mínimo**), con el proveedor preferente y su tiempo de entrega, explicando el cálculo y descontando lo pendiente de recibir. El supervisor
 aprueba o rechaza. Compras consolida solicitudes en **órdenes de compra** (borrador → aprobación →
 enviada → confirmada → recepción parcial o total). Al recibir, elija la orden en el ingreso.
 
@@ -143,7 +145,10 @@ enviada → confirmada → recepción parcial o total). Al recibir, elija la ord
 
 **Dónde:** Análisis → Estadísticas. Consumo diario, semanal y mensual; por sección, categoría, usuario
 y motivo; rotación, cobertura, clasificación ABC y XYZ, pérdidas, y la **predicción** por producto
-(consumo promedio, fecha de agotamiento, fecha y cantidad de pedido sugeridas). Cada indicador muestra
+(consumo promedio, fecha de agotamiento, fecha y cantidad de pedido sugeridas). El tiempo de reposición
+es el tiempo de entrega del **proveedor preferente**; si no está configurado, la columna *Reposición*
+dice «No configurado», no se calcula fecha de pedido y el reactivo «Requiere reposición» cuando está bajo
+su stock mínimo. Cada indicador muestra
 su fórmula. La predicción no genera compras por sí sola. **Exportar datos** descarga lo mostrado.
 
 ## 12.15 Exportar informes

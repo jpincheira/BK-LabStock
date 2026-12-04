@@ -150,4 +150,4 @@ borrarse, ni siquiera por SQL.</p>
 <p>Para restablecer además su verificación en dos pasos:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>backend<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>shell<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from apps.accounts.models import User; from apps.accounts.views import disable_2fa; disable_2fa(User.objects.get(username='&lt;usuario&gt;'))"</span>
 </code></pre></div>
-<p>Quien puede ejecutar comandos en el servidor tiene control total del sistema: proteja el acceso al servidor.</p><p class="pie">LabStock Manager 1.1.0 · 06. Usuarios, roles y permisos</p></body></html>
+<p>Quien puede ejecutar comandos en el servidor tiene control total del sistema: proteja el acceso al servidor.</p><p class="pie">LabStock Manager 1.2.0 · 06. Usuarios, roles y permisos</p></body></html>

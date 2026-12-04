@@ -26,7 +26,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 </ol>
 <h2 id="pruebas">Pruebas</h2>
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-<p>39 pruebas, 27 críticas.</p>
+<p>61 pruebas, 43 críticas.</p>
 <table>
 <thead>
 <tr>
@@ -328,6 +328,182 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <td>Archivo presente y sha256 «OK».</td>
 </tr>
 <tr>
+<td>VAL-M01</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Crear una marca</td>
+<td>Abastecimiento → Marcas → Nueva marca: nombre «Roche Diagnostics», país «Suiza». Guardar.</td>
+<td>La marca aparece en la lista, activa, con 0 proveedores y 0 reactivos.</td>
+</tr>
+<tr>
+<td>VAL-M02</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Marcas duplicadas</td>
+<td>Cree otra marca «  ROCHE diagnostics » (mayúsculas, espacios) y luego «Róche Diagnostics».</td>
+<td>Ambas se rechazan con «Ya existe la marca…»; queda una sola marca.</td>
+</tr>
+<tr>
+<td>VAL-M03</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Proveedor con varias marcas</td>
+<td>Abastecimiento → Proveedores → Editar un proveedor → Marcas comercializadas: agregue dos marcas. Guardar.</td>
+<td>La columna «Marcas comercializadas» muestra ambas; el filtro por marca lo encuentra.</td>
+</tr>
+<tr>
+<td>VAL-M04</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Marca con varios proveedores</td>
+<td>Abastecimiento → Marcas → Ficha de una marca → agregue dos proveedores (o asócielos desde cada proveedor).</td>
+<td>La ficha de la marca lista los dos proveedores; la relación es la misma vista desde cada proveedor.</td>
+</tr>
+<tr>
+<td>VAL-M05</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Reactivo con marca y varios proveedores</td>
+<td>Catálogo → Nuevo producto → Información comercial: elija la marca y luego dos proveedores que la comercializan.</td>
+<td>Solo se ofrecen los proveedores de esa marca; el reactivo se guarda con ambos.</td>
+</tr>
+<tr>
+<td>VAL-M06</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Proveedor preferente</td>
+<td>En el mismo reactivo elija el proveedor preferente; luego cámbielo por el otro.</td>
+<td>Siempre hay un solo preferente; bajo el campo se ve «Tiempo de reposición: N días» o «No configurado».</td>
+</tr>
+<tr>
+<td>VAL-M07</td>
+<td>Marcas y proveedores</td>
+<td>No</td>
+<td>Cambios de nombre reflejados</td>
+<td>Cambie el nombre de la marca y el nombre comercial del proveedor. Abra el reactivo.</td>
+<td>El reactivo muestra los nombres nuevos sin editarlo (no hay texto copiado).</td>
+</tr>
+<tr>
+<td>VAL-M08</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Temperatura de almacenamiento</td>
+<td>Catálogo → Categorías y listas → Temperaturas de almacenamiento: revise las 8 opciones. Asigne «2 a 8 °C» a un reactivo.</td>
+<td>El reactivo muestra la temperatura elegida; al recibirlo en una ubicación a -20 °C aparece la advertencia de temperatura incompatible.</td>
+</tr>
+<tr>
+<td>VAL-M09</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Campos eliminados</td>
+<td>Abra Nuevo producto y la exportación del catálogo.</td>
+<td>No existen Fabricante, Criticidad, Temperatura mínima/máxima, Punto de reposición ni Tiempo de reposición; sí «Requiere evaluación y liberación de lote».</td>
+</tr>
+<tr>
+<td>VAL-M10</td>
+<td>Marcas y proveedores</td>
+<td>No</td>
+<td>Equipos y metodologías</td>
+<td>Asigne dos equipos y una metodología a un reactivo. Filtre el catálogo por cada uno.</td>
+<td>El reactivo aparece en cada filtro; el buscador lo encuentra por marca y por proveedor.</td>
+</tr>
+<tr>
+<td>VAL-M11</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Alertas y reposición</td>
+<td>Deje un reactivo bajo su stock mínimo (con y sin proveedor preferente con tiempo de entrega). Revise Estadísticas → Predicción y Solicitudes → Sugerir por stock mínimo.</td>
+<td>Figura como «Requiere reposición»; con proveedor muestra su plazo y fecha de pedido; sin plazo indica «No configurado» y no inventa fecha.</td>
+</tr>
+<tr>
+<td>VAL-M12</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Ingresos y consumos</td>
+<td>Registre un ingreso con motivo «Donación» y un consumo indicando un equipo o una metodología.</td>
+<td>El ingreso guarda el motivo; la ubicación habitual del reactivo se propone al recibir; el consumo queda asociado al equipo o metodología.</td>
+</tr>
+<tr>
+<td>VAL-M13</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Importación</td>
+<td>Administración → Importación masiva: importe Marcas, Proveedores (columna Marcas) y Productos (Marca, Proveedores, Proveedor preferente, Temperatura, Equipos, Metodologías). Incluya una fila con una marca que el proveedor no comercializa.</td>
+<td>La vista previa marca esa fila con un error comprensible y no se guarda nada; corregida, se importa con sus relaciones.</td>
+</tr>
+<tr>
+<td>VAL-M14</td>
+<td>Marcas y proveedores</td>
+<td>No</td>
+<td>Exportación e informes</td>
+<td>Informes → Catálogo de reactivos (Excel) y Stock bajo el mínimo.</td>
+<td>Incluyen marca, proveedores, preferente, plazo de reposición, temperatura, equipos y metodologías.</td>
+</tr>
+<tr>
+<td>VAL-M15</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Historial</td>
+<td>Cambie la marca y los proveedores de un reactivo. Abra Auditoría.</td>
+<td>El cambio figura con valor anterior y nuevo, usuario y fecha.</td>
+</tr>
+<tr>
+<td>VAL-M16</td>
+<td>Marcas y proveedores</td>
+<td>No</td>
+<td>Listas configurables</td>
+<td>Agregue una opción a Equipos, ordénela con ↑↓, búsquela, modifíquela y muévala a Metodologías.</td>
+<td>Cada acción se refleja de inmediato en el formulario del reactivo sin tocar el programa; al moverla conserva sus reactivos.</td>
+</tr>
+<tr>
+<td>VAL-M17</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Permisos</td>
+<td>Ingrese como operador e intente crear una marca, editar un proveedor o una lista.</td>
+<td>Puede consultar, pero las acciones de edición no aparecen y la API responde «sin permiso».</td>
+</tr>
+<tr>
+<td>VAL-M18</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Sin asociaciones incoherentes</td>
+<td>Intente guardar un reactivo con una marca y un proveedor que no la comercializa; intente quitar a un proveedor una marca que usan sus reactivos.</td>
+<td>Ambos se rechazan con un mensaje claro; el formulario ofrece «Asociar marca a proveedor» a quien tiene permiso.</td>
+</tr>
+<tr>
+<td>VAL-M19</td>
+<td>Marcas y proveedores</td>
+<td>No</td>
+<td>Desactivar</td>
+<td>Desactive una marca, un proveedor y una opción de lista que estén en uso.</td>
+<td>No se ofrecen para registros nuevos, pero los reactivos existentes los conservan; «Reactivar» los devuelve.</td>
+</tr>
+<tr>
+<td>VAL-M20</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Eliminar con dependencias</td>
+<td>Intente eliminar una marca o una temperatura usada por reactivos; luego una sin uso.</td>
+<td>La usada no se elimina y se listan sus registros asociados; la sin uso se elimina.</td>
+</tr>
+<tr>
+<td>VAL-M21</td>
+<td>Marcas y proveedores</td>
+<td>No</td>
+<td>Reactivar</td>
+<td>Reactive la opción desactivada en VAL-M19.</td>
+<td>Vuelve a ofrecerse en el formulario del reactivo.</td>
+</tr>
+<tr>
+<td>VAL-M22</td>
+<td>Marcas y proveedores</td>
+<td><strong>Sí</strong></td>
+<td>Migración de datos</td>
+<td>Antes de actualizar ejecute el análisis previo (docs/22). Tras actualizar abra Catálogo → Revisión de migración.</td>
+<td>El informe muestra cada valor anterior y nuevo; los elementos marcados «Requiere revisión» se resuelven uno a uno; ningún reactivo perdió marca, proveedores ni temperatura.</td>
+</tr>
+<tr>
 <td>VAL-X01</td>
 <td>Continuidad</td>
 <td><strong>Sí</strong></td>
@@ -360,4 +536,4 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <li>100 % de las pruebas críticas aprobadas.</li>
 <li>Las no críticas rechazadas tienen un plan de corrección con fecha y responsable.</li>
 <li>Repetir las pruebas afectadas después de cada actualización mayor o cambio de servidor.</li>
-</ul><p class="pie">LabStock Manager 1.1.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>
+</ul><p class="pie">LabStock Manager 1.2.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>

@@ -16,32 +16,61 @@ el de la ubicación, el sistema advierte. Cada ubicación puede tener su etiquet
 
 ## 7.3 Categorías, unidades y listas
 
-**Catálogo → Categorías y listas** (permiso `catalogs.manage`):
+**Catálogo → Categorías y listas** (permiso `catalogs.manage`). Todas las listas funcionan igual: buscar,
+**Agregar**, **Modificar**, ordenar con ↑ ↓, **Desactivar** y **Reactivar**, **Registros asociados**
+(qué reactivos o movimientos usan la opción) y **Eliminar**, que solo se permite si la opción no tiene
+registros asociados. Una opción desactivada no se ofrece en registros nuevos, pero los existentes la
+conservan. No se aceptan nombres repetidos (sin distinguir mayúsculas, tildes ni espacios).
 
-- **Categorías y subcategorías** (Reactivos → Hematología, Controles, Calibradores, Insumos…).
+- **Categorías y subcategorías** (Reactivos → Hematología, Controles, Calibradores, Insumos…). La
+  subcategoría del reactivo se elige entre las hijas de la categoría.
 - **Unidades de medida** (kit, caja, frasco, mL, unidad…).
-- **Motivos de egreso**: los que se eligen al consumir o dar de baja. Los usados en movimientos históricos
-  se desactivan, no se eliminan.
+- **Temperaturas de almacenamiento**: 8 opciones iniciales (Temperatura ambiente, 15 a 25 °C, 15 a 30 °C,
+  2 a 8 °C, -20 °C, -80 °C, No requiere temperatura controlada, Según indicaciones del fabricante). Cada
+  una puede tener límites mínimo y máximo en °C, que se usan para advertir si un lote se guarda en una
+  ubicación con otra temperatura.
+- **Equipos** y **Metodologías**: se asignan a los reactivos (varios de cada uno) y se ofrecen al registrar
+  un consumo. **Mover a Metodologías** (o a Equipos) traslada una opción mal clasificada junto con sus
+  reactivos.
+- **Motivos de ingreso** (Compra, Donación, Devolución, Préstamo, Ajuste): opcionales al recibir.
+- **Motivos de egreso**: los que se eligen al consumir o dar de baja.
 
 **Conversiones entre unidades.** En la ficha del producto, *Unidades alternativas* define equivalencias con
 la unidad base (p. ej. 1 caja = 10 kits). Al ingresar o consumir puede elegirse la unidad alternativa y el
 sistema convierte a la unidad base; el stock y los movimientos siempre se guardan en la unidad base.
 
-## 7.4 Proveedores
+## 7.4 Proveedores y marcas
 
-**Abastecimiento → Proveedores** → **Nuevo**: razón social, RUT, contacto, correo, teléfono y tiempo de
-entrega (días), que se usa en la predicción de reposición.
+**Abastecimiento → Proveedores** → **Nuevo**: razón social, nombre comercial, RUT, contacto, correo,
+teléfono, **tiempo habitual de entrega (días)** y **Marcas comercializadas**. El tiempo de entrega del
+proveedor preferente es el tiempo de reposición de cada reactivo; si está vacío se muestra «No
+configurado» y la predicción no calcula fecha de pedido. La tabla muestra la columna «Marcas
+comercializadas» y se puede filtrar por marca; **Ficha** reúne datos, marcas y reactivos del proveedor.
+
+**Abastecimiento → Marcas** → **Nueva marca**: nombre (único), descripción, sitio web, país de origen,
+observaciones y proveedores que la comercializan. La relación proveedor–marca se edita desde cualquiera
+de los dos lados y es la misma. No se puede quitar a un proveedor una marca que usan sus reactivos: primero
+cambie esos reactivos. Una marca o proveedor desactivado deja de ofrecerse, pero los reactivos existentes
+lo conservan; solo se elimina si no tiene registros asociados.
+
+La marca identifica a quien fabrica o firma el producto; el proveedor es a quien se le compra. Un
+fabricante no se registra como proveedor salvo que también venda directamente.
 
 ## 7.5 Productos
 
-**Catálogo → Catálogo de reactivos** → **Nuevo producto**. Campos principales:
+**Catálogo → Catálogo de reactivos** → **Nuevo producto**. El formulario tiene cinco grupos:
 
 | Grupo | Campos | Para qué sirven |
 |---|---|---|
-| Identificación | Identificador interno (obligatorio), nombre, categoría, fabricante, marca, referencia, **código de barras del fabricante (GTIN/EAN)** | El GTIN permite consumir leyendo el código de la caja |
-| Presentación y stock | Unidad, presentación, unidades por caja, determinaciones por kit, **stock mínimo**, máximo, punto de reposición, tiempo de reposición, criticidad, precio de referencia y moneda | Alertas de stock bajo, sugerencias de compra, valorización |
-| Almacenamiento y estabilidad | Condiciones, temperaturas, **estabilidad tras apertura y tras reconstitución (días)**, controla vencimiento, **ingresa en cuarentena** | Vencimiento efectivo después de abrir; bloqueo hasta liberar |
-| Asociaciones | Secciones autorizadas (vacío = todas), proveedores, observaciones | |
+| Información general | Identificador interno (obligatorio), nombre, nombre comercial, referencia, **código de barras del fabricante (GTIN/EAN)**, categoría y subcategoría, estado | El GTIN permite recibir y consumir leyendo la caja |
+| Información comercial | **Marca**, **proveedores asociados**, **proveedor preferente**, precio de referencia y moneda | Al elegir la marca solo se ofrecen los proveedores que la comercializan, y al elegir proveedores solo sus marcas. Quien administra proveedores puede crear la marca o asociarla al proveedor desde el mismo formulario. Bajo el preferente se ve el tiempo de reposición |
+| Presentación y almacenamiento | Unidad, presentación, unidades por presentación, determinaciones, **temperatura de almacenamiento**, condiciones especiales, estabilidad tras apertura y reconstitución, **ubicación habitual**, controla vencimiento y anticipación de alerta | La ubicación habitual se propone al recibir; la temperatura advierte ubicaciones incompatibles |
+| Control de inventario | **Stock mínimo** y máximo, secciones autorizadas (vacío = todas), **requiere evaluación y liberación de lote** | Bajo el mínimo el reactivo requiere reposición; con evaluación, cada lote ingresa en cuarentena hasta liberarlo |
+| Información técnica | **Equipos compatibles**, **metodologías asociadas**, clase regulatoria, observaciones | Filtros del catálogo e informes de consumo por equipo |
+
+Filtros del catálogo (varios valores a la vez): marca, proveedor, proveedor preferente, categoría,
+subcategoría, sección, temperatura, equipo, metodología y estado. El buscador encuentra por código,
+nombre, referencia, marca y proveedor.
 
 ## 7.6 Lotes, vencimientos y precios
 
@@ -57,13 +86,18 @@ Si el producto requiere cuarentena, el lote queda bloqueado hasta su liberación
 **Administración → Importación masiva** (permiso `imports.run`). Tipos disponibles, en este orden:
 
 1. **Categorías** (Nombre, Categoría superior)
-2. **Proveedores** (Razón social, Nombre comercial, RUT, Contacto, Correo, Teléfono, Dirección, Tiempo de entrega)
-3. **Ubicaciones** (Código, Nombre, Código de sección, Tipo, Código de ubicación superior, Temperaturas)
-4. **Productos** (Identificador interno, Nombre, Unidad de medida, Categoría, Fabricante, Marca, Referencia,
-   Código de barras, Stock mínimo/máximo, Punto y tiempo de reposición, Precio, Moneda, Determinaciones,
-   Estabilidad tras apertura, Temperaturas, Controla vencimiento sí/no, Cuarentena sí/no)
-5. **Precios de referencia** (Identificador interno, Precio, Moneda)
-6. **Stock inicial** (Identificador del producto, Número de lote, Vencimiento DD-MM-AAAA, Cantidad,
+2. **Marcas** (Nombre, Descripción, Sitio web, País de origen, Observaciones, Proveedores)
+3. **Proveedores** (Razón social, Nombre comercial, RUT, Contacto, Correo, Teléfono, Dirección, Tiempo de
+   entrega, Marcas separadas por punto y coma)
+4. **Ubicaciones** (Código, Nombre, Código de sección, Tipo, Código de ubicación superior, Temperaturas)
+5. **Productos** (Identificador interno, Nombre, Unidad de medida, Categoría, Subcategoría, Marca,
+   Proveedores, Proveedor preferente, Referencia, Código de barras, Stock mínimo/máximo, Precio, Moneda,
+   Determinaciones, Temperatura de almacenamiento, Equipos compatibles, Metodologías asociadas,
+   Estabilidad tras apertura, Controla vencimiento sí/no, Requiere evaluación y liberación de lote sí/no).
+   Marca, proveedores, temperatura, equipos y metodologías deben existir; una fila con una marca que el
+   proveedor no comercializa se rechaza con su motivo.
+6. **Precios de referencia** (Identificador interno, Precio, Moneda)
+7. **Stock inicial** (Identificador del producto, Número de lote, Vencimiento DD-MM-AAAA, Cantidad,
    Código de ubicación, Precio unitario)
 
 Procedimiento: elija el tipo → **Descargar plantilla** (Excel con encabezados y una fila de ejemplo) →
