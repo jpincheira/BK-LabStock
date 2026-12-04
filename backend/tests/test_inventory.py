@@ -8,7 +8,7 @@ from django.db.models import Sum
 from django.db.utils import IntegrityError, InternalError, ProgrammingError
 
 from apps.core.exceptions import BusinessError, ConfirmationRequired
-from apps.core.models import AuditLog, ImmutableError, SystemSetting
+from apps.core.models import AuditLog, ImmutableError, OptionItem, SystemSetting
 from apps.inventory import gs1, services
 from apps.inventory.models import Lot, StockBalance, StockMovement
 
@@ -73,7 +73,7 @@ def test_invalid_quality_transition_is_rejected(world):
 
 def test_storage_temperature_conflict_generates_warning(world):
     w = world
-    w.product.temp_min, w.product.temp_max = -25, -15
+    w.product.storage_temperature = OptionItem.objects.get(option_list__code="temperaturas_almacenamiento", code="menos_20")
     w.product.save()
     _, warnings = services.register_receipt(user=w.admin, section=w.sec_a, items=[
         {"product": w.product, "location": w.loc_a, "lot_number": "T1", "expiry_date": days(30), "quantity": 1}])

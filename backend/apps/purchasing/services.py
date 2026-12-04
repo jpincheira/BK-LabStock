@@ -19,31 +19,40 @@ def on_order_by_product():
 
 
 def suggestions():
-    """Sugerencias de compra por punto de reposición. Solo informa: nunca crea compras por sí sola.
+    """Sugerencias de compra por stock mínimo. Solo informa: nunca crea compras por sí sola.
 
-    Necesidad = stock disponible + pendiente de recibir < punto de reposición (o stock mínimo).
+    Necesidad = stock disponible + pendiente de recibir < stock mínimo.
     Cantidad sugerida = stock máximo (o el doble del mínimo) − (disponible + pendiente).
+    Tiempo de reposición = tiempo habitual de entrega del proveedor preferente («No configurado» si falta).
     """
+    import datetime
+
     from apps.inventory.models import StockBalance
 
     stock = {r["product_id"]: r["t"] for r in StockBalance.objects.values("product_id").annotate(t=Sum("quantity"))}
     on_order = on_order_by_product()
     out = []
-    for product in Product.objects.filter(is_active=True).select_related("unit"):
-        threshold = product.reorder_point if product.reorder_point is not None else product.min_stock
-        if not threshold:
-            continue
+    today = timezone.localdate()
+    for product in Product.objects.filter(is_active=True, min_stock__gt=0).select_related("unit").prefetch_related(
+            "productsupplier_set__supplier"):
+        threshold = product.min_stock
         available, pending = stock.get(product.id) or Decimal(0), on_order.get(product.id) or Decimal(0)
         if available + pending >= threshold:
             continue
-        target = product.max_stock if product.max_stock else max(product.min_stock * 2, threshold)
+        target = product.max_stock if product.max_stock else threshold * 2
+        supplier = product.get_preferred_supplier()
+        lead = supplier.lead_time_days if supplier is not None else None
         out.append({
             "product": product.id, "internal_code": product.internal_code, "name": product.name,
             "unit": product.unit.name, "stock": available, "on_order": pending, "threshold": threshold,
             "target": target, "suggested_quantity": max(target - available - pending, Decimal(1)),
+            "supplier": supplier.pk if supplier else None, "supplier_name": str(supplier) if supplier else None,
+            "lead_time_days": lead, "lead_time_label": f"{lead} días" if lead is not None else "No configurado",
+            "expected_arrival": today + datetime.timedelta(days=lead) if lead is not None else None,
             "explanation": (f"Disponible {available.normalize():f} + pendiente de recibir {pending.normalize():f} "
-                            f"es menor que el punto de reposición {threshold.normalize():f}; "
-                            f"se sugiere completar hasta {target.normalize():f}."),
+                            f"es menor que el stock mínimo {threshold.normalize():f}; "
+                            f"se sugiere completar hasta {target.normalize():f}. Tiempo de reposición: "
+                            + (f"{lead} días ({supplier})." if lead is not None else "No configurado.")),
         })
     return sorted(out, key=lambda s: s["stock"] / s["threshold"])
 
@@ -96,6 +105,10 @@ def create_order(*, user, supplier, items=(), request_items=(), section=None, cu
     varias secciones); las cantidades del mismo producto se suman."""
     if not supplier.is_active:
         raise BusinessError("El proveedor está inactivo.")
+    if expected_date is None and supplier.lead_time_days is not None:
+        # Estimación con el tiempo habitual de entrega del proveedor de la compra.
+        import datetime
+        expected_date = timezone.localdate() + datetime.timedelta(days=supplier.lead_time_days)
     order = PurchaseOrder.objects.create(supplier=supplier, section=section, currency=currency,
                                          expected_date=expected_date, quotation_reference=quotation_reference,
                                          notes=notes, created_by=user)

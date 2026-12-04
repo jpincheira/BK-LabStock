@@ -52,17 +52,19 @@ class Location(models.Model):
         return " → ".join(reversed(parts))
 
     def storage_conflict(self, product):
-        """Devuelve un mensaje si la temperatura de la ubicación es incompatible con el producto."""
-        if product.temp_min is None and product.temp_max is None:
+        """Devuelve un mensaje si la temperatura de la ubicación es incompatible con la temperatura de
+        almacenamiento del producto. Solo compara cuando la opción elegida tiene límites numéricos."""
+        pmin, pmax = product.temperature_limits()
+        if pmin is None and pmax is None:
             return None
         if self.temp_min is None and self.temp_max is None:
             return None
-        lo_ok = product.temp_min is None or self.temp_min is None or self.temp_min >= product.temp_min
-        hi_ok = product.temp_max is None or self.temp_max is None or self.temp_max <= product.temp_max
+        lo_ok = pmin is None or self.temp_min is None or self.temp_min >= pmin
+        hi_ok = pmax is None or self.temp_max is None or self.temp_max <= pmax
         if lo_ok and hi_ok:
             return None
-        return (f"La ubicación {self.code} ({self.temp_min} a {self.temp_max} °C) no cumple la condición de "
-                f"almacenamiento de {product.name} ({product.temp_min} a {product.temp_max} °C).")
+        return (f"La ubicación {self.code} ({self.temp_min} a {self.temp_max} °C) no cumple la temperatura de "
+                f"almacenamiento de {product.name} ({product.storage_temperature.label}).")
 
 
 class Lot(models.Model):
@@ -155,6 +157,8 @@ class Receipt(models.Model):
     number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="receipts")
     supplier = models.ForeignKey("catalog.Supplier", null=True, blank=True, on_delete=models.PROTECT)
+    reason = models.ForeignKey("core.OptionItem", null=True, blank=True, on_delete=models.PROTECT, related_name="receipts",
+                               verbose_name="motivo de ingreso")
     purchase_order_number = models.CharField(max_length=60, blank=True)
     document_number = models.CharField("n.º de factura o guía de despacho", max_length=60, blank=True)
     purchase_order = models.ForeignKey("purchasing.PurchaseOrder", null=True, blank=True, on_delete=models.PROTECT,
@@ -557,7 +561,7 @@ class LabelTemplate(models.Model):
         LOCATION = "location", "Ubicación"
 
     LOT_FIELDS = [("lot_number", "Lote"), ("expiry", "Vencimiento"), ("catalog_number", "Referencia"),
-                  ("internal_code", "Código interno del producto"), ("manufacturer", "Fabricante"),
+                  ("internal_code", "Código interno del producto"), ("manufacturer", "Marca"),
                   ("received", "Fecha de recepción"), ("opened", "Fecha de apertura"),
                   ("quality", "Estado de calidad"), ("storage", "Condición de almacenamiento"),
                   ("supplier", "Proveedor"), ("regulatory", "Clasificación regulatoria")]

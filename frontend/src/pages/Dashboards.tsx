@@ -14,7 +14,7 @@ const tip = { contentStyle: { borderRadius: 8, border: "1px solid var(--chart-gr
 
 const TYPES: Record<string, string> = {
   kpi: "Indicador (un número)", bar: "Gráfico de barras", line: "Gráfico de línea", table: "Tabla", text: "Texto o instrucciones",
-  expiring: "Lotes próximos a vencer", low_stock: "Stock bajo el punto de reposición", alerts: "Mis notificaciones sin leer",
+  expiring: "Lotes próximos a vencer", low_stock: "Stock bajo el mínimo", alerts: "Mis notificaciones sin leer",
   tasks: "Mis tareas pendientes", approvals: "Aprobaciones pendientes",
 };
 const FNS: Record<string, string> = { count: "Cantidad de registros", sum: "Suma", avg: "Promedio", min: "Mínimo", max: "Máximo", count_distinct: "Valores distintos" };

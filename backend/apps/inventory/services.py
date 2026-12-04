@@ -86,6 +86,9 @@ def register_receipt(*, user, section, items, supplier=None, purchase_order=None
     _check_section(user, section.id)
     if not items:
         raise BusinessError("La recepción debe incluir al menos un producto.")
+    reason = header.get("reason")
+    if reason is not None and (not reason.is_active or reason.option_list.code != "motivos_ingreso"):
+        raise BusinessError("El motivo de ingreso no es válido.")
     order_items, received = {}, []
     if purchase_order is not None:
         if supplier is not None and supplier.pk != purchase_order.supplier_id:
@@ -213,7 +216,7 @@ def consume(*, user, lot, location, quantity, reason, notes="", justification=""
     _check_section(user, location.section_id)
     if not reason.is_active or reason.option_list.code != "motivos_egreso":
         raise BusinessError("El motivo de egreso no es válido.")
-    if equipment is not None and (not equipment.is_active or equipment.option_list.code != "equipos"):
+    if equipment is not None and (not equipment.is_active or equipment.option_list.code not in ("equipos", "metodologias")):
         raise BusinessError("El equipo o metodología no es válido.")
     behavior = reason.behavior or {}
     disposal = bool(behavior.get("disposal"))

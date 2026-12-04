@@ -82,11 +82,11 @@ def test_evaluation_rejection_blocks_lot_and_api(world):
 
 def test_suggestions_consider_stock_and_open_orders(world, supplier):
     w = world
-    w.product.min_stock, w.product.max_stock, w.product.reorder_point = 4, 10, 5
+    w.product.min_stock, w.product.max_stock = 4, 10
     w.product.save()
     w.receive("L1", 3)
     s = purchasing.suggestions()
-    assert len(s) == 1 and s[0]["suggested_quantity"] == 7 and "punto de reposición" in s[0]["explanation"]
+    assert len(s) == 1 and s[0]["suggested_quantity"] == 7 and "stock mínimo" in s[0]["explanation"]
     order = purchasing.create_order(user=w.admin, supplier=supplier, items=[{"product": w.product, "quantity": 7}])
     assert purchasing.suggestions() == []  # lo pendiente de recibir cubre la necesidad
     purchasing.transition_order(order=order, user=w.admin, action="cancel")

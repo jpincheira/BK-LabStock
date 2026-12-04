@@ -1,5 +1,42 @@
 # Historial de cambios
 
+## 1.2.0 — 04-12-2026 (marcas, proveedores y catálogo de reactivos)
+
+**Nuevo**
+- **Abastecimiento → Marcas**: registro maestro de marcas (nombre único, descripción, sitio web, país,
+  observaciones) con sus proveedores. El menú queda: Proveedores, Marcas, Solicitudes, Órdenes y el resto.
+- Proveedores: **Marcas comercializadas** (columna, filtro y edición), ficha del proveedor con sus marcas
+  y reactivos. La relación proveedor–marca se edita desde el proveedor o desde la marca.
+- Reactivo: **marca** del registro maestro, **proveedores asociados** y un **proveedor preferente**. El
+  formulario filtra proveedores por marca (y marcas por proveedor), permite crear la marca o asociarla
+  al proveedor sin salir, y no guarda combinaciones incoherentes. Nuevo campo **Ubicación habitual**.
+- Listas configurables en Categorías y listas: **Temperaturas de almacenamiento** (8 iniciales, con
+  límites), **Equipos**, **Metodologías** y **Motivos de ingreso**. Todas las listas permiten agregar,
+  modificar, ordenar, buscar, desactivar, reactivar, ver registros asociados y eliminar solo sin uso.
+- Formulario del reactivo en cinco grupos; filtros múltiples y búsqueda por marca y proveedor.
+- Ingresos: **Motivo de ingreso** opcional. Consumos: equipo o metodología.
+- Informe **Catálogo de reactivos** con sus relaciones; el informe de stock bajo el mínimo y la
+  predicción muestran el proveedor preferente y su tiempo de entrega.
+- Importación de **Marcas**; proveedores con columna Marcas; productos con Marca, Proveedores,
+  Proveedor preferente, Temperatura, Equipos y Metodologías.
+- **Catálogo → Revisión de migración** y comando de análisis previo `analizar_migracion_catalogo`.
+
+**Retirado del reactivo** (sus valores quedan en el informe de migración)
+- Fabricante (texto), marca en texto, temperatura mínima y máxima, punto de reposición, tiempo de
+  reposición, criticidad y «equipos o metodología» en texto. La reposición usa el **stock mínimo** y el
+  tiempo de entrega del **proveedor preferente**; sin ese dato se muestra «No configurado» y no se
+  calcula fecha de pedido. La evaluación y liberación de lotes se mantiene («Requiere evaluación y
+  liberación de lote»).
+
+**Cambios que requieren acción**
+- Lea [22_MARCAS_PROVEEDORES_Y_MIGRACION.md](22_MARCAS_PROVEEDORES_Y_MIGRACION.md) antes de actualizar:
+  explica el análisis previo (sin modificar datos), los comandos exactos y la reversión.
+- Ejecute `update.sh` (o `update.ps1`): respalda y migra los datos en tres pasos atómicos. La versión
+  1.1.0 no puede abrir una base ya migrada: para volver atrás se restaura el respaldo previo.
+- Después de actualizar, resuelva los pendientes de **Catálogo → Revisión de migración** y revise los
+  campos personalizados, automatizaciones, informes o vistas que mencionaran los campos retirados (el
+  análisis previo los lista).
+
 ## 1.1.0 — 01-12-2026 (recepción por escaneo)
 
 **Nuevo**

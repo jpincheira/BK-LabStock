@@ -196,7 +196,7 @@ def _purchase_request(rule, action, obj, ctx, user):
     owner = rule.created_by or user
     if section is None or owner is None:
         return "sin sección o usuario para la solicitud"
-    qty = Decimal(str(action.get("quantity") or product.reorder_point or product.min_stock or 1))
+    qty = Decimal(str(action.get("quantity") or product.min_stock or 1))
     req = create_request(user=owner, section=section, items=[{"product": product, "quantity": max(qty, Decimal(1))}],
                          notes=f"Generada por la automatización «{rule.name}».")
     return f"solicitud {req.number}"
@@ -289,6 +289,6 @@ def _low_stock(rule):
     qs = Product.objects.filter(is_active=True).annotate(total=Sum("balances__quantity", filter=Q(balances__quantity__gt=0)))
     for p in qs:
         total = p.total or Decimal(0)
-        limit = Decimal(str(threshold)) if threshold not in (None, "") else (p.reorder_point or p.min_stock)
+        limit = Decimal(str(threshold)) if threshold not in (None, "") else p.min_stock
         if limit and total < limit:
             yield p, total

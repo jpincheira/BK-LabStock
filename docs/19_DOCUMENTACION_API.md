@@ -30,7 +30,11 @@ pantalla. Cada uso actualiza «último uso».
 | Método y ruta | Permiso | Uso |
 |---|---|---|
 | `GET /api/public-info/` | ninguno | Nombre, versión, estado del asistente |
-| `GET /api/products/` | `products.view` | Catálogo (filtros `search`, `category`, `is_active`) |
+| `GET /api/products/` | `products.view` | Catálogo. Filtros (varios valores separados por coma): `search`, `brand`, `suppliers`, `preferred_supplier`, `category` (incluye subcategorías), `subcategory`, `sections`, `storage_temperature`, `equipment`, `methodologies`, `is_active`. Escritura: `brand`, `suppliers` (lista), `preferred_supplier`, `storage_temperature`, `equipment` y `methodologies` (listas de ids), `default_location` |
+| `GET/POST /api/brands/` | lectura: autenticado; escritura: `suppliers.manage` | Marcas (`search`, `suppliers`); `suppliers` en escritura; `GET /api/brands/{id}/usage/` lista sus registros asociados; eliminar solo sin asociaciones |
+| `GET/POST /api/suppliers/` | `suppliers.view` / `suppliers.manage` | Proveedores (`search`, `brands`); `brands` en escritura; `POST /api/suppliers/{id}/add-brand/` con `{"brand": id}` |
+| `GET/POST /api/option-items/` | `catalogs.manage` para escribir | Opciones de listas (`option_list__code=temperaturas_almacenamiento`, `equipos`, `metodologias`, `motivos_ingreso`…); acciones `usage`, `reorder` (`{"ids": [...]}`) y `move` (`{"to": "metodologias"}`) |
+| `GET /api/catalog-migration/` | `products.manage` | Informe de migración 1.2.0 (`pending=true`); `PATCH` marca revisado; `summary`, `export` |
 | `GET /api/stock/` | `inventory.view` | Existencias por lote y ubicación |
 | `GET /api/lots/` | `inventory.view` | Lotes, estados de calidad y vencimientos |
 | `GET /api/movements/` | `movements.view` | Libro de movimientos |

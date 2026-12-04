@@ -111,7 +111,7 @@ Una automatización es **evento → condición → acciones**.
 | Eventos | |
 |---|---|
 | Inmediatos | creación de un producto, recepción de un lote, registro de un consumo, cambio de un campo personalizado, cambio de estado de calidad de un lote, aprobación o rechazo, creación o cambio de estado de un registro de módulo, fin de una sesión de consumo |
-| Programados (revisión cada hora) | diario, semanal, stock bajo un umbral (o el punto de reposición de cada producto), proximidad de vencimiento |
+| Programados (revisión cada hora) | diario, semanal, stock bajo un umbral (o el stock mínimo de cada producto), proximidad de vencimiento |
 
 **Acciones:** notificar en el sistema, enviar correo (con un informe adjunto si se desea), crear una
 solicitud de compra, crear una tarea, cambiar el estado de un registro de módulo, asignar un campo y
@@ -146,7 +146,7 @@ dos usuarios pueden ver resultados distintos del mismo informe.
 ## 11.7 Tableros
 
 Operación → **Mis tableros** → *Nuevo tablero*. Widgets: indicador (un número), gráfico de barras o
-de línea, tabla, texto, lotes próximos a vencer, stock bajo el punto de reposición, notificaciones,
+de línea, tabla, texto, lotes próximos a vencer, stock bajo el mínimo, notificaciones,
 tareas y aprobaciones pendientes. Los indicadores y gráficos usan las mismas fuentes del diseñador de
 informes. Cada usuario crea tableros personales; con `custom.design` pueden compartirse con todos o con
 algunos roles. Un tablero puede marcarse como predeterminado.
