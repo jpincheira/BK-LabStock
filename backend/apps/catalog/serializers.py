@@ -314,6 +314,9 @@ class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
             ProductSupplier.objects.filter(product=product, is_preferred=True).exclude(supplier=pref).update(is_preferred=False)
             if pref is not None:
                 ProductSupplier.objects.filter(product=product, supplier=pref).update(is_preferred=True)
+        links = ProductSupplier.objects.filter(product=product)
+        if suppliers is not None and len(links) == 1 and not links[0].is_preferred:
+            links.update(is_preferred=True)  # un único proveedor es el preferente
         for field in ("equipment", "methodologies"):
             if rel.get(field) is not None:
                 getattr(product, field).set(rel[field])

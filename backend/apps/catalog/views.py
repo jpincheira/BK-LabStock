@@ -67,7 +67,7 @@ class BrandViewSet(DependencyAwareMixin, NoDeleteModelViewSet):
     entity_label = "La marca"
 
     def get_queryset(self):
-        return Brand.objects.prefetch_related("suppliers").annotate(product_count=Count("products", distinct=True))
+        return Brand.objects.prefetch_related("suppliers").annotate(product_count=Count("products", distinct=True)).order_by("name")
 
 
 class SupplierFilter(django_filters.FilterSet):
@@ -85,7 +85,7 @@ class SupplierViewSet(NoDeleteModelViewSet):
     search_fields = ["legal_name", "trade_name", "tax_id", "brands__name"]
 
     def get_queryset(self):
-        return Supplier.objects.prefetch_related("brands").annotate(product_count=Count("products", distinct=True))
+        return Supplier.objects.prefetch_related("brands").annotate(product_count=Count("products", distinct=True)).order_by("legal_name")
 
     @action(detail=True, methods=["post"], url_path="add-brand")
     def add_brand(self, request, pk=None):
