@@ -29,6 +29,8 @@ import Login from "./pages/Login";
 import Lots from "./pages/Lots";
 import Movements from "./pages/Movements";
 import Products from "./pages/Products";
+import Brands from "./pages/Brands";
+import MigrationReview from "./pages/MigrationReview";
 import { PurchaseOrders, PurchaseRequests } from "./pages/Purchasing";
 import Quotations from "./pages/Quotations";
 import Quality from "./pages/Quality";
@@ -50,7 +52,7 @@ const PAGES: Record<string, React.ComponentType> = {
   "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": PurchaseRequests, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,
   "/estadisticas": Stats, "/informes": Reports, "/importar": ImportPage, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
   "/personalizacion": Personalization, "/historial-configuracion": ConfigHistory, "/tareas": Tasks, "/tableros": Dashboards,
-  "/disenar-informes": ReportBuilder, "/formatos-codigos": BarcodeFormats,
+  "/disenar-informes": ReportBuilder, "/formatos-codigos": BarcodeFormats, "/marcas": Brands, "/revision-migracion": MigrationReview,
 };
 
 export default function App() {

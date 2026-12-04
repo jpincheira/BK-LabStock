@@ -37,7 +37,7 @@ export const LINE_STATES: Record<string, { badge: string; label: string; row: st
 };
 export const LineState = ({ state }: { state: string }) => <StateBadge state={LINE_STATES[state]?.badge ?? "inactive"} label={LINE_STATES[state]?.label ?? state} />;
 
-const COLUMNS: [string, string][] = [["no", "N.º"], ["product", "Producto"], ["manufacturer", "Fabricante"], ["reference", "Referencia"], ["gtin", "GTIN"], ["lot", "Lote"], ["mfg", "Fabricación"], ["expiry", "Vencimiento"], ["serial", "N.º de serie"], ["qty", "Cantidad"], ["unit", "Unidad"], ["location", "Ubicación"], ["state", "Validación"], ["actions", "Acciones"]];
+const COLUMNS: [string, string][] = [["no", "N.º"], ["product", "Producto"], ["manufacturer", "Marca"], ["reference", "Referencia"], ["gtin", "GTIN"], ["lot", "Lote"], ["mfg", "Fabricación"], ["expiry", "Vencimiento"], ["serial", "N.º de serie"], ["qty", "Cantidad"], ["unit", "Unidad"], ["location", "Ubicación"], ["state", "Validación"], ["actions", "Acciones"]];
 const showable = (s: string) => s.replace(/\x1d/g, "⟨GS⟩");
 
 type Feedback = { kind: "ok" | "warning" | "error"; text: string; action?: { label: string; run: () => void } };
@@ -208,7 +208,7 @@ export default function Reception() {
           {l.product_code_internal && <div className="font-mono text-xs text-slate-500">{l.product_code_internal}{l.packaging && ` · ${l.packaging}`}</div>}
           {(l.messages ?? []).filter((m: any) => m.level !== "info").slice(0, 2).map((m: any, i: number) => <div key={i} className={`text-xs ${m.level === "error" ? "text-red-700 dark:text-red-300" : m.level === "review" ? "text-blue-700 dark:text-blue-300" : "text-amber-700 dark:text-amber-300"}`}>{m.text}</div>)}
         </div>);
-      case "manufacturer": return l.manufacturer || "—";
+      case "manufacturer": return l.brand || "—";
       case "reference": return l.catalog_number || l.reference || "—";
       case "gtin": return <span className="font-mono text-xs">{l.gtin || "—"}</span>;
       case "lot": return l.lot_number || <span className="text-slate-400">—</span>;
@@ -352,6 +352,7 @@ function IconBtn({ label, onClick, children, danger }: { label: string; onClick:
 function Header({ draft, editable, onSaved }: { draft: any; editable: boolean; onSaved: (d: any) => void }) {
   const sections = useOptions("sections", { is_active: true });
   const suppliers = useOptions("suppliers", { is_active: true });
+  const entryReasons = useOptions("option-items", { option_list__code: "motivos_ingreso" });
   const locations = useOptions("locations", { is_active: true, section: draft.section ?? "" }, !!draft.section);
   const orders = useQuery({ queryKey: ["purchase-orders", "receivable"], queryFn: () => api<any[]>("/purchase-orders/receivable/").catch(() => []) });
   const [v, setV] = useState<any>(draft);
@@ -394,6 +395,11 @@ function Header({ draft, editable, onSaved }: { draft: any; editable: boolean; o
           <Field label="Proveedor">
             <select className="input" name="supplier" disabled={!editable || !!draft.purchase_order} value={v.supplier ?? ""} onChange={(e) => save({ supplier: e.target.value ? Number(e.target.value) : null })}>
               <option value="">— Sin proveedor —</option>{suppliers.map((x: any) => <option key={x.id} value={x.id}>{x.trade_name || x.legal_name}</option>)}
+            </select>
+          </Field>
+          <Field label="Motivo de ingreso">
+            <select className="input" name="reason" disabled={!editable} value={v.reason ?? ""} onChange={(e) => save({ reason: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">— Sin indicar —</option>{entryReasons.filter((x: any) => x.is_active || x.id === v.reason).map((x: any) => <option key={x.id} value={x.id}>{x.label}</option>)}
             </select>
           </Field>
           <Field label="Orden de compra">
@@ -593,7 +599,7 @@ function UnknownDialog({ draft, line, canAssociate, onClose, onSaved }: { draft:
   const it = line.interpretation ?? {};
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase();
-    return s ? products.filter((p: any) => `${p.internal_code} ${p.name} ${p.catalog_number ?? ""} ${p.manufacturer ?? ""}`.toLowerCase().includes(s)) : products;
+    return s ? products.filter((p: any) => `${p.internal_code} ${p.name} ${p.catalog_number ?? ""} ${p.brand_name ?? ""}`.toLowerCase().includes(s)) : products;
   }, [products, search]);
   const run = async (path: string, body?: any) => {
     setError("");

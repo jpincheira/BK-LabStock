@@ -112,6 +112,93 @@ await page.getByText("Reactivo de prueba E2E").waitFor();
 check("Producto creado y visible en el catálogo", true);
 await shot("03-catalogo");
 
+// 4b. Marcas, proveedores y catálogo integrados (versión 1.2.0)
+const pick = async (name, label) => {
+  await page.click(`button[name="${name}"]`);
+  await page.fill('input[aria-label="Buscar opción"]', label);
+  await page.getByRole("listbox").getByRole("option", { name: label, exact: false }).first().click();
+  if (await page.locator('input[aria-label="Buscar opción"]').count()) await page.keyboard.press("Escape");
+};
+await page.click('a[href="/marcas"]');
+await page.getByRole("heading", { name: "Marcas" }).waitFor();
+await page.getByRole("button", { name: "Nueva marca" }).click();
+await page.fill('input[name="name"]', "Illumina");
+await page.fill('input[name="country"]', "Estados Unidos");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByText("Cambios guardados.").waitFor();
+await page.getByRole("button", { name: "Nueva marca" }).click();
+await page.fill('input[name="name"]', "  ILLUMINA ");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByText(/Ya existe la marca/).waitFor();
+check("Marcas: se crea una marca y se rechaza el duplicado (mayúsculas y espacios)", true);
+await page.getByRole("button", { name: "Cancelar" }).click();
+await page.click('a[href="/proveedores"]');
+await page.getByRole("heading", { name: "Proveedores" }).waitFor();
+await page.locator("tbody tr", { hasText: "Proveedor Demo Diagnóstica SpA" }).getByRole("button", { name: "Editar" }).click();
+await pick("brands", "Illumina");
+await page.click('button[name="brands"]');
+await page.fill('input[aria-label="Buscar opción"]', "QIAGEN");
+await page.getByRole("button", { name: /Crear la marca «QIAGEN»/ }).click();
+await page.getByText(/Marca «QIAGEN» creada/).waitFor();
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByText("Cambios guardados.").waitFor();
+await page.locator("tbody tr", { hasText: "Insumos Demo Ltda." }).getByRole("button", { name: "Editar" }).click();
+await pick("brands", "QIAGEN");
+await Promise.all([
+  page.waitForResponse((r) => /\/api\/suppliers\/\d+\/$/.test(r.url()) && r.request().method() !== "GET"),
+  page.getByRole("button", { name: "Guardar" }).click(),
+]);
+const supRow = await page.locator("tbody tr", { hasText: "Proveedor Demo Diagnóstica SpA" }).innerText();
+check("Proveedores: varias marcas por proveedor (columna «Marcas comercializadas»)", supRow.includes("Illumina") && supRow.includes("QIAGEN"), supRow);
+const qiagen = (await (await page.request.get(`${BASE}/api/brands/?search=QIAGEN`)).json()).results[0];
+check("Una misma marca con varios proveedores", qiagen.supplier_names.length === 2, JSON.stringify(qiagen.supplier_names));
+await shot("03b-proveedores-marcas");
+
+await page.click('a[href="/listas"]');
+await page.getByRole("heading", { name: "Equipos", exact: true }).waitFor();
+const equiposSection = page.locator("section", { has: page.getByRole("heading", { name: "Equipos", exact: true }) });
+await equiposSection.getByRole("button", { name: "Agregar equipo" }).click();
+await page.fill('input[name="label"]', "NovaSeq 6000");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByText("NovaSeq 6000").waitFor();
+check("Categorías y listas: agregar un equipo", true);
+await shot("03c-listas");
+
+await page.click('a[href="/productos"]');
+await page.getByRole("heading", { name: "Catálogo de reactivos" }).waitFor();
+await page.getByRole("button", { name: "Nuevo producto" }).click();
+check("Formulario: sin Fabricante, Criticidad, temperaturas mínima/máxima, punto ni tiempo de reposición",
+  (await page.locator('[name="manufacturer"], [name="criticality"], [name="temp_min"], [name="temp_max"], [name="reorder_point"], [name="lead_time_days"]').count()) === 0);
+await page.fill('input[name="internal_code"]', "E2E-NGS");
+await page.fill('input[name="name"]', "Kit de secuenciación E2E");
+await page.selectOption('select[name="unit"]', { label: "Kit" });
+await pick("brand", "Illumina");
+await page.click('button[name="suppliers"]');
+const supOptions = await page.getByRole("listbox").getByRole("option").allInnerTexts();
+check("Marca primero: solo se ofrecen los proveedores que la comercializan", supOptions.length === 1 && supOptions[0].includes("DemoDiag"), JSON.stringify(supOptions));
+await page.getByRole("listbox").getByRole("option").first().click();
+if (await page.locator('input[aria-label="Buscar opción"]').count()) await page.keyboard.press("Escape");
+const prefHint = await page.locator("label", { has: page.locator('button[name="preferred_supplier"]') }).last().innerText();
+check("Proveedor preferente y tiempo de reposición del proveedor", prefHint.includes("DemoDiag") && prefHint.includes("15 días"), prefHint);
+await pick("storage_temperature", "2 a 8");
+await pick("equipment", "NovaSeq 6000");
+await pick("equipment", "MiSeq");
+await pick("methodologies", "Secuenciación NGS");
+await page.getByRole("button", { name: "Guardar" }).click();
+await page.getByText("Cambios guardados.").waitFor();
+const ngs = (await (await page.request.get(`${BASE}/api/products/?search=E2E-NGS`)).json()).results[0];
+check("Reactivo con marca, proveedor preferente, temperatura, 2 equipos y metodología",
+  ngs.brand_name === "Illumina" && ngs.supplier_details[0].is_preferred && ngs.storage_temperature_label === "2 a 8 °C" && ngs.equipment_labels.length === 2 && ngs.methodology_labels.length === 1, JSON.stringify(ngs));
+await page.getByRole("button", { name: "Nuevo producto" }).click();
+await pick("suppliers", "InsuDemo");
+await page.click('button[name="brand"]');
+const brandOptions = await page.getByRole("listbox").getByRole("option").allInnerTexts();
+check("Proveedor primero: solo se ofrecen sus marcas", brandOptions.some((b) => b.includes("QIAGEN")) && !brandOptions.some((b) => b.includes("Illumina")), JSON.stringify(brandOptions));
+await page.keyboard.press("Escape");
+check("Escape cierra la lista sin cerrar el formulario", await page.getByRole("button", { name: "Cancelar" }).isVisible());
+await page.getByRole("button", { name: "Cancelar" }).click();
+await shot("03d-catalogo-relaciones");
+
 // 5. Ingreso por escaneo de códigos de barras (borrador → revisión → confirmación)
 const iso = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString("sv-SE");
 const yymmddIn = (days) => { const x = new Date(Date.now() + days * 864e5); return String(x.getFullYear()).slice(2) + String(x.getMonth() + 1).padStart(2, "0") + String(x.getDate()).padStart(2, "0"); };
@@ -411,6 +498,7 @@ await page.fill('textarea[name="obtained_results"]', "Ct 24,1 (nuevo) / 24,3 (re
 await page.fill('textarea[name="conclusion"]', "Cumple criterios de aceptación");
 await page.getByRole("button", { name: "Enviar a revisión" }).click();
 await page.getByText("Evaluación enviada a revisión.").waitFor();
+await page.locator("tbody tr", { hasText: "Pendiente de revisión" }).first().waitFor();
 await page.locator("tbody tr").first().locator("button.font-mono").click();
 await shot("18-evaluacion-lote");
 await page.getByRole("button", { name: "Aprobar y liberar lote" }).click();

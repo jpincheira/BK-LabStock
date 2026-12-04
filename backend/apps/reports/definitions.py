@@ -125,7 +125,7 @@ def below_min(user, params):
     for p in products:
         total = stock.get(p.id) or Decimal(0)
         if total < p.min_stock:
-            supplier = p.preferred_supplier()
+            supplier = p.get_preferred_supplier()
             lead = supplier.lead_time_days if supplier else None
             rows.append([p.internal_code, p.name, str(p.category or ""), total, p.min_stock, p.min_stock - total,
                          p.unit.name, str(supplier) if supplier else "", f"{lead} días" if lead is not None else "No configurado"])
@@ -146,7 +146,7 @@ def catalog(user, params):
     rows = []
     for p in products:
         links = list(p.productsupplier_set.all())
-        pref = p.preferred_supplier()
+        pref = p.get_preferred_supplier()
         lead = pref.lead_time_days if pref else None
         cat, sub = (p.category.parent, p.category) if p.category_id and p.category.parent_id else (p.category, None)
         rows.append([p.internal_code, p.name, p.catalog_number, str(cat or ""), str(sub or ""),

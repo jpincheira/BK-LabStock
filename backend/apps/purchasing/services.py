@@ -40,7 +40,7 @@ def suggestions():
         if available + pending >= threshold:
             continue
         target = product.max_stock if product.max_stock else threshold * 2
-        supplier = product.preferred_supplier()
+        supplier = product.get_preferred_supplier()
         lead = supplier.lead_time_days if supplier is not None else None
         out.append({
             "product": product.id, "internal_code": product.internal_code, "name": product.name,

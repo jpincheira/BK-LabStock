@@ -108,7 +108,7 @@ export default function Receipts() {
       {detail && (
         <Modal title={`Ingreso ${detail.number}`} onClose={() => { setDetail(null); setTrace(null); }} wide>
           <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
-            {[["Fecha", fmtDate(detail.received_at)], ["Sección", detail.section_name], ["Proveedor", detail.supplier_name ?? "—"], ["Documento", detail.document_number || "—"], ["Orden de compra", detail.purchase_order_number || "—"],
+            {[["Fecha", fmtDate(detail.received_at)], ["Sección", detail.section_name], ["Proveedor", detail.supplier_name ?? "—"], ["Motivo", detail.reason_label ?? "—"], ["Documento", detail.document_number || "—"], ["Orden de compra", detail.purchase_order_number || "—"],
               ["Temperatura", detail.reception_temperature ? `${detail.reception_temperature} °C` : "—"], ["Embalaje", detail.packaging_ok ? "Íntegro" : "Con daños"], ["Recibió", detail.received_by_name], ["Discrepancias", detail.discrepancies || "—"]]
               .map(([k, v]) => <div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd>{v}</dd></div>)}
           </dl>

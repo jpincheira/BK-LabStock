@@ -7,13 +7,14 @@ import { useFilters, useList, useOptions } from "../hooks";
 import { Button, Column, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, useToast } from "../ui";
 import { CustomFilters, customColumns, customFieldDef, filterKeysFor, useCustomFields, useTerm } from "../custom";
 import { ColumnChooser, SavedViews, useColumnPrefs } from "../custom/views";
+import { Opt, SearchSelect } from "./SearchSelect";
 
 export interface FieldDef {
   name: string;
   label: string;
-  type?: "text" | "number" | "textarea" | "select" | "multiselect" | "checkbox" | "date" | "password" | "email" | "color" | "custom";
+  type?: "text" | "number" | "textarea" | "select" | "multiselect" | "combo" | "multicombo" | "checkbox" | "date" | "password" | "email" | "color" | "custom";
   /** Para type "custom": editor propio del valor. */
-  render?: (value: any, onChange: (v: any) => void, values: Record<string, any>) => ReactNode;
+  render?: (value: any, onChange: (v: any) => void, values: Record<string, any>, setMany: (patch: Record<string, any>) => void) => ReactNode;
   required?: boolean;
   hint?: string;
   options?: { value: string; label: string }[];
@@ -26,29 +27,37 @@ export interface FieldDef {
   /** Solo se muestra al crear (p. ej. códigos que no deben cambiar). */
   createOnly?: boolean;
   full?: boolean;
+  /** Parámetros de la consulta de opciones (p. ej. la lista de Categorías y listas). */
+  params?: Record<string, any>;
+  placeholder?: string;
+  /** Se envía con el formulario pero no se dibuja (lo edita otro campo, p. ej. un bloque personalizado). */
+  hidden?: boolean;
 }
 
-function RemoteOptions({ f, children }: { f: FieldDef; children: (opts: { value: string; label: string }[]) => ReactNode }) {
-  const rows = useOptions(f.resource!, {}, !!f.resource);
-  const opts = f.resource
-    ? rows.filter((o: any) => o.is_active !== false).map((o: any) => ({ value: String(o.id), label: f.optionLabel ? f.optionLabel(o) : o.name ?? o.label ?? String(o.id) }))
+function RemoteOptions({ f, current, children }: { f: FieldDef; current?: any; children: (opts: Opt[]) => ReactNode }) {
+  const rows = useOptions(f.resource!, f.params ?? {}, !!f.resource);
+  const keep = new Set((Array.isArray(current) ? current : current ? [current] : []).map(String));
+  // Solo opciones activas para asignaciones nuevas; las inactivas ya asignadas se conservan y se muestran como tales.
+  const opts: Opt[] = f.resource
+    ? rows.filter((o: any) => o.is_active !== false || keep.has(String(o.id))).map((o: any) => ({
+      value: String(o.id), label: (f.optionLabel ? f.optionLabel(o) : o.name ?? o.label ?? String(o.id)) + (o.is_active === false ? " (inactivo)" : ""), muted: o.is_active === false }))
     : f.options ?? [];
   return <>{children(opts)}</>;
 }
 
 export function FormFields({ fields, values, onChange, editing }: { fields: FieldDef[]; values: Record<string, any>; onChange: (name: string, value: any) => void; editing?: boolean }) {
   const groups: string[] = [];
-  for (const f of fields) if (!groups.includes(f.group ?? "")) groups.push(f.group ?? "");
+  for (const f of fields) if (!f.hidden && !groups.includes(f.group ?? "")) groups.push(f.group ?? "");
   return (
     <div className="space-y-5">
       {groups.map((g) => (
         <fieldset key={g}>
           {g && <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{g}</legend>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {fields.filter((f) => (f.group ?? "") === g && !(f.createOnly && editing)).map((f) => {
+            {fields.filter((f) => (f.group ?? "") === g && !f.hidden && !(f.createOnly && editing)).map((f) => {
               const v = values[f.name];
               const common = { required: f.required, name: f.name };
-              const wide = f.full || f.type === "textarea" || f.type === "multiselect" || f.type === "custom";
+              const wide = f.full || f.type === "textarea" || f.type === "multiselect" || f.type === "multicombo" || f.type === "custom";
               if (f.type === "checkbox")
                 return (
                   <label key={f.name} className="flex items-center gap-2 self-end py-2 text-sm">
@@ -58,7 +67,13 @@ export function FormFields({ fields, values, onChange, editing }: { fields: Fiel
                 );
               return (
                 <Field key={f.name} label={f.label} required={f.required} hint={f.hint} className={wide ? "sm:col-span-2" : ""}>
-                  {f.type === "custom" ? f.render!(v, (val) => onChange(f.name, val), values) : f.type === "textarea" ? (
+                  {f.type === "custom" ? f.render!(v, (val) => onChange(f.name, val), values, (patch) => Object.entries(patch).forEach(([k, val]) => onChange(k, val))) : f.type === "combo" || f.type === "multicombo" ? (
+                    <RemoteOptions f={f} current={v}>{(opts) => (
+                      <SearchSelect name={f.name} ariaLabel={f.label} options={opts} multiple={f.type === "multicombo"} placeholder={f.placeholder}
+                        value={f.type === "multicombo" ? (v ?? []).map(String) : v != null && v !== "" ? String(v) : null}
+                        onChange={(val) => onChange(f.name, val)} />
+                    )}</RemoteOptions>
+                  ) : f.type === "textarea" ? (
                     <textarea {...common} className="input" rows={2} value={v ?? ""} onChange={(e) => onChange(f.name, e.target.value)} />
                   ) : f.type === "select" ? (
                     <RemoteOptions f={f}>{(opts) => (
@@ -104,8 +119,8 @@ export function cleanValues(fields: FieldDef[], values: Record<string, any>, edi
     let v = values[f.name];
     if (f.type === "password" && !v) continue;
     if (f.type === "custom" && v === undefined) continue;
-    if (["number", "date", "select"].includes(f.type ?? "") && (v === "" || v === undefined)) v = null;
-    if (f.type === "multiselect") v = v ?? [];
+    if (["number", "date", "select", "combo"].includes(f.type ?? "") && (v === "" || v === undefined)) v = null;
+    if (f.type === "multiselect" || f.type === "multicombo") v = v ?? [];
     if (v === undefined) v = f.type === "checkbox" ? false : "";
     out[f.name] = v;
   }
@@ -151,7 +166,7 @@ export function CrudPage<T extends { id: number }>({ title, subtitle, resource, 
 
   const open = (row?: T) => {
     const init: Record<string, any> = {};
-    for (const f of fields) init[f.name] = row ? (row as any)[f.name] : f.default ?? (f.type === "checkbox" ? false : f.type === "multiselect" ? [] : "");
+    for (const f of fields) init[f.name] = row ? (row as any)[f.name] : f.default ?? (f.type === "checkbox" ? false : f.type === "multiselect" || f.type === "multicombo" ? [] : "");
     if (row) init.id = row.id;
     setValues(init);
     setError("");

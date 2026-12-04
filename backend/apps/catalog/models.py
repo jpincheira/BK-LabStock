@@ -161,7 +161,13 @@ class Product(models.Model):
     def __str__(self):
         return f"{self.internal_code} · {self.name}"
 
+    @property
     def preferred_supplier(self):
+        """Proveedor marcado como preferente (sin suponer uno); lo usa la auditoría de cambios."""
+        link = self.productsupplier_set.filter(is_preferred=True).select_related("supplier").first()
+        return link.supplier if link else None
+
+    def get_preferred_supplier(self):
         """Proveedor preferente; si el reactivo tiene un solo proveedor, ese."""
         links = list(self.productsupplier_set.select_related("supplier"))
         pref = next((link.supplier for link in links if link.is_preferred), None)
@@ -170,7 +176,7 @@ class Product(models.Model):
     def replenishment_lead_time(self, supplier=None):
         """Tiempo de reposición: el tiempo habitual de entrega del proveedor de la compra o del preferente.
         None = no configurado (no se asume un valor)."""
-        supplier = supplier or self.preferred_supplier()
+        supplier = supplier or self.get_preferred_supplier()
         return supplier.lead_time_days if supplier is not None else None
 
     def temperature_limits(self):

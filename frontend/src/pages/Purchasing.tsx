@@ -57,8 +57,8 @@ function NewRequest({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     <Modal title="Nueva solicitud de compra" onClose={onClose} wide>
       <form onSubmit={submit} className="space-y-3">
         <Field label="Sección solicitante" required><select name="section" className="input" required value={section} onChange={(e) => setSection(e.target.value)}><option value="">— Seleccione —</option>{sections.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-        <Button variant="secondary" onClick={suggest}><Lightbulb size={16} />Sugerir por punto de reposición</Button>
-        {hints && (hints.length ? <ul className="rounded-md bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{hints.map((h) => <li key={h.product}><b>{h.name}:</b> {h.explanation}</li>)}</ul> : <p className="text-sm text-slate-500">Ningún producto está bajo su punto de reposición.</p>)}
+        <Button variant="secondary" onClick={suggest}><Lightbulb size={16} />Sugerir por stock mínimo</Button>
+        {hints && (hints.length ? <ul className="rounded-md bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{hints.map((h) => <li key={h.product}><b>{h.name}:</b> {h.explanation}</li>)}</ul> : <p className="text-sm text-slate-500">Ningún producto está bajo su stock mínimo.</p>)}
         <Lines lines={lines} setLines={setLines} products={products} />
         <Field label="Observaciones"><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         <ErrorNote>{error}</ErrorNote>

@@ -191,7 +191,7 @@ def check_brand_suppliers(brand, suppliers):
 
 class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
     custom_entity = "product"
-    category_name = serializers.CharField(source="category.__str__", read_only=True, default=None)
+    category_name = serializers.SerializerMethodField()
     unit_name = serializers.CharField(source="unit.name", read_only=True)
     stock_total = serializers.DecimalField(max_digits=16, decimal_places=3, read_only=True, default=None)
     brand = serializers.PrimaryKeyRelatedField(queryset=Brand.objects.all(), required=False, allow_null=True)
@@ -207,7 +207,7 @@ class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
     methodologies = serializers.ManyRelatedField(child_relation=OptionField("metodologias"), required=False)
     equipment_labels = serializers.SerializerMethodField()
     methodology_labels = serializers.SerializerMethodField()
-    default_location_name = serializers.CharField(source="default_location.__str__", read_only=True, default=None)
+    default_location_name = serializers.SerializerMethodField()
     conversions = ProductUnitSerializer(many=True, required=False)
 
     class Meta:
@@ -219,6 +219,12 @@ class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
         if cache is None:
             cache = obj._links_cache = list(obj.productsupplier_set.all())
         return cache
+
+    def get_category_name(self, obj):
+        return str(obj.category) if obj.category_id else None
+
+    def get_default_location_name(self, obj):
+        return str(obj.default_location) if obj.default_location_id else None
 
     def get_supplier_details(self, obj):
         return [{"id": link.supplier_id, "name": supplier_name(link.supplier), "is_active": link.supplier.is_active,

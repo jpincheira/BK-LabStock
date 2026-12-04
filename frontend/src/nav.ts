@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string }
 
@@ -25,16 +25,18 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/disenar-informes", label: "Diseñador de informes", icon: PencilRuler, perm: "custom.design" },
   ] },
   { group: "Abastecimiento", items: [
+    { to: "/proveedores", label: "Proveedores", icon: Truck, perm: "suppliers.view" },
+    { to: "/marcas", label: "Marcas", icon: BadgeCheck, perm: "suppliers.view" },
     { to: "/solicitudes", label: "Solicitudes de compra", icon: ClipboardList, perm: "purchasing.view" },
     { to: "/ordenes", label: "Órdenes de compra", icon: ShoppingCart, perm: "purchasing.view" },
     { to: "/cotizaciones", label: "Cotizaciones", icon: Scale, perm: "purchasing.view+products.view_prices" },
-    { to: "/proveedores", label: "Proveedores", icon: Truck, perm: "suppliers.view" },
   ] },
   { group: "Catálogo", items: [
     { to: "/productos", label: "Catálogo de reactivos", icon: FlaskConical, perm: "products.view" },
     { to: "/ubicaciones", label: "Ubicaciones", icon: MapPin, perm: "inventory.view" },
     { to: "/secciones", label: "Secciones", icon: Building2, perm: "sections.manage" },
     { to: "/listas", label: "Categorías y listas", icon: Tags, perm: "catalogs.manage" },
+    { to: "/revision-migracion", label: "Revisión de migración", icon: ClipboardCheck, perm: "products.manage" },
   ] },
   { group: "Administración", items: [
     { to: "/usuarios", label: "Usuarios y permisos", icon: Users, perm: "users.view" },
@@ -68,7 +70,9 @@ export const CONTEXT_HELP: Record<string, string> = {
   "/informes": "12_MANUAL_USUARIO#1215-exportar-informes",
   "/solicitudes": "12_MANUAL_USUARIO#1213-generar-solicitudes-de-compra",
   "/ordenes": "12_MANUAL_USUARIO#1213-generar-solicitudes-de-compra",
-  "/proveedores": "07_CONFIGURACION_INVENTARIO#74-proveedores",
+  "/proveedores": "07_CONFIGURACION_INVENTARIO#74-proveedores-y-marcas",
+  "/marcas": "07_CONFIGURACION_INVENTARIO#74-proveedores-y-marcas",
+  "/revision-migracion": "22_MARCAS_PROVEEDORES_Y_MIGRACION#225-revisión-de-la-migración",
   "/productos": "07_CONFIGURACION_INVENTARIO#75-productos",
   "/ubicaciones": "07_CONFIGURACION_INVENTARIO#72-ubicaciones",
   "/secciones": "07_CONFIGURACION_INVENTARIO#71-secciones",

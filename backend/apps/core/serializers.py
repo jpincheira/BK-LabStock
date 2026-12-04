@@ -38,6 +38,8 @@ class OptionItemSerializer(serializers.ModelSerializer):
         model = OptionItem
         fields = ["id", "option_list", "list_code", "code", "label", "color", "position", "is_default", "is_active",
                   "behavior"]
+        # La unicidad (lista, código) se comprueba en validate(): el código es opcional y se genera.
+        validators = []
 
     def validate(self, attrs):
         from decimal import Decimal, InvalidOperation
@@ -63,6 +65,12 @@ class OptionItemSerializer(serializers.ModelSerializer):
             attrs["code"] = code
         elif "code" in attrs and not attrs["code"]:
             attrs.pop("code")
+        elif attrs.get("code"):
+            clash = OptionItem.objects.filter(option_list=option_list, code=attrs["code"])
+            if self.instance is not None:
+                clash = clash.exclude(pk=self.instance.pk)
+            if clash.exists():
+                raise serializers.ValidationError({"code": "Ya existe una opción con ese código en esta lista."})
         if self.instance is None and "position" not in attrs and option_list is not None:
             attrs["position"] = OptionItem.objects.filter(option_list=option_list).count()
         if option_list is not None and option_list.code == "temperaturas_almacenamiento" and "behavior" in attrs:
