@@ -44,6 +44,7 @@ def main():
     with open(out, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
+    out.chmod(0o644)
     Path(str(out) + ".sha256").write_text(f"{h.hexdigest()}  {out.name}\n")
     print(f"{out} ({out.stat().st_size // (1 << 20)} MB) sha256={h.hexdigest()}")
 

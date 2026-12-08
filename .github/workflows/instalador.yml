@@ -19,6 +19,7 @@ jobs:
   pruebas:
     name: Pruebas (backend + motor)
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17-alpine
@@ -51,6 +52,7 @@ jobs:
     name: Linux (paquetes + pruebas reales en Ubuntu 24.04)
     needs: pruebas
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -88,6 +90,9 @@ jobs:
         run: |
           V=${{ steps.v.outputs.version }}
           sudo python tools/build_offline.py --version $V --out dist/BK-LabStock-Offline-v$V-x86_64.tar
+      - name: Permisos de los archivos generados como root
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" installer/dist && chmod -R a+r installer/dist
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -105,6 +110,7 @@ jobs:
     name: Windows (Setup.exe + prueba de humo)
     needs: pruebas
     runs-on: windows-2022
+    timeout-minutes: 60
     env:
       WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
       WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
@@ -144,6 +150,7 @@ jobs:
           & $signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
             "installer\dist\BK-LabStock-Setup-v$env:VERSION-Windows-x64.exe"
       - name: Prueba de humo (instalación silenciosa, detección, desinstalación)
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $setup = "installer\dist\BK-LabStock-Setup-v$env:VERSION-Windows-x64.exe"

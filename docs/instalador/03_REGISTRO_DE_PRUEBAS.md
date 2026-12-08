@@ -8,7 +8,7 @@ No se declara compatibilidad con ningún sistema que no se haya comprobado.
 | Plataforma | Estado |
 |---|---|
 | **Ubuntu 24.04 x86-64** | **Comprobado.** 20 de 20 escenarios reales exitosos con el motor empaquetado instalado desde el `.deb`, más las pruebas manuales de la tabla «Otras pruebas ejecutadas». |
-| Windows 11 Pro x64 | **No comprobado en un equipo real.** El `Setup.exe` se construye y se somete a una prueba de humo en GitHub Actions (instalación silenciosa, arranque del Manager, detección, desinstalación). La instalación completa con WSL2 y Docker Desktop está **pendiente**. |
+| Windows 11 Pro x64 | **No comprobado en un equipo real.** En GitHub Actions (Windows Server 2022) el `Setup.exe` se compila, se instala en silencio, el motor ejecuta la detección real y el Manager abre (ver «GitHub Actions»). La instalación completa con WSL2 y Docker Desktop está **pendiente**. |
 | Windows 10 22H2 | Pendiente. |
 | Windows ARM64 | No se publica. |
 | Fedora / RHEL (`.rpm`) | Paquete construido y contenido verificado con `rpm -qpl/-qpR`; **no instalado** en esas distribuciones. |
@@ -38,8 +38,8 @@ No se declara compatibilidad con ningún sistema que no se haya comprobado.
    **sin modificarlos**, pero sobre imágenes base locales sustitutas de `python:3.13-slim` y
    `node:22-alpine` (con el certificado del proxy y las herramientas `pg_dump`/`pg_restore` de
    PostgreSQL 17 copiadas desde la imagen oficial `postgres:17`). La construcción con las imágenes base
-   oficiales se comprueba en GitHub Actions (trabajo «linux»); **hasta que ese flujo se ejecute, esa
-   parte está pendiente**.
+   oficiales **sí se comprobó en GitHub Actions** (ver más abajo): allí el instalador construyó las
+   imágenes desde cero y los escenarios pasaron.
 3. **Acceso desde otro computador.** La comprobación «Acceso por red» se hizo contra la IP de la interfaz
    de red del propio equipo (192.0.2.2), no desde un segundo computador físico. Pendiente en una red real.
 4. **Interfaz gráfica.** El asistente y el Manager se ejecutaron con la plataforma Qt `offscreen` (sin
@@ -85,6 +85,29 @@ Ejecutados: **20** · Exitosos: **20** · Fallidos: **0** · Omitidos: **0**
 | 5a | Interrumpida | El demonio de Docker del entorno de pruebas (iniciado a mano, sin systemd) se detuvo durante T03; los escenarios siguientes fallaron por «failed to connect to the docker API». Es un problema del entorno, no del instalador: se relanzó dockerd y se repitió la corrida completa. |
 | 5 (final) | 20/20 | Tras reconstruir el `.deb` con la corrección. |
 
+## GitHub Actions (ejecución real del flujo `instalador.yml`)
+
+Primera ejecución sobre la rama `feature/instalador` (08-12-2026, ejecución 48131949739):
+
+| Trabajo | Resultado | Detalle |
+|---|---|---|
+| Pruebas (backend + motor) | **Exitoso** | Suite completa del backend con PostgreSQL 17 y cliente `pg_dump` 17 (sin las 3 fallas de entorno locales) y 20 pruebas unitarias del motor. |
+| Linux — Ubuntu 24.04 (runner de GitHub) | **Pruebas exitosas**: 20 ejecutadas, 19 exitosas, 0 fallidas, 1 omitida (T15) | PyInstaller, `.deb`, `.rpm` y `.sh` construidos; `.deb` instalado; el motor empaquetado **construyó las imágenes con los Dockerfile y bases oficiales** y pasó los escenarios; se generó el paquete sin conexión. El paso final de subir los artefactos falló por permisos de un archivo creado como root (corregido en el flujo). |
+| Windows — Windows Server 2022 (runner de GitHub) | **Parcial** | PyInstaller y `Setup.exe` (Inno Setup) construidos; instalación silenciosa en `C:\BKLab\BK-LabStock` correcta; `bk-labstock-engine.exe detect` ejecutó la detección real (SO, RAM, disco, virtualización, WSL, Docker, puertos); el Manager abrió y siguió en ejecución. La desinstalación silenciosa quedó esperando una confirmación en pantalla (corregido: en modo silencioso ya no pregunta). |
+
+**Fallas reales encontradas gracias a la ejecución en Windows y corregidas:**
+
+1. Los textos con acentos que el motor enviaba a la interfaz salían en la codificación de la consola de
+   Windows (cp1252) y se habrían visto dañados en el asistente. Ahora los eventos se envían solo en ASCII
+   (acentos escapados) y los parámetros se leen siempre en UTF-8.
+2. La detección de WSL daba por buena la versión 2 aunque `wsl --status` informaba «Default Version: 1» y
+   faltaba el kernel. Ahora se interpreta la línea de versión y la ausencia del kernel.
+3. Windows Server se clasificaba como compatible; Docker Desktop no lo admite. Ahora se informa como
+   «No compatible» con la alternativa (Windows 10/11 o Linux).
+4. El desinstalador en modo silencioso esperaba una confirmación.
+
+Estas cuatro correcciones se vuelven a comprobar en la siguiente ejecución del flujo.
+
 ## Otras pruebas ejecutadas
 
 | Prueba | Resultado | Detalle |
@@ -114,7 +137,6 @@ Ejecutados: **20** · Exitosos: **20** · Fallidos: **0** · Omitidos: **0**
 | Reglas de firewall (ufw / firewalld / Firewall de Windows) | No había firewall activo en el entorno. |
 | Ventana de autenticación de polkit en un escritorio real | Sin escritorio. |
 | Actualización en línea desde GitHub Releases | Aún no existe un Release publicado; la actualización se probó con un paquete local (T13/T14), que usa el mismo código salvo la descarga y la verificación de `SHA256SUMS.txt`. |
-| Construcción de imágenes con las bases oficiales | Se verificará en GitHub Actions. |
 | `.rpm` en Fedora/RHEL; macOS; ARM64 | Fuera del alcance de esta versión. |
 
 ## Cómo repetir las pruebas
@@ -127,4 +149,4 @@ python3 -m pytest installer/tests/test_engine_unit.py
 ```
 
 El script elimina al terminar todo lo que creó (proyectos `bklabstock-*`, carpetas de prueba y el
-contenedor «otra-app»). **No lo ejecute en un equipo con una instalación de producción.**
+contenedor «otra-app»; use `--keep` para conservarlas). **No lo ejecute en un equipo con una instalación de producción.**

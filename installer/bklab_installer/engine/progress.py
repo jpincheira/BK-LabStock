@@ -56,7 +56,9 @@ class Progress:
 
 
 def json_sink(event):
-    sys.stdout.write(json.dumps(event, ensure_ascii=False, default=str) + "\n")
+    # Solo ASCII (los acentos van como \uXXXX): así la interfaz lee bien los eventos aunque la consola de
+    # Windows use otra codificación (cp1252/cp850).
+    sys.stdout.write(json.dumps(event, ensure_ascii=True, default=str) + "\n")
     sys.stdout.flush()
 
 

@@ -60,6 +60,12 @@ Filename: "{app}\manager\bk-labstock-manager.exe"; Description: "Abrir el asiste
 [Code]
 function InitializeUninstall(): Boolean;
 begin
+  // En modo silencioso (/VERYSILENT) no se puede preguntar: se continúa (los datos nunca se eliminan aquí).
+  if UninstallSilent then
+  begin
+    Result := True;
+    exit;
+  end;
   Result := MsgBox('Se quitará BK-LabStock Manager de este equipo.' + #13#10#13#10 +
     'Las instancias de BK-LabStock, sus datos y respaldos NO se eliminan. Si desea quitarlas, ' +
     'cancele y use primero «Desinstalar» dentro de BK-LabStock Manager.' + #13#10#13#10 +

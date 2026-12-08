@@ -272,9 +272,16 @@ def configure(inst, params, sink):
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    # Salida legible en UTF-8 también en Windows (la consola usa cp1252/cp850 por defecto).
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     params = {}
     if args.stdin:
-        raw = sys.stdin.read()
+        # Los parámetros llegan siempre en UTF-8 (nombres con acentos, contraseñas), sin depender de la consola.
+        raw = sys.stdin.buffer.read().decode("utf-8-sig")
         params = json.loads(raw) if raw.strip() else {}
     sink = json_sink if args.json else _human_sink
     try:

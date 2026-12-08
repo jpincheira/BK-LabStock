@@ -276,8 +276,11 @@ def wsl_status():
     if not IS_WINDOWS:
         return None
     rc, out = proc.run(["wsl.exe", "--status"], check=False, timeout=30)
-    text = out.replace("\x00", "")
-    return {"installed": rc == 0, "default_v2": "2" in text, "text": text.strip()[-500:]}
+    text = out.replace("\x00", "")  # wsl.exe escribe en UTF-16
+    m = re.search(r"ersi[^:\n]*:\s*(\d)", text)  # «Default Version: 2» / «Versión predeterminada: 2»
+    kernel_missing = "kernel file is not found" in text or "no se encuentra" in text.lower()
+    return {"installed": rc == 0 and not kernel_missing, "default_v2": (m.group(1) == "2") if m else False,
+            "text": text.strip()[-500:]}
 
 
 def existing_installations():
@@ -319,7 +322,11 @@ def classify(r):
     # Sistema operativo
     if IS_WINDOWS:
         build = osi.get("build") or 0
-        if build >= 22000:
+        if "server" in (osi.get("edition") or osi.get("name") or "").lower():
+            reqs.append(_req("os", "Sistema operativo", INCOMPATIBLE,
+                             f"{osi['name']}: Docker Desktop no es compatible con Windows Server. Use Windows 10/11 "
+                             "o un servidor Linux (Ubuntu 24.04)."))
+        elif build >= 22000:
             reqs.append(_req("os", "Sistema operativo", AVAILABLE, f"{osi['name']} (compilación {build})."))
         elif build >= 19045:
             reqs.append(_req("os", "Sistema operativo", AVAILABLE,

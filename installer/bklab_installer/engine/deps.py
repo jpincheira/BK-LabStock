@@ -252,6 +252,9 @@ def ensure(progress, *, accept_docker_license=False):
         if not w.get("installed"):
             install_wsl(progress)
             installed.append("WSL2")
+        elif not w.get("default_v2"):
+            progress.line("Configurando WSL para usar la versión 2…")
+            proc.run(["wsl.exe", "--set-default-version", "2"], check=False, timeout=120)
         if not d["installed"]:
             install_docker_desktop(progress, accept_docker_license)
             installed.append("Docker Desktop")

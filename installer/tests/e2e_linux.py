@@ -160,6 +160,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="resultados-e2e.json")
     ap.add_argument("--only", default="")
+    ap.add_argument("--keep", action="store_true", help="no eliminar las instancias de prueba al terminar")
     ap.add_argument("--engine", default="", help="probar el motor empaquetado en lugar del código fuente")
     args = ap.parse_args()
     if args.engine:
@@ -523,6 +524,11 @@ def main():
                                          ensure_ascii=False))
     print(json.dumps(summary, ensure_ascii=False))
     sh("docker rm -f otra-app; docker volume rm otra-app-datos", check=False)
+    if not args.keep:
+        cleanup_all()
+        for image in sh("docker images --format '{{.Repository}}:{{.Tag}}'", check=False).split():
+            if image.startswith(("bk-labstock-backend:", "bk-labstock-web:")) and not image.endswith(f":{BASE}"):
+                sh(f"docker rmi {image}", check=False)
     return 0 if summary["fallidas"] == 0 else 1
 
 
