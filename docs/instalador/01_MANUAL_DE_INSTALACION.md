@@ -94,8 +94,16 @@ firewall: no es necesario.
    de usuario (se necesitan permisos de administrador).
 2. El programa de instalación copia **BK-LabStock Manager** en `C:\BKLab\BK-LabStock` y, al terminar,
    abre el asistente (sección 5).
-3. Si falta WSL2, el asistente lo instala y le pide **autorización para reiniciar**. Después del reinicio
-   e inicio de sesión, el asistente se abre solo y **continúa donde quedó** (no repite lo ya hecho).
+3. Si falta WSL2, el asistente activa los componentes de Windows necesarios («Plataforma de máquina
+   virtual» y «Subsistema de Windows para Linux») y le pide **reiniciar** (puede hacerlo desde el mismo
+   aviso). Después del reinicio, al iniciar sesión el asistente se abre solo, **conserva las opciones que
+   ya eligió** y le pide únicamente volver a escribir la contraseña del administrador (por seguridad no se
+   guarda en disco). Pulse «Siguiente» hasta «Instalar»: instalará el paquete de WSL2 y continuará. Si el
+   asistente no se abre solo, ábralo desde el menú Inicio: retomará igual. El reinicio se pide **una sola
+   vez**; si WSL2 sigue sin funcionar después, se muestra el error real con los pasos manuales.
+
+   ![Reanudación tras el reinicio](capturas/23_reanudacion_tras_reinicio.png)
+
 4. Si falta Docker Desktop, el asistente muestra el aviso de licencia; al aceptarlo lo descarga, verifica
    su firma y lo instala. Docker Desktop puede tardar varios minutos en iniciar la primera vez.
 

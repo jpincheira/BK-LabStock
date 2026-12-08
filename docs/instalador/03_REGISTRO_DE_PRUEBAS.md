@@ -117,6 +117,24 @@ Primera ejecución sobre la rama `feature/instalador` (08-12-2026, ejecución 48
 Esto **no** equivale a una instalación completa en Windows: en el runner no se instaló WSL2 ni Docker
 Desktop, ni se levantó BK-LabStock. Esa prueba sigue pendiente (ver «Pruebas pendientes»).
 
+## Primera prueba en un equipo real con Windows 11 (08-12-2026)
+
+Informada por el usuario con captura de pantalla. **Resultado: fallida** en el paso «Instalación de
+dependencias»: el asistente pedía reiniciar para activar WSL2 y, tras reiniciar, empezaba desde el
+principio y volvía a pedir lo mismo (bucle).
+
+| Causa encontrada | Corrección |
+|---|---|
+| Las opciones del asistente no se guardaban: al reabrirse con `--resume` comenzaba en blanco. | Al pedir el reinicio se guardan las opciones (sin contraseñas ni frases de cifrado) y el asistente las recupera y continúa en la etapa 8 pidiendo solo la contraseña. Probado con la interfaz real (captura 23) y con pruebas unitarias. |
+| `wsl --install --no-distribution` respondió que WSL no estaba instalado y el instalador igualmente lo dio por instalado; tras el reinicio WSL seguía ausente. | WSL2 se instala en dos fases comprobables: activar los componentes de Windows con DISM (un reinicio) y, después, instalar o actualizar el paquete con `wsl --update`. La detección exige el componente activo y un `wsl --status` sano. |
+| Nada impedía pedir reinicio indefinidamente. | Se registra en qué arranque se pidió; si ya se reinició y WSL2 sigue sin funcionar se muestra BKL-112 con el detalle real y los pasos manuales. |
+| La salida de `wsl.exe` (UTF-16) aparecía ilegible en el registro técnico. | Se decodifica según el contenido (UTF-16, UTF-8 o página OEM). |
+| La reanudación dependía de `RunOnce`, que no eleva permisos. | Tarea programada al iniciar sesión con privilegios máximos, que se elimina al reanudar. |
+
+**Estado: corregido en el código y cubierto por 7 pruebas unitarias nuevas que simulan Windows; pendiente
+de confirmar en el mismo equipo real.** La lógica de DISM y de `wsl --update` no se pudo ejecutar en un
+Windows real desde el entorno de desarrollo.
+
 ## Otras pruebas ejecutadas
 
 | Prueba | Resultado | Detalle |
@@ -128,7 +146,7 @@ Desktop, ni se levantó BK-LabStock. Esa prueba sigue pendiente (ver «Pruebas p
 | Paquete `.deb` | Exitosa | `apt install ./…deb` instala dependencias, Manager, motor, acceso en el menú, ícono y política de polkit; el Manager abre; `dpkg -r` no toca instancias ni datos. |
 | Instalador `.sh` | Exitosa | Instala en `/opt/bk-labstock`; una copia con 1 byte alterado se rechaza («el instalador está dañado (SHA-256 no coincide)»). |
 | Paquete `.rpm` | Parcial | Construido; metadatos, dependencias y lista de archivos verificados. No instalado en Fedora/RHEL. |
-| Pruebas unitarias del motor | 20/20 | `installer/tests/test_engine_unit.py` (filtrado de secretos, validación de rutas e identificadores, `.env`, cifrado de respaldos, normalización, catálogo de errores documentado). |
+| Pruebas unitarias del motor | 27/27 | `installer/tests/test_engine_unit.py` (filtrado de secretos, validación de rutas e identificadores, `.env`, cifrado de respaldos, normalización, catálogo de errores documentado). |
 | Pruebas del backend | 221 ejecutadas, 218 exitosas | Incluye las 10 nuevas de mantenimiento (`test_maintenance.py`, todas exitosas). Las 3 fallas son de respaldo de la aplicación y se deben al entorno: el `pg_dump` del equipo era más antiguo que el servidor PostgreSQL 17. En GitHub Actions se instala el cliente 17. |
 
 ## Pruebas pendientes

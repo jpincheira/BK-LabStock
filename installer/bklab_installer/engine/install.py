@@ -102,6 +102,43 @@ def preflight(cfg, progress):
     return report
 
 
+def _pending_path():
+    from .paths import registry_dir
+
+    return registry_dir() / "instalacion-pendiente.json"
+
+
+def save_pending(cfg):
+    """Guarda las opciones elegidas (sin contraseñas ni frases de cifrado) para continuar la instalación
+    después de un reinicio sin volver a preguntarlas."""
+    data = json.loads(json.dumps(cfg, default=str))
+    (data.get("admin") or {}).pop("password", None)
+    (data.get("backups") or {}).pop("passphrase", None)
+    data.pop("discard_orphan_data", None)
+    try:
+        from .instance import write_json
+
+        write_json(_pending_path(), data)
+    except OSError as exc:
+        log.warn(f"No se pudieron guardar las opciones para reanudar: {exc}")
+
+
+def load_pending():
+    try:
+        data = json.loads(_pending_path().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) and data.get("instance_id") else None
+    except (OSError, ValueError):
+        return None
+
+
+def clear_pending():
+    try:
+        _pending_path().unlink()
+    except OSError:
+        pass
+    deps.clear_reboot_marker()
+
+
 def install(cfg, sink=None, *, resume=False):
     cfg = normalize(cfg)
     version = cfg.get("version") or _payload_version()
@@ -212,11 +249,14 @@ def install(cfg, sink=None, *, resume=False):
         inst.data.update(status="installed", installed_at=inst.data.get("installed_at") or now_iso())
         inst.save()
         journal.end("done")
+        clear_pending()
         out = {"instance": inst.id, "urls": inst.urls(), "version": version, "checks": result["checks"]}
         progress.finish(True, out)
         return out
     except EngineError as exc:
         log.error(f"{exc.code} {exc.message}\n{exc.detail}")
+        if exc.code == "BKL-113":
+            save_pending(cfg)  # el asistente continuará con estas opciones después del reinicio
         if inst.data:
             inst.data["status"] = "reboot_pending" if exc.code == "BKL-113" else "failed"
             inst.data["last_error"] = exc.as_dict()

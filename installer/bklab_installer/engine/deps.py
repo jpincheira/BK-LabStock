@@ -164,27 +164,107 @@ def _ps(script, **kw):
     return proc.powershell(script, **kw)
 
 
+RESUME_TASK = "BK-LabStock - Continuar instalacion"
+
+
 def register_resume():
-    """Vuelve a abrir el asistente al iniciar sesión después del reinicio (RunOnce)."""
+    """Vuelve a abrir el asistente al iniciar sesión después del reinicio, ya con permisos de administrador
+    (tarea programada «al iniciar sesión» con privilegios máximos; se elimina sola al reanudar)."""
     exe = manager_executable()
-    if not exe:
+    if not exe or not IS_WINDOWS:
         return
-    _ps(f"New-ItemProperty -Path 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce' "
-        f"-Name 'BKLabStockResume' -Value '\"{exe}\" --resume' -PropertyType String -Force | Out-Null", check=False)
+    rc, out = proc.run(["schtasks.exe", "/Create", "/TN", RESUME_TASK, "/TR", f'"{exe}" --resume', "/SC", "ONLOGON",
+                        "/RL", "HIGHEST", "/F"], check=False, timeout=60)
+    if rc != 0:
+        log.warn(f"No se pudo programar la reanudación automática: {out.strip()[-300:]}")
+
+
+def clear_resume():
+    if IS_WINDOWS:
+        proc.run(["schtasks.exe", "/Delete", "/TN", RESUME_TASK, "/F"], check=False, timeout=60)
+        _ps("Remove-ItemProperty -Path 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce' "
+            "-Name 'BKLabStockResume' -ErrorAction SilentlyContinue", check=False, timeout=60)
+
+
+def _reboot_marker():
+    from .paths import registry_dir
+
+    return registry_dir() / "reinicio-solicitado.txt"
+
+
+def _ask_reboot(message, tag="wsl"):
+    """Pide reiniciar y deja constancia del arranque en que se pidió, para no pedirlo en bucle."""
+    try:
+        m = _reboot_marker()
+        m.parent.mkdir(parents=True, exist_ok=True)
+        m.write_text(f"{tag}:{system.boot_id()}", encoding="utf-8")
+    except OSError:
+        pass
+    register_resume()
+    raise RebootRequired(message)
+
+
+def _rebooted_since_request(tag="wsl"):
+    """True si ya se pidió reiniciar por este motivo y el equipo efectivamente se reinició después."""
+    try:
+        saved_tag, _, boot = _reboot_marker().read_text(encoding="utf-8").strip().partition(":")
+        return saved_tag == tag and int(boot) != system.boot_id()
+    except (OSError, ValueError):
+        return False
+
+
+def clear_reboot_marker():
+    try:
+        _reboot_marker().unlink()
+    except OSError:
+        pass
+
+
+WSL_MANUAL = ("Abra «Terminal (Administrador)» o «PowerShell (Administrador)», ejecute  wsl --install --no-distribution  "
+              "y luego  wsl --update , reinicie el equipo y vuelva a abrir el instalador (continuará con sus opciones). "
+              "Si el equipo no tiene acceso a Microsoft Store, use  wsl --update --web-download . "
+              "Compruebe también que la virtualización esté activa en la BIOS/UEFI.")
 
 
 def install_wsl(progress):
-    progress.line("Instalando WSL2 (componente de Windows)…")
-    rc, out = proc.run(["wsl.exe", "--install", "--no-distribution"], check=False, on_line=progress.line, timeout=1800)
-    text = out.replace("\x00", "").lower()
-    if rc not in (0, 1) and "already" not in text and "ya está" not in text:
-        raise EngineError("BKL-112", "No se pudo instalar WSL2.", component="WSL2", detail=out,
-                          solution="Compruebe que la virtualización esté activa en la BIOS/UEFI y reintente.")
-    proc.run(["wsl.exe", "--set-default-version", "2"], check=False, timeout=120)
-    status = system.wsl_status() or {}
-    if not status.get("installed") or "restart" in text or "reinici" in text:
-        register_resume()
-        raise RebootRequired("WSL2 quedó instalado y Windows necesita reiniciar para activarlo.")
+    """WSL2 en dos fases:
+    1) activar los componentes de Windows con DISM (requiere reiniciar una sola vez);
+    2) después del reinicio, instalar o actualizar el paquete de WSL (kernel) y dejar la versión 2 por defecto.
+    Si después de reiniciar WSL sigue sin funcionar, se informa el error real: no se vuelve a pedir reinicio."""
+    st = system.wsl_status() or {}
+    feats = st.get("features") or {}
+    log.info(f"WSL: componentes={feats} · código={st.get('status_code')} · {st.get('text', '')[-300:]}")
+    if st.get("reboot_pending"):
+        _ask_reboot("Los componentes de Windows para WSL2 ya están activados y Windows necesita reiniciar.")
+    missing = [f for f in system.WSL_FEATURES if feats and feats.get(f) != "Enabled"]
+    if missing:
+        for feature in missing:
+            progress.line(f"Activando el componente de Windows «{feature}»…")
+            rc, out = proc.run(["dism.exe", "/Online", "/Enable-Feature", f"/FeatureName:{feature}", "/All",
+                                "/NoRestart"], check=False, on_line=progress.line, timeout=1800)
+            if rc not in (0, 3010):
+                raise EngineError("BKL-112", f"No se pudo activar el componente de Windows «{feature}» (código {rc}).",
+                                  component="WSL2", detail=out, solution=WSL_MANUAL)
+        _ask_reboot("Se activaron los componentes de Windows para WSL2 y es necesario reiniciar el equipo.")
+    # Componentes activos (o no se pudo leer su estado): instalar o actualizar el paquete de WSL.
+    outputs = []
+    for args in (["--update", "--web-download"], ["--update"], ["--install", "--no-distribution"]):
+        progress.line("Ejecutando: wsl " + " ".join(args))
+        rc, text = system.run_wsl(args, timeout=1800)
+        outputs.append(f"$ wsl {' '.join(args)}  (código {rc})\n{text}")
+        for line in text.splitlines():
+            progress.line(line)
+        system.run_wsl(["--set-default-version", "2"], timeout=120)
+        st = system.wsl_status() or {}
+        if st.get("installed"):
+            progress.line("WSL2 está listo.")
+            return
+    detail = "\n\n".join(outputs) + f"\n\n$ wsl --status (código {st.get('status_code')})\n{st.get('text', '')}"
+    if st.get("reboot_pending") or not _rebooted_since_request("wsl"):
+        _ask_reboot("WSL2 quedó instalado y Windows necesita reiniciar para activarlo.")
+    raise EngineError("BKL-112", "WSL2 sigue sin funcionar después de reiniciar el equipo.", component="WSL2",
+                      cause="Windows no completó la instalación de WSL2 (vea el detalle técnico).",
+                      detail=detail, solution=WSL_MANUAL)
 
 
 def _verify_authenticode(path):
@@ -227,8 +307,10 @@ def start_docker_desktop(progress, wait=True):
         try:
             wait_docker(progress, 420)
         except EngineError:
-            register_resume()
-            raise RebootRequired("Docker Desktop quedó instalado pero requiere cerrar sesión o reiniciar para usarse.")
+            if _rebooted_since_request("docker"):
+                raise  # ya se reinició por esto: se informa el error real en lugar de pedir otro reinicio
+            _ask_reboot("Docker Desktop quedó instalado pero requiere cerrar sesión o reiniciar para usarse.",
+                        tag="docker")
 
 
 # --------------------------------------------------------------------------- orquestación
@@ -254,7 +336,7 @@ def ensure(progress, *, accept_docker_license=False):
             installed.append("WSL2")
         elif not w.get("default_v2"):
             progress.line("Configurando WSL para usar la versión 2…")
-            proc.run(["wsl.exe", "--set-default-version", "2"], check=False, timeout=120)
+            system.run_wsl(["--set-default-version", "2"], timeout=120)
         if not d["installed"]:
             install_docker_desktop(progress, accept_docker_license)
             installed.append("Docker Desktop")

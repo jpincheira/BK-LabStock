@@ -84,3 +84,117 @@ def test_error_catalog_documented():
     doc = (Path(__file__).resolve().parents[2] / "docs" / "instalador" / "02_MANUAL_TECNICO.md").read_text()
     for code in CATALOG:
         assert f"| {code} |" in doc, code
+
+
+# --------------------------------------------------------------------------- WSL2 y reanudación tras reinicio
+class _Progress:
+    def __init__(self):
+        self.lines = []
+
+    def line(self, text):
+        self.lines.append(text)
+
+
+def test_decode_console_utf16_and_utf8():
+    from bklab_installer.engine import proc
+
+    assert proc.decode_console("Versión predeterminada: 2\r\n".encode("utf-16-le")) == "Versión predeterminada: 2\r\n"
+    assert proc.decode_console("mínimo".encode("utf-8")) == "mínimo"
+    assert proc.decode_console(b"") == ""
+
+
+def _fake_wsl(monkeypatch, *, features, status_rc, status_text):
+    from bklab_installer.engine import system
+
+    monkeypatch.setattr(system, "IS_WINDOWS", True)
+    monkeypatch.setattr(system, "wsl_features", lambda: dict(features))
+    monkeypatch.setattr(system, "run_wsl", lambda args, timeout=0: (status_rc, status_text))
+    return system
+
+
+def test_wsl_status_not_installed_message_is_not_ready(monkeypatch):
+    system = _fake_wsl(monkeypatch, features={"VirtualMachinePlatform": "Disabled"}, status_rc=0,
+                       status_text="El Subsistema de Windows para Linux no está instalado. Para instalarlo, ejecute "
+                                   "\"wsl.exe --install\".\nPara obtener más información, visite https://aka.ms/wslinstall")
+    st = system.wsl_status()
+    assert st["installed"] is False and st["reboot_pending"] is False
+
+
+def test_wsl_status_pending_and_ready(monkeypatch):
+    system = _fake_wsl(monkeypatch, features={"VirtualMachinePlatform": "EnablePending"}, status_rc=0,
+                       status_text="Versión predeterminada: 2")
+    assert system.wsl_status()["reboot_pending"] is True and system.wsl_status()["installed"] is False
+    system = _fake_wsl(monkeypatch, features={"VirtualMachinePlatform": "Enabled",
+                                              "Microsoft-Windows-Subsystem-Linux": "Enabled"},
+                       status_rc=0, status_text="Versión predeterminada: 2")
+    st = system.wsl_status()
+    assert st["installed"] is True and st["default_v2"] is True
+
+
+def _deps_env(monkeypatch, tmp_path, states):
+    """Simula Windows: `states` es la lista de respuestas sucesivas de wsl_status()."""
+    from bklab_installer.engine import deps, system
+
+    calls = {"dism": [], "wsl": [], "resume": 0}
+    seq = iter(states)
+    last = {}
+
+    def status():
+        nonlocal last
+        last = next(seq, last)
+        return last
+
+    monkeypatch.setattr(deps, "IS_WINDOWS", True)
+    monkeypatch.setattr(system, "wsl_status", status)
+    monkeypatch.setattr(system, "run_wsl", lambda args, timeout=0: (calls["wsl"].append(args) or (0, "ok")))
+    monkeypatch.setattr(deps.proc, "run", lambda cmd, **kw: (calls["dism"].append(cmd) or (3010, "")))
+    monkeypatch.setattr(deps, "register_resume", lambda: calls.__setitem__("resume", calls["resume"] + 1))
+    monkeypatch.setattr(deps, "_reboot_marker", lambda: tmp_path / "reinicio.txt")
+    return deps, system, calls
+
+
+def test_install_wsl_enables_features_then_asks_reboot_once(monkeypatch, tmp_path):
+    off = {"installed": False, "features": {"VirtualMachinePlatform": "Disabled",
+                                            "Microsoft-Windows-Subsystem-Linux": "Disabled"}}
+    deps, system, calls = _deps_env(monkeypatch, tmp_path, [off])
+    with pytest.raises(deps.RebootRequired):
+        deps.install_wsl(_Progress())
+    assert [c[3] for c in calls["dism"]] == ["/FeatureName:VirtualMachinePlatform",
+                                             "/FeatureName:Microsoft-Windows-Subsystem-Linux"]
+    assert calls["resume"] == 1 and calls["wsl"] == []
+
+
+def test_install_wsl_after_reboot_installs_package_without_new_reboot(monkeypatch, tmp_path):
+    on = {"VirtualMachinePlatform": "Enabled", "Microsoft-Windows-Subsystem-Linux": "Enabled"}
+    deps, system, calls = _deps_env(monkeypatch, tmp_path, [{"installed": False, "features": on},
+                                                           {"installed": True, "features": on}])
+    deps.install_wsl(_Progress())  # no lanza: no pide otro reinicio
+    assert calls["dism"] == [] and calls["wsl"][0] == ["--update", "--web-download"] and calls["resume"] == 0
+
+
+def test_install_wsl_never_loops_after_reboot(monkeypatch, tmp_path):
+    on = {"VirtualMachinePlatform": "Enabled", "Microsoft-Windows-Subsystem-Linux": "Enabled"}
+    bad = {"installed": False, "features": on, "status_code": 1, "text": "no instalado"}
+    deps, system, calls = _deps_env(monkeypatch, tmp_path, [bad])
+    monkeypatch.setattr(system, "boot_id", lambda: 100)
+    with pytest.raises(deps.RebootRequired):  # primera vez: se pide reiniciar
+        deps.install_wsl(_Progress())
+    monkeypatch.setattr(system, "boot_id", lambda: 200)  # el equipo se reinició
+    with pytest.raises(EngineError) as exc:
+        deps.install_wsl(_Progress())
+    assert exc.value.code == "BKL-112" and "wsl --update" in exc.value.solution
+
+
+def test_pending_install_keeps_options_without_secrets(monkeypatch, tmp_path):
+    from bklab_installer.engine import install
+
+    monkeypatch.setattr(install, "_pending_path", lambda: tmp_path / "pendiente.json")
+    cfg = {"instance_id": "produccion", "lab": {"lab_name": "Laboratorio Clínico"},
+           "admin": {"username": "jefatura", "password": "Secreta-123456"},
+           "backups": {"enabled": True, "passphrase": "frase-muy-larga-secreta"}}
+    install.save_pending(cfg)
+    text = (tmp_path / "pendiente.json").read_text(encoding="utf-8")
+    assert "Secreta-123456" not in text and "frase-muy-larga-secreta" not in text
+    got = install.load_pending()
+    assert got["lab"]["lab_name"] == "Laboratorio Clínico" and got["admin"] == {"username": "jefatura"}
+    assert cfg["admin"]["password"] == "Secreta-123456"  # no altera la configuración en uso

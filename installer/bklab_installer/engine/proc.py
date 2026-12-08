@@ -23,6 +23,26 @@ def check_cancel():
         raise Cancelled()
 
 
+def decode_console(raw):
+    """Texto de un programa de consola. En Windows puede venir en UTF-16 (wsl.exe), UTF-8 o en la página
+    de códigos OEM (dism, schtasks); se detecta por el contenido."""
+    if not raw:
+        return ""
+    if raw.count(b"\x00") > len(raw) // 4:
+        return raw.decode("utf-16-le", errors="replace").lstrip("\ufeff")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        if sys.platform == "win32":
+            try:
+                import ctypes
+
+                return raw.decode(f"cp{ctypes.windll.kernel32.GetOEMCP()}", errors="replace")
+            except (LookupError, OSError, AttributeError):
+                pass
+        return raw.decode("utf-8", errors="replace")
+
+
 def _creationflags():
     if sys.platform == "win32":
         return 0x08000000  # CREATE_NO_WINDOW: sin ventanas de consola emergentes
@@ -61,7 +81,7 @@ def run(cmd, *, cwd=None, env=None, input=None, timeout=None, check=True, on_lin
 
     def reader():
         for raw in iter(proc.stdout.readline, b""):
-            line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            line = decode_console(raw).rstrip("\r\n")
             lines.append(line)
             log.debug("  " + log.redact(line))
             if on_line:

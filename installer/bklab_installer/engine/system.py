@@ -272,15 +272,68 @@ def docker_status():
     return d
 
 
+WSL_FEATURES = ("VirtualMachinePlatform", "Microsoft-Windows-Subsystem-Linux")
+
+
+def run_wsl(args, timeout=120):
+    """Ejecuta wsl.exe y devuelve (código, texto legible). wsl.exe escribe en UTF-16."""
+    import subprocess
+
+    try:
+        p = subprocess.run(["wsl.exe", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, timeout=timeout, creationflags=proc._creationflags(),
+                           env={**os.environ, "WSL_UTF8": "1"})
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 127, str(exc)
+    text = "\n".join(l.strip() for l in proc.decode_console(p.stdout).replace("\x00", "").splitlines() if l.strip())
+    return p.returncode, text
+
+
+def wsl_features():
+    """Estado de los componentes de Windows que usa WSL2: Enabled, Disabled, EnablePending… ({} si no se pudo leer)."""
+    if not IS_WINDOWS:
+        return {}
+    script = ("foreach($f in '" + "','".join(WSL_FEATURES) + "'){ "
+              "$s=(Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction SilentlyContinue).State; \"$f=$s\" }")
+    rc, out = proc.powershell(script, check=False, timeout=180)
+    feats = {}
+    for line in out.splitlines():
+        name, sep, state = line.strip().partition("=")
+        if sep and name in WSL_FEATURES and state:
+            feats[name] = state
+    return feats
+
+
 def wsl_status():
+    """WSL2 se considera listo solo si el componente «Plataforma de máquina virtual» está activo y
+    «wsl --status» responde sin pedir instalación ni kernel."""
     if not IS_WINDOWS:
         return None
-    rc, out = proc.run(["wsl.exe", "--status"], check=False, timeout=30)
-    text = out.replace("\x00", "")  # wsl.exe escribe en UTF-16
+    feats = wsl_features()
+    rc, text = run_wsl(["--status"], timeout=60)
+    low = text.lower()
     m = re.search(r"ersi[^:\n]*:\s*(\d)", text)  # «Default Version: 2» / «Versión predeterminada: 2»
-    kernel_missing = "kernel file is not found" in text or "no se encuentra" in text.lower()
-    return {"installed": rc == 0 and not kernel_missing, "default_v2": (m.group(1) == "2") if m else False,
-            "text": text.strip()[-500:]}
+    kernel_missing = "kernel file is not found" in low or "archivo de kernel" in low
+    not_installed = "aka.ms/wslinstall" in low or "wsl.exe --install" in low or "wsl --install" in low
+    pending = any("Pending" in v for v in feats.values())
+    vmp = feats.get("VirtualMachinePlatform")
+    installed = rc == 0 and not kernel_missing and not not_installed and not pending and vmp in (None, "Enabled")
+    return {"installed": installed, "default_v2": (m.group(1) == "2") if m else False, "features": feats,
+            "reboot_pending": pending, "kernel_missing": kernel_missing, "status_code": rc, "text": text[-600:]}
+
+
+def boot_id():
+    """Identifica el arranque actual del equipo (para saber si ya se reinició después de pedirlo)."""
+    import time
+
+    try:
+        if IS_WINDOWS:
+            up = ctypes.windll.kernel32.GetTickCount64() / 1000
+        else:
+            up = float(Path("/proc/uptime").read_text().split()[0])
+    except (OSError, AttributeError, ValueError):
+        return 0
+    return int((time.time() - up) // 120)
 
 
 def existing_installations():
@@ -377,7 +430,10 @@ def classify(r):
     reqs.append(_req("virt", "Virtualización", vstate, vdetail))
     if IS_WINDOWS:
         w = r["wsl"] or {}
-        if w.get("installed") and w.get("default_v2"):
+        if w.get("reboot_pending"):
+            reqs.append(_req("wsl", "WSL2", NEEDS_REBOOT,
+                             "Los componentes de Windows para WSL2 ya se activaron: falta reiniciar el equipo.", "wsl"))
+        elif w.get("installed") and w.get("default_v2"):
             reqs.append(_req("wsl", "WSL2", AVAILABLE, "WSL2 instalado."))
         elif w.get("installed"):
             reqs.append(_req("wsl", "WSL2", NEEDS_CONFIG, "WSL instalado; se configurará la versión 2.", "wsl"))

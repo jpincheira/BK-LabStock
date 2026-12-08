@@ -108,6 +108,87 @@ class Wizard(QWidget):
         self.runner.event.connect(self._on_event)
         self.runner.finished.connect(self._on_finished)
         self.go(0)
+        self._try_resume()
+
+    # ------------------------------------------------------------------ reanudación tras un reinicio
+    def _try_resume(self):
+        """Si una instalación quedó esperando un reinicio, se recuperan las opciones ya elegidas y se continúa
+        desde la cuenta del administrador (la contraseña nunca se guarda en disco: se pide otra vez)."""
+        from ..engine import install as engine_install
+
+        try:
+            pending = engine_install.load_pending()
+            if pending or self.resume:
+                deps.clear_resume()
+        except Exception:
+            pending = None
+        if not pending:
+            self.resume = False if self.resume and not pending else self.resume
+            return
+        try:
+            self._apply_cfg(pending)
+        except Exception:
+            return  # opciones ilegibles: el asistente empieza normalmente
+        self.cfg = dict(pending)
+        self.resume = True
+        self.resume_note.setText("Instalación reanudada después del reinicio. Sus opciones se conservaron. "
+                                 "Por seguridad la contraseña no se guardó: escríbala de nuevo y pulse «Siguiente» "
+                                 "hasta «Instalar»; la instalación continuará desde donde quedó.")
+        self.resume_note.setVisible(True)
+        self._run_detect()
+        self.go(7)
+
+    def _apply_cfg(self, c):
+        def combo_data(combo, value):
+            i = combo.findData(value)
+            if i >= 0:
+                combo.setCurrentIndex(i)
+
+        t = c.get("install_type", "quick")
+        for b in self.type_group.buttons():
+            b.setChecked(b.property("key") == t)
+        self.install_dir.setText(c.get("install_dir") or self.install_dir.text())
+        self.data_dir.setText(c.get("data_dir") or self.data_dir.text())
+        self.backup_dir.setText(c.get("backup_dir") or "")
+        self.instance_id.setText(c.get("instance_id") or "produccion")
+        self.instance_name.setText(c.get("name") or self.instance_name.text())
+        ports = c.get("ports") or {}
+        self.http_port.setValue(int(ports.get("http") or 8080))
+        self.https_port.setValue(int(ports.get("https") or 8443))
+        self.mode_buttons.get(c.get("mode"), self.mode_buttons["network"]).setChecked(True)
+        self.server_name.setText(c.get("server_name") or "")
+        self.domain.setText(c.get("domain") or "")
+        combo_data(self.https, c.get("https") or "off")
+        self.autostart.setChecked(bool(c.get("autostart")))
+        self.firewall.setChecked(bool(c.get("open_firewall")))
+        self.license_box.setChecked(bool(c.get("accept_docker_license")))
+        self.demo_data.setChecked(bool(c.get("demo_data")))
+        lab = c.get("lab") or {}
+        self.lab_name.setText(lab.get("lab_name") or "")
+        self.institution.setText(lab.get("institution_name") or "")
+        combo_data(self.country, lab.get("country") or "CL")
+        combo_data(self.language, lab.get("language") or "es")
+        if lab.get("timezone"):
+            self.timezone.setCurrentText(lab["timezone"])
+        if lab.get("main_currency"):
+            self.currency.setCurrentText(lab["main_currency"])
+        self.secondary.setText(", ".join(lab.get("secondary_currencies") or []))
+        if lab.get("date_format"):
+            self.date_format.setCurrentText(lab["date_format"])
+        combo_data(self.time_format, lab.get("time_format") or "24h")
+        adm = c.get("admin") or {}
+        self.adm_user.setText(adm.get("username") or "")
+        self.adm_email.setText(adm.get("email") or "")
+        self.adm_first.setText(adm.get("first_name") or "")
+        self.adm_last.setText(adm.get("last_name") or "")
+        bk = c.get("backups") or {}
+        self.bk_enabled.setChecked(bool(bk.get("enabled")))
+        combo_data(self.bk_freq, bk.get("frequency") or "daily")
+        self.bk_hour.setValue(int(bk.get("hour") if bk.get("hour") is not None else 1))
+        self.bk_ret.setValue(int(bk.get("retention_days") or 30))
+        custom = t == "custom"
+        for wdg in (self.data_dir, self.backup_dir, self.instance_id, self.data_btn, self.backup_btn):
+            wdg.setEnabled(custom)
 
     # ------------------------------------------------------------------ navegación
     def go(self, i):
@@ -557,6 +638,11 @@ class Wizard(QWidget):
         self.adm_pass2 = lineedit()
         self.adm_pass2.setEchoMode(QLineEdit.Password)
         self.pass_hint = muted("")
+        self.resume_note = QLabel("")
+        self.resume_note.setWordWrap(True)
+        self.resume_note.setStyleSheet("font-weight:600; padding:8px 0;")
+        self.resume_note.setVisible(False)
+        lay.addWidget(self.resume_note)
         self.adm_pass.textChanged.connect(self._pass_hint)
         form.addRow("Nombre:", self.adm_first)
         form.addRow("Apellidos:", self.adm_last)
@@ -756,7 +842,16 @@ class Wizard(QWidget):
             return
         err = res.get("error", {})
         if err.get("code") == "BKL-113":
-            QMessageBox.information(self, "Reinicio necesario", err.get("message", "") + "\n\n" + err.get("solution", ""))
+            text = err.get("message", "") + "\n\n" + err.get("solution", "")
+            if IS_WINDOWS:
+                if QMessageBox.question(self, "Reinicio necesario", text + "\n\n¿Reiniciar el equipo ahora? "
+                                        "Guarde antes su trabajo en otros programas.") == QMessageBox.Yes:
+                    import subprocess
+
+                    subprocess.Popen(["shutdown.exe", "/r", "/t", "10", "/c",
+                                      "BK-LabStock: reinicio para continuar la instalación"], creationflags=0x08000000)
+            else:
+                QMessageBox.information(self, "Reinicio necesario", text)
             self.window().close()
             return
         dlg = ErrorDialog(err, self, can_repair=False, log_text=self.progress.log.toPlainText()[-6000:])
