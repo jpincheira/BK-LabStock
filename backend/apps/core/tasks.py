@@ -14,3 +14,18 @@ def hourly_email():
     from .emails import hourly
 
     return hourly()
+
+
+@shared_task
+def deliver_email(email_id):
+    from .mail_queue import deliver
+
+    email = deliver(email_id)
+    return email.status if email else "omitido"
+
+
+@shared_task
+def process_email_queue():
+    from .mail_queue import process_queue
+
+    return process_queue()

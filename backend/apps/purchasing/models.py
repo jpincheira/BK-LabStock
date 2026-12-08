@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 
@@ -6,25 +8,70 @@ from apps.catalog.models import CURRENCIES
 QTY = {"max_digits": 14, "decimal_places": 3}
 
 
+class Priority(models.TextChoices):
+    LOW = "low", "Baja"
+    NORMAL = "normal", "Normal"
+    HIGH = "high", "Alta"
+    URGENT = "urgent", "Urgente"
+
+
 class PurchaseRequest(models.Model):
+    """Solicitud de compra: lo que una sección pide comprar. No es una orden de compra y su aprobación nunca
+    mueve stock; el inventario solo cambia al registrar la recepción."""
+
     custom = models.JSONField("campos personalizados", default=dict, blank=True)
+
     class Status(models.TextChoices):
+        DRAFT = "draft", "Borrador"
         PENDING = "pending", "Pendiente de aprobación"
+        IN_REVIEW = "in_review", "En revisión"
+        CHANGES_REQUESTED = "changes_requested", "Requiere correcciones"
         APPROVED = "approved", "Aprobada"
+        PARTIALLY_APPROVED = "partially_approved", "Aprobada parcialmente"
         REJECTED = "rejected", "Rechazada"
-        ORDERED = "ordered", "En orden de compra"
+        IN_PURCHASING = "in_purchasing", "En gestión de compras"
+        ORDERED = "ordered", "Orden de compra emitida"
+        PARTIALLY_RECEIVED = "partially_received", "Recepción parcial"
+        RECEIVED = "received", "Recepción completa"
+        COMPLETED = "completed", "Finalizada"
         CANCELLED = "cancelled", "Cancelada"
+
+    AWAITING = (Status.PENDING, Status.IN_REVIEW)
+    APPROVED_STATES = (Status.APPROVED, Status.PARTIALLY_APPROVED)
+    PURCHASABLE = (Status.APPROVED, Status.PARTIALLY_APPROVED, Status.IN_PURCHASING, Status.ORDERED,
+                   Status.PARTIALLY_RECEIVED)
+    EDITABLE = (Status.DRAFT, Status.CHANGES_REQUESTED)
+    CLOSED = (Status.REJECTED, Status.RECEIVED, Status.COMPLETED, Status.CANCELLED)
 
     number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="purchase_requests")
-    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING, db_index=True)
-    notes = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    cost_center = models.CharField("centro de costo", max_length=60, blank=True)
+    priority = models.CharField("prioridad", max_length=10, choices=Priority.choices, default=Priority.NORMAL,
+                                db_index=True)
+    required_date = models.DateField("fecha requerida", null=True, blank=True)
+    justification = models.TextField("justificación", blank=True)
+    currency = models.CharField("moneda", max_length=3, choices=CURRENCIES, default="CLP")
+    notes = models.TextField("observaciones", blank=True)
     resolution_notes = models.TextField(blank=True)
+    rejection_reason = models.ForeignKey("core.OptionItem", null=True, blank=True, on_delete=models.PROTECT,
+                                         related_name="+", verbose_name="motivo de rechazo")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                     related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    submitted_at = models.DateTimeField("enviada el", null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    # Ronda de aprobación (aumenta al reenviar tras correcciones) y nivel en curso dentro de la ronda.
+    approval_round = models.PositiveIntegerField(default=0)
+    approval_level = models.PositiveIntegerField(default=0)
+    version = models.PositiveIntegerField(default=1)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="derived",
+                               verbose_name="solicitud de origen")
+    # Sin aprobador válido al enviar: queda registrado para avisar y no dejarla pendiente sin responsable.
+    approver_missing = models.BooleanField(default=False)
+    last_reminder_step = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ["-created_at"]
@@ -32,15 +79,181 @@ class PurchaseRequest(models.Model):
     def __str__(self):
         return self.number or f"Solicitud {self.pk}"
 
+    @property
+    def estimated_total(self):
+        return sum(((i.quantity * i.unit_price) for i in self.items.all() if i.unit_price is not None), Decimal(0))
+
+    @property
+    def approved_total(self):
+        return sum(((i.authorized_quantity * i.unit_price) for i in self.items.all() if i.unit_price is not None),
+                   Decimal(0))
+
 
 class PurchaseRequestItem(models.Model):
     request = models.ForeignKey(PurchaseRequest, on_delete=models.CASCADE, related_name="items")
-    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT)
-    quantity = models.DecimalField(**QTY)
+    # Vacío cuando se solicita un producto aún no registrado en el catálogo (exige permiso específico).
+    product = models.ForeignKey("catalog.Product", null=True, blank=True, on_delete=models.PROTECT)
+    new_product_name = models.CharField("producto nuevo", max_length=200, blank=True)
+    catalog_number = models.CharField("referencia de catálogo", max_length=80, blank=True)
+    brand_name = models.CharField("fabricante o marca", max_length=120, blank=True)
+    quantity = models.DecimalField("cantidad solicitada", **QTY)
+    approved_quantity = models.DecimalField("cantidad aprobada", null=True, blank=True, max_digits=14,
+                                            decimal_places=3)
+    modification_reason = models.CharField("motivo de la modificación", max_length=300, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name="+")
+    stock_at_request = models.DecimalField("stock al solicitar", null=True, blank=True, max_digits=14,
+                                           decimal_places=3)
+    min_stock_at_request = models.DecimalField("stock mínimo al solicitar", null=True, blank=True, max_digits=14,
+                                               decimal_places=3)
+    suggested_supplier = models.ForeignKey("catalog.Supplier", null=True, blank=True, on_delete=models.PROTECT,
+                                           related_name="+", verbose_name="proveedor sugerido")
+    unit_price = models.DecimalField("precio unitario estimado", max_digits=14, decimal_places=2, null=True,
+                                     blank=True)
     notes = models.CharField(max_length=200, blank=True)
+    position = models.PositiveIntegerField(default=0)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0), name="request_item_quantity_gt_0")]
+        ordering = ["position", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="request_item_quantity_gt_0"),
+            models.CheckConstraint(condition=models.Q(approved_quantity__isnull=True) | models.Q(
+                approved_quantity__gte=0, approved_quantity__lte=models.F("quantity")),
+                name="request_item_approved_within_requested"),
+            models.CheckConstraint(condition=models.Q(product__isnull=False) | ~models.Q(new_product_name=""),
+                                   name="request_item_product_or_new_name"),
+        ]
+
+    @property
+    def display_name(self):
+        return self.product.name if self.product_id else self.new_product_name
+
+    @property
+    def authorized_quantity(self):
+        """Lo que compras puede gestionar: lo aprobado o, si no hubo decisión por ítem, lo solicitado."""
+        if self.request.status in (PurchaseRequest.Status.DRAFT, PurchaseRequest.Status.PENDING,
+                                   PurchaseRequest.Status.IN_REVIEW, PurchaseRequest.Status.CHANGES_REQUESTED,
+                                   PurchaseRequest.Status.REJECTED):
+            return Decimal(0)
+        return self.quantity if self.approved_quantity is None else self.approved_quantity
+
+    @property
+    def rejected_quantity(self):
+        return Decimal(0) if self.approved_quantity is None else self.quantity - self.approved_quantity
+
+
+class PurchaseRequestApproval(models.Model):
+    """Asignación de un aprobador a una solicitud en una ronda y un nivel, con su decisión."""
+
+    class Kind(models.TextChoices):
+        PRINCIPAL = "principal", "Principal"
+        SUBSTITUTE = "substitute", "Reemplazante"
+        ESCALATION = "escalation", "Escalamiento"
+        REASSIGNED = "reassigned", "Reasignado"
+
+    class Decision(models.TextChoices):
+        APPROVED = "approved", "Aprobó"
+        PARTIAL = "partial", "Aprobó parcialmente"
+        REJECTED = "rejected", "Rechazó"
+        CHANGES = "changes", "Solicitó correcciones"
+
+    request = models.ForeignKey(PurchaseRequest, on_delete=models.CASCADE, related_name="approvals")
+    round = models.PositiveIntegerField()
+    level = models.PositiveIntegerField(default=1)
+    mode = models.CharField(max_length=3, choices=[("any", "Basta uno"), ("all", "Todos")], default="any")
+    rule = models.ForeignKey("ApprovalRule", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="purchase_approvals")
+    kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.PRINCIPAL)
+    is_active = models.BooleanField(default=True, help_text="Falso si fue reasignada a otra persona.")
+    decision = models.CharField(max_length=10, choices=Decision.choices, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["round", "level", "id"]
+        constraints = [models.UniqueConstraint(fields=["request", "round", "level", "user"],
+                                               name="uniq_approver_per_request_level")]
+
+
+class PurchaseRequestVersion(models.Model):
+    """Copia de la solicitud tal como se envió a aprobación (se conserva al corregir y reenviar)."""
+
+    request = models.ForeignKey(PurchaseRequest, on_delete=models.CASCADE, related_name="versions")
+    version = models.PositiveIntegerField()
+    data = models.JSONField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["request", "version"]
+        constraints = [models.UniqueConstraint(fields=["request", "version"], name="uniq_request_version")]
+
+
+class PurchaseRequestEvent(models.Model):
+    """Línea de tiempo de la solicitud (cambios de estado y hechos relevantes), visible para el solicitante.
+    La auditoría completa con valores anteriores y nuevos está en AuditLog."""
+
+    request = models.ForeignKey(PurchaseRequest, on_delete=models.CASCADE, related_name="events")
+    action = models.CharField(max_length=40)
+    from_status = models.CharField(max_length=20, blank=True)
+    to_status = models.CharField(max_length=20, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                             related_name="+")
+    detail = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+
+class RequestSequence(models.Model):
+    """Correlativo anual de solicitudes (SC-AAAA-NNNN), incrementado bajo bloqueo."""
+
+    year = models.PositiveIntegerField(primary_key=True)
+    last = models.PositiveIntegerField(default=0)
+
+
+class ApprovalRule(models.Model):
+    """Quién aprueba qué. Todos los criterios vacíos = aplica a cualquier solicitud.
+    Para cada nivel se usa la primera regla activa que coincide (por orden)."""
+
+    name = models.CharField("nombre", max_length=120)
+    is_active = models.BooleanField(default=True)
+    position = models.PositiveIntegerField("orden", default=0)
+    level = models.PositiveIntegerField("nivel", default=1)
+    mode = models.CharField("modo", max_length=3, choices=[("any", "Basta la aprobación de uno"),
+                                                           ("all", "Se requiere la aprobación de todos")],
+                            default="any")
+    # Criterios
+    sections = models.ManyToManyField("core.Section", blank=True, related_name="+", verbose_name="secciones")
+    cost_centers = models.JSONField("centros de costo", default=list, blank=True)
+    categories = models.ManyToManyField("catalog.Category", blank=True, related_name="+")
+    priorities = models.JSONField("prioridades", default=list, blank=True)
+    min_amount = models.DecimalField("importe desde", max_digits=16, decimal_places=2, null=True, blank=True)
+    max_amount = models.DecimalField("importe hasta", max_digits=16, decimal_places=2, null=True, blank=True)
+    amount_currency = models.CharField("moneda del importe", max_length=3, choices=CURRENCIES, default="CLP")
+    requester_roles = models.ManyToManyField("accounts.Role", blank=True, related_name="+",
+                                             verbose_name="roles del solicitante")
+    # Responsables
+    approver_users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+",
+                                            verbose_name="aprobadores")
+    approver_roles = models.ManyToManyField("accounts.Role", blank=True, related_name="+",
+                                            verbose_name="roles aprobadores")
+    substitute_users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+",
+                                              verbose_name="reemplazantes")
+    escalation_users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+",
+                                              verbose_name="responsables de escalamiento")
+    allow_self_approval = models.BooleanField("permitir que el solicitante apruebe su propia solicitud",
+                                              default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["level", "position", "id"]
+
+    def __str__(self):
+        return self.name
 
 
 class PurchaseOrder(models.Model):
@@ -92,6 +305,7 @@ class PurchaseOrderItem(models.Model):
     quantity = models.DecimalField(**QTY)
     unit_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     received_quantity = models.DecimalField(default=0, **QTY)
+    # Enlace heredado (hasta 1.2.0). Desde 1.3.0 la trazabilidad está en PurchaseOrderAllocation.
     request_item = models.OneToOneField(PurchaseRequestItem, null=True, blank=True, on_delete=models.PROTECT,
                                         related_name="order_item")
 
@@ -105,6 +319,24 @@ class PurchaseOrderItem(models.Model):
     @property
     def pending_quantity(self):
         return max(self.quantity - self.received_quantity, 0)
+
+
+class PurchaseOrderAllocation(models.Model):
+    """Cantidad de un ítem de solicitud cubierta por un ítem de orden. La suma por ítem de solicitud (en órdenes
+    no canceladas) nunca supera lo autorizado: es lo que impide comprar dos veces lo mismo."""
+
+    order_item = models.ForeignKey(PurchaseOrderItem, on_delete=models.CASCADE, related_name="allocations")
+    request_item = models.ForeignKey(PurchaseRequestItem, on_delete=models.PROTECT, related_name="allocations")
+    quantity = models.DecimalField(**QTY)
+    received_quantity = models.DecimalField(default=0, **QTY)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="allocation_quantity_gt_0"),
+            models.UniqueConstraint(fields=["order_item", "request_item"], name="uniq_allocation"),
+        ]
 
 
 class Quotation(models.Model):

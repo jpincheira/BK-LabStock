@@ -285,6 +285,7 @@ class Attachment(models.Model):
         QUOTATION = "quotation", "Cotización"
         EVALUATION = "evaluation", "Evaluación de lote"
         RECORD = "record", "Registro de módulo personalizado"
+        PURCHASE_REQUEST = "purchase_request", "Solicitud de compra"
 
     class Kind(models.TextChoices):
         INVOICE = "invoice", "Factura"
@@ -314,3 +315,70 @@ class Attachment(models.Model):
 
     def __str__(self):
         return self.original_name
+
+
+class NotificationTemplate(models.Model):
+    """Regla y plantilla de notificación de un evento (Administración → Plantillas de notificación).
+    El asunto y el cuerpo admiten variables {{ variable }}; los destinatarios se calculan en cada envío desde
+    las cuentas de usuario y las reglas de aprobación, nunca desde direcciones escritas en el código."""
+
+    event = models.CharField("evento", max_length=60, unique=True)
+    name = models.CharField("nombre", max_length=120)
+    is_active = models.BooleanField("activa", default=True)
+    send_internal = models.BooleanField("notificación interna", default=True)
+    send_email = models.BooleanField("correo electrónico", default=True)
+    # Tipos dinámicos: approvers, requester, purchasing, section_responsibles, new_approver, escalation.
+    recipient_types = models.JSONField("destinatarios", default=list, blank=True)
+    roles = models.ManyToManyField("accounts.Role", blank=True, related_name="+", verbose_name="roles destinatarios")
+    users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="+",
+                                   verbose_name="usuarios específicos")
+    cc = models.TextField("copia (CC)", blank=True)
+    bcc = models.TextField("copia oculta (CCO)", blank=True)
+    subject = models.CharField("asunto", max_length=250)
+    body = models.TextField("contenido")
+    include_items = models.BooleanField("incluir la tabla de productos", default=True)
+    severity = models.CharField(max_length=10, choices=Notification.Severity.choices, default="info")
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
+
+
+class OutgoingEmail(models.Model):
+    """Cola de correo: cada mensaje se intenta enviar al confirmarse la transacción y, si falla, se reintenta
+    con espera creciente. Un fallo nunca revierte la operación que lo originó."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "En cola"
+        SENT = "sent", "Enviado"
+        FAILED = "failed", "Fallido (reintentos agotados)"
+        CANCELLED = "cancelled", "Descartado"
+
+    kind = models.CharField(max_length=40)
+    to = models.TextField()
+    cc = models.TextField(blank=True)
+    bcc = models.TextField(blank=True)
+    subject = models.CharField(max_length=250)
+    body = models.TextField()
+    html = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED, db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_error = models.CharField(max_length=500, blank=True)
+    # Evita encolar dos veces el mismo aviso (p. ej. un doble clic o una tarea repetida).
+    dedupe_key = models.CharField(max_length=160, unique=True, null=True, blank=True)
+    entity = models.CharField(max_length=40, blank=True)
+    object_id = models.CharField(max_length=40, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["entity", "object_id"])]

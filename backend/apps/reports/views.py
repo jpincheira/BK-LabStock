@@ -15,7 +15,7 @@ from . import export, service, stats
 from .definitions import all_reports, get_report
 from .models import ReportSchedule
 
-FILTER_KEYS = ("section", "category", "date_from", "date_to", "days", "lot")
+FILTER_KEYS = ("section", "category", "date_from", "date_to", "days", "lot", "user", "supplier")
 
 
 def clean_params(query):
@@ -46,6 +46,13 @@ def describe_filters(params):
     if params.get("lot"):
         lot = Lot.objects.filter(pk=params["lot"]).select_related("product").first()
         out.append(("Lote", f"{lot.product.name} · {lot.lot_number}" if lot else ""))
+    if params.get("user"):
+        from apps.accounts.models import User
+        out.append(("Usuario", User.objects.filter(pk=params["user"]).values_list("username", flat=True).first() or ""))
+    if params.get("supplier"):
+        from apps.catalog.models import Supplier
+        s = Supplier.objects.filter(pk=params["supplier"]).first()
+        out.append(("Proveedor", str(s) if s else ""))
     if params.get("date_from") or params.get("date_to"):
         fmt = lambda v: "-".join(reversed(v.split("-"))) if v else "…"  # noqa: E731
         out.append(("Período", f"{fmt(params.get('date_from'))} a {fmt(params.get('date_to'))}"))

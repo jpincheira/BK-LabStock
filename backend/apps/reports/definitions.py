@@ -10,7 +10,6 @@ from django.utils import timezone
 from apps.core.models import AuditLog, SystemSetting
 from apps.inventory.models import (Lot, PhysicalInventoryItem, QualityEvaluation, StockBalance, StockMovement,
                                    Transfer)
-from apps.purchasing.models import PurchaseRequest
 
 REPORTS = {}
 
@@ -304,16 +303,18 @@ def physical_inventory(user, params):
         for i in qs.order_by("inventory__created_at", "location__code")]
 
 
-@report("purchase_requests", "Solicitudes de compra", perm="purchasing.view", filters=("section", "date_from", "date_to"))
+@report("purchase_requests", "Solicitudes de compra", perm="purchasing.history",
+        filters=("section", "category", "user", "supplier", "date_from", "date_to"))
 def purchase_requests(user, params):
-    qs = _scope(PurchaseRequest.objects.select_related("section", "requested_by").prefetch_related("items__product"),
-                user, params, category_field=None, date_field="created_at")
-    rows = []
-    for r in qs.order_by("created_at"):
-        for i in r.items.all():
-            rows.append([r.number, dt(r.created_at), r.section.name, r.get_status_display(), i.product.internal_code,
-                         i.product.name, i.quantity, r.requested_by.username])
-    return ["N.º", "Fecha", "Sección", "Estado", "Código", "Producto", "Cantidad", "Solicitó"], rows
+    from apps.purchasing import stats
+    return stats.report_rows(user, params)
+
+
+@report("purchase_stats", "Estadísticas de solicitudes de compra", perm="purchasing.history",
+        filters=("section", "category", "user", "supplier", "date_from", "date_to"))
+def purchase_stats(user, params):
+    from apps.purchasing import stats
+    return stats.summary_rows(user, params)
 
 
 @report("user_audit", "Auditoría de usuarios", perm="audit.view", filters=("date_from", "date_to"))
