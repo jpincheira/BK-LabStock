@@ -83,7 +83,7 @@ Ejecutados: **20** · Exitosos: **20** · Fallidos: **0** · Omitidos: **0**
 | 4 | 19/19 | Primera corrida completa con el motor empaquetado del `.deb`. |
 | Prueba manual de HTTPS | Falla | Con HTTPS interno y sin nombre de servidor, la verificación usaba 127.0.0.1 como nombre TLS (el certificado cubre `localhost`). Corregido; se agregó el escenario T20. |
 | 5a | Interrumpida | El demonio de Docker del entorno de pruebas (iniciado a mano, sin systemd) se detuvo durante T03; los escenarios siguientes fallaron por «failed to connect to the docker API». Es un problema del entorno, no del instalador: se relanzó dockerd y se repitió la corrida completa. |
-| 5 (final) | 20/20 | Tras reconstruir el `.deb` con la corrección. |
+| 5 (final local) | 20/20 | Tras reconstruir el `.deb` con la corrección de HTTPS. Las correcciones posteriores (codificación, WSL, Windows Server) se comprobaron en GitHub Actions, no en una nueva corrida local. |
 
 ## GitHub Actions (ejecución real del flujo `instalador.yml`)
 
@@ -106,7 +106,16 @@ Primera ejecución sobre la rama `feature/instalador` (08-12-2026, ejecución 48
    «No compatible» con la alternativa (Windows 10/11 o Linux).
 4. El desinstalador en modo silencioso esperaba una confirmación.
 
-Estas cuatro correcciones se vuelven a comprobar en la siguiente ejecución del flujo.
+**Segunda ejecución, con las correcciones (08-12-2026, ejecución 48136853008): los tres trabajos exitosos.**
+
+| Trabajo | Resultado |
+|---|---|
+| Pruebas (backend + motor) | Exitoso. |
+| Linux — Ubuntu 24.04 | Exitoso: 20 escenarios ejecutados, 19 exitosos, 0 fallidos, 1 omitido (T15, reinicio del motor Docker, no aplicable en el runner). Artefactos publicados: `.deb`, `.rpm`, `.sh`, payload y paquete sin conexión. |
+| Windows — Windows Server 2022 | Exitoso: `Setup.exe` compilado (36 MB), instalación silenciosa, detección real con acentos correctos, Windows Server informado como «No compatible», WSL informado como «Requiere instalación», Manager abierto 15 s, desinstalación silenciosa. Artefacto publicado: `BK-LabStock-Setup-v1.4.0-Windows-x64.exe`. |
+
+Esto **no** equivale a una instalación completa en Windows: en el runner no se instaló WSL2 ni Docker
+Desktop, ni se levantó BK-LabStock. Esa prueba sigue pendiente (ver «Pruebas pendientes»).
 
 ## Otras pruebas ejecutadas
 
