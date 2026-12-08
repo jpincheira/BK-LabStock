@@ -8,7 +8,7 @@ No se declara compatibilidad con ningún sistema que no se haya comprobado.
 | Plataforma | Estado |
 |---|---|
 | **Ubuntu 24.04 x86-64** | **Comprobado.** 20 de 20 escenarios reales exitosos con el motor empaquetado instalado desde el `.deb`, más las pruebas manuales de la tabla «Otras pruebas ejecutadas». |
-| Windows 11 Pro x64 | **No comprobado en un equipo real.** En GitHub Actions (Windows Server 2022) el `Setup.exe` se compila, se instala en silencio, el motor ejecuta la detección real y el Manager abre (ver «GitHub Actions»). La instalación completa con WSL2 y Docker Desktop está **pendiente**. |
+| Windows 11 x64 | **Instalación completa exitosa en un equipo real** (informada por el usuario el 08-12-2026, tercer intento): WSL2 y Docker Desktop instalados por el asistente, reinicio y reanudación, construcción de imágenes e instalación terminada. Es **una sola prueba en un equipo**; el resto de las funciones del Manager (respaldos, actualización, reseteos, desinstalación) no se ha comprobado en Windows. |
 | Windows 10 22H2 | Pendiente. |
 | Windows ARM64 | No se publica. |
 | Fedora / RHEL (`.rpm`) | Paquete construido y contenido verificado con `rpm -qpl/-qpR`; **no instalado** en esas distribuciones. |
@@ -146,6 +146,12 @@ de credenciales (conserva contexto y complementos; no modifica la configuración
 una prueba unitaria y comprobado en Linux y en el runner de Windows; **pendiente de confirmar en el equipo
 real**.
 
+### Tercera prueba en el mismo equipo (08-12-2026)
+
+Con la corrección de credenciales, **la instalación terminó correctamente** («Funcionó», informado por el
+usuario). Quedan sin comprobar en Windows: respaldo y restauración, actualización, reparación, reseteos,
+desinstalación, inicio automático tras iniciar sesión, firewall y acceso desde otro computador.
+
 ## Otras pruebas ejecutadas
 
 | Prueba | Resultado | Detalle |
@@ -162,11 +168,10 @@ real**.
 
 ## Pruebas pendientes
 
+En Windows 11 ya se comprobó la instalación completa (ver arriba); sigue pendiente todo lo demás del Manager en Windows.
+
 | Prueba (sección 31) | Motivo |
 |---|---|
-| Instalación limpia en Windows 11 Pro (real) | No hay un equipo Windows con virtualización disponible; los runners de GitHub no permiten Docker Desktop. |
-| Instalación de WSL2 + reinicio + reanudación automática en Windows | Ídem. |
-| Instalación de Docker Desktop (licencia, firma, arranque) | Ídem. |
 | Inicio automático en Windows tras iniciar sesión | Ídem. |
 | Windows 10 22H2 | Ídem. |
 | Instalación en Ubuntu **sin** Docker (instalación automática de Docker Engine desde el repositorio oficial) | El equipo de pruebas ya tenía Docker; no se pudo desinstalar sin perder el entorno. Recomendado en una VM limpia. |

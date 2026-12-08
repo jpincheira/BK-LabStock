@@ -24,9 +24,9 @@
   certificados; sus valores por defecto mantienen el comportamiento anterior.
 - Configuración del sistema: nuevos valores institución, país, formato de hora y nombre del servidor.
 
-**Compatibilidad comprobada**: Ubuntu 24.04 x86-64 (pruebas reales). Windows 11 Pro: el instalador se
-construye y se prueba en CI, pero la instalación completa con Docker Desktop aún no se ha comprobado en un
-equipo real. Ver `docs/instalador/03_REGISTRO_DE_PRUEBAS.md`.
+**Compatibilidad comprobada**: Ubuntu 24.04 x86-64 (pruebas reales completas) y Windows 11 (instalación
+completa en un equipo real; el resto de las funciones del Manager aún sin comprobar en Windows). Ver
+`docs/instalador/03_REGISTRO_DE_PRUEBAS.md`.
 
 ## 1.3.0 — 08-12-2026 (solicitudes y aprobación de compras)
 

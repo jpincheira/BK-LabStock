@@ -6,10 +6,10 @@ instalador y el Manager sobre Ubuntu 24.04 con una instalación real (ver
 [03_REGISTRO_DE_PRUEBAS.md](03_REGISTRO_DE_PRUEBAS.md)). En Windows y macOS las pantallas son las mismas,
 con el aspecto propio de cada sistema.
 
-> **Estado de compatibilidad (versión 1.4.0).** Solo **Ubuntu 24.04 (x86-64)** se comprobó con pruebas
-> reales. El instalador de **Windows 11 Pro** se construye y se prueba de forma automática en GitHub Actions,
-> pero la instalación completa con Docker Desktop todavía **no se ha comprobado en un equipo real**. macOS
-> no se publica en esta versión. Consulte el registro de pruebas antes de usar otro sistema en producción.
+> **Estado de compatibilidad (versión 1.4.0).** **Ubuntu 24.04 (x86-64)** se comprobó con pruebas reales
+> completas. En **Windows 11** se comprobó la instalación completa en un equipo real (WSL2, Docker Desktop,
+> reinicio y puesta en marcha); las demás funciones del Manager aún no se han comprobado en Windows. macOS
+> no se publica en esta versión. Consulte el registro de pruebas antes de usarlo en producción.
 
 ## Contenido
 
