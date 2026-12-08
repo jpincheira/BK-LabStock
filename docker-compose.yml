@@ -27,8 +27,10 @@ services:
 
   backend:
     build: ./backend
+    # Etiqueta por versión: el instalador conserva la imagen anterior para revertir una actualización.
+    image: ${LABSTOCK_BACKEND_IMAGE:-bk-labstock-backend:local}
     restart: unless-stopped
-    env_file: .env
+    env_file: ${LABSTOCK_ENV_FILE:-.env}
     environment:
       POSTGRES_HOST: db
       REDIS_URL: redis://redis:6379/0
@@ -37,7 +39,7 @@ services:
       BACKUP_OFFSITE_PATH: ${BACKUP_OFFSITE_DIR:+/offsite}
     volumes:
       - media_data:/app/media
-      - ./backups:/backups
+      - ${LABSTOCK_BACKUP_DIR:-./backups}:/backups
       - ${BACKUP_OFFSITE_DIR:-./backups-offsite}:/offsite
     depends_on:
       db: { condition: service_healthy }
@@ -53,8 +55,9 @@ services:
   # Tareas programadas (alertas cada hora). Usa la misma imagen que el backend.
   worker:
     build: ./backend
+    image: ${LABSTOCK_BACKEND_IMAGE:-bk-labstock-backend:local}
     restart: unless-stopped
-    env_file: .env
+    env_file: ${LABSTOCK_ENV_FILE:-.env}
     environment:
       POSTGRES_HOST: db
       REDIS_URL: redis://redis:6379/0
@@ -63,7 +66,7 @@ services:
       BACKUP_OFFSITE_PATH: ${BACKUP_OFFSITE_DIR:+/offsite}
     volumes:
       - media_data:/app/media
-      - ./backups:/backups
+      - ${LABSTOCK_BACKUP_DIR:-./backups}:/backups
       - ${BACKUP_OFFSITE_DIR:-./backups-offsite}:/offsite
     command: ["celery", "-A", "config", "worker", "--beat", "--loglevel", "info", "--concurrency", "1", "--schedule", "/tmp/celerybeat-schedule"]
     depends_on:
@@ -71,6 +74,7 @@ services:
 
   web:
     build: ./frontend
+    image: ${LABSTOCK_WEB_IMAGE:-bk-labstock-web:local}
     restart: unless-stopped
     environment:
       LABSTOCK_SITE: ${LABSTOCK_SITE:-:80}
@@ -84,7 +88,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
       # Certificados propios de la institución (modo LABSTOCK_TLS=files): cert.pem y key.pem.
-      - ./certs:/certs:ro
+      - ${LABSTOCK_CERTS_DIR:-./certs}:/certs:ro
     depends_on:
       backend: { condition: service_healthy }
 

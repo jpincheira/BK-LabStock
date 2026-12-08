@@ -1,0 +1,196 @@
+# Construye, prueba y publica el instalador de BK-LabStock y BK-LabStock Manager.
+# - En cada push/PR que toque el instalador o la aplicación: pruebas + paquetes como artefactos.
+# - Con una etiqueta v*: además publica un Release, solo si todas las pruebas pasaron.
+name: Instalador
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    tags: ["v*"]
+    paths: ["installer/**", "backend/**", "frontend/**", "docker-compose.yml", ".github/workflows/instalador.yml"]
+  pull_request:
+    paths: ["installer/**", "backend/**", "frontend/**", "docker-compose.yml", ".github/workflows/instalador.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    name: Pruebas (backend + motor)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: {POSTGRES_DB: labstock, POSTGRES_USER: labstock, POSTGRES_PASSWORD: labstock_dev}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U labstock" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Cliente PostgreSQL 17 (pg_dump de la misma versión que el servidor)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -q && sudo apt-get install -yq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Pruebas del backend
+        working-directory: backend
+        env: {POSTGRES_HOST: 127.0.0.1}
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest
+      - name: Pruebas unitarias del motor
+        run: |
+          pip install -r installer/requirements-dev.txt
+          python -m pytest -q installer/tests/test_engine_unit.py
+
+  linux:
+    name: Linux (paquetes + pruebas reales en Ubuntu 24.04)
+    needs: pruebas
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Dependencias de construcción
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq rpm libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1
+          pip install -r installer/requirements-dev.txt
+      - name: Versión
+        id: v
+        run: echo "version=$(python installer/tools/build_payload.py --print-version)" >> "$GITHUB_OUTPUT"
+      - name: Payload, Manager (PyInstaller) y paquetes .deb/.rpm/.sh
+        working-directory: installer
+        run: |
+          V=${{ steps.v.outputs.version }}
+          python tools/build_payload.py --out dist/payload --tar dist/BK-LabStock-Payload-v$V.tar.gz
+          pyinstaller --noconfirm --distpath dist --workpath build packaging/bk-labstock-manager.spec
+          packaging/linux/build-deb.sh dist/manager dist/payload $V dist/BK-LabStock-Setup-v$V-Ubuntu-amd64.deb
+          packaging/linux/build-rpm.sh dist/manager dist/payload $V dist/BK-LabStock-Setup-v$V-Linux-x86_64.rpm
+          packaging/linux/build-sh.sh dist/manager dist/payload $V dist/BK-LabStock-Setup-v$V-Linux-x86_64.sh
+      - name: Instalar el .deb
+        run: |
+          sudo apt-get install -yq ./installer/dist/BK-LabStock-Setup-v${{ steps.v.outputs.version }}-Ubuntu-amd64.deb
+          /opt/bk-labstock/manager/bk-labstock-engine detect
+          QT_QPA_PLATFORM=offscreen timeout 10 /usr/bin/bk-labstock-manager || test $? -eq 124
+      - name: Pruebas reales (instalación, respaldos, actualización, reseteos, desinstalación) con el motor empaquetado
+        run: |
+          sudo /opt/bk-labstock/manager/bk-labstock-engine detect >/dev/null
+          sudo env "PATH=$PATH" python installer/tests/e2e_linux.py --engine /opt/bk-labstock/manager/bk-labstock-engine \
+            --out installer/dist/resultados-e2e-linux.json
+      - name: Paquete sin conexión (imágenes construidas con los Dockerfile oficiales)
+        working-directory: installer
+        run: |
+          V=${{ steps.v.outputs.version }}
+          sudo python tools/build_offline.py --version $V --out dist/BK-LabStock-Offline-v$V-x86_64.tar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux
+          path: |
+            installer/dist/*.deb
+            installer/dist/*.rpm
+            installer/dist/*.sh
+            installer/dist/*.tar
+            installer/dist/*.tar.gz
+            installer/dist/*.sha256
+            installer/dist/resultados-e2e-linux.json
+
+  windows:
+    name: Windows (Setup.exe + prueba de humo)
+    needs: pruebas
+    runs-on: windows-2022
+    env:
+      WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Construir Manager y payload
+        shell: pwsh
+        working-directory: installer
+        run: |
+          pip install -r requirements-dev.txt
+          $v = python tools/build_payload.py --print-version
+          "VERSION=$v" | Out-File -Append $env:GITHUB_ENV
+          python tools/build_payload.py --out dist/payload
+          pyinstaller --noconfirm --distpath dist --workpath build packaging/bk-labstock-manager.spec
+      - name: Firmar ejecutables (si hay certificado)
+        if: env.WINDOWS_CERT_PFX != ''
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\cert.pfx", [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+          $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1).FullName
+          & $signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
+            installer\dist\manager\bk-labstock-manager.exe installer\dist\manager\bk-labstock-engine.exe
+      - name: Compilar Setup.exe (Inno Setup 6)
+        shell: pwsh
+        working-directory: installer/packaging/windows
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=$env:VERSION /DSourceDir=..\..\dist `
+            /DOutputName=BK-LabStock-Setup-v$env:VERSION-Windows-x64 setup.iss
+      - name: Firmar Setup.exe (si hay certificado)
+        if: env.WINDOWS_CERT_PFX != ''
+        shell: pwsh
+        run: |
+          $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1).FullName
+          & $signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
+            "installer\dist\BK-LabStock-Setup-v$env:VERSION-Windows-x64.exe"
+      - name: Prueba de humo (instalación silenciosa, detección, desinstalación)
+        shell: pwsh
+        run: |
+          $setup = "installer\dist\BK-LabStock-Setup-v$env:VERSION-Windows-x64.exe"
+          Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:RUNNER_TEMP\setup.log" -Wait
+          if (-not (Test-Path "C:\BKLab\BK-LabStock\manager\bk-labstock-engine.exe")) { Get-Content "$env:RUNNER_TEMP\setup.log"; exit 1 }
+          if (-not (Test-Path "C:\BKLab\BK-LabStock\payload\docker-compose.yml")) { exit 1 }
+          & "C:\BKLab\BK-LabStock\manager\bk-labstock-engine.exe" --json detect | Tee-Object "$env:RUNNER_TEMP\detect.json"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $p = Start-Process "C:\BKLab\BK-LabStock\manager\bk-labstock-manager.exe" -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { Write-Error "El Manager se cerró al iniciar (código $($p.ExitCode))"; exit 1 }
+          Stop-Process $p
+          Start-Process "C:\BKLab\BK-LabStock\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: installer/dist/BK-LabStock-Setup-*.exe
+
+  publicar:
+    name: Publicar Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: release, merge-multiple: true}
+      - name: Comprobar que las pruebas reales pasaron
+        run: |
+          python3 -c "import json,sys; r=json.load(open('release/resultados-e2e-linux.json')); s=r['summary']; print(s); sys.exit(1 if s['fallidas'] else 0)"
+      - name: SHA256SUMS y firma Ed25519
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        working-directory: release
+        run: |
+          rm -f resultados-e2e-linux.json
+          sha256sum BK-LabStock-* > SHA256SUMS.txt
+          if [ -n "$RELEASE_SIGNING_KEY" ]; then
+            printf '%s\n' "$RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/key.pem"
+            openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in SHA256SUMS.txt -out SHA256SUMS.txt.sig
+            rm "$RUNNER_TEMP/key.pem"
+          fi
+          ls -la
+      - name: Crear Release
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --title "BK-LabStock $GITHUB_REF_NAME" \
+            --notes "Instaladores de BK-LabStock. Lea docs/instalador/01_MANUAL_DE_INSTALACION.md y el registro de pruebas antes de instalar."

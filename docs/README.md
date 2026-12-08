@@ -5,6 +5,9 @@ Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y 
 
 | Documento | Para quién |
 |---|---|
+| [Instalador gráfico y BK-LabStock Manager (1.4.0)](instalador/01_MANUAL_DE_INSTALACION.md) | Quien instala y administra |
+| [Manual técnico del instalador](instalador/02_MANUAL_TECNICO.md) | Informática, desarrollo |
+| [Registro de pruebas del instalador](instalador/03_REGISTRO_DE_PRUEBAS.md) | Informática, calidad |
 | [Inicio rápido](00_INICIO_RAPIDO.md) | Quien instala por primera vez |
 | [01 Requisitos](01_REQUISITOS.md) | Informática |
 | [02 Instalación en Windows](02_INSTALACION_WINDOWS.md) | Informática |
