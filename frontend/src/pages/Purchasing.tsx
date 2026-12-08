@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Lightbulb, Mail, Plus, Trash2 } from "lucide-react";
+import { FileText, Mail, Plus, Trash2 } from "lucide-react";
 import { FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, fmtDate, fmtDateTime, fmtMoney, fmtQty } from "../api";
 import { useAuth } from "../auth";
 import { Attachments } from "../components/Attachments";
 import { useFilters, useList, useOptions } from "../hooks";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, StateBadge, useToast } from "../ui";
 
-const REQ: Record<string, [string, string]> = { pending: ["pending", "Pendiente de aprobación"], approved: ["approved", "Aprobada"], rejected: ["rejected", "Rechazada"], ordered: ["available", "En orden de compra"], cancelled: ["inactive", "Cancelada"] };
 const ORD: Record<string, [string, string]> = { draft: ["inactive", "Borrador"], pending_approval: ["warning", "Pendiente de aprobación"], approved: ["approved", "Aprobada"], sent: ["pending", "Enviada"], confirmed: ["pending", "Confirmada"], partially_received: ["expiring", "Parcialmente recibida"], received: ["available", "Recibida"], cancelled: ["inactive", "Cancelada"] };
 type Line = { key: number; product: string; quantity: string; unit_price?: string };
 const line = (): Line => ({ key: Math.random(), product: "", quantity: "", unit_price: "" });
@@ -29,50 +29,12 @@ function Lines({ lines, setLines, products, prices }: { lines: Line[]; setLines:
   );
 }
 
-function NewRequest({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const { me } = useAuth();
-  const toast = useToast();
-  const sections = useOptions("sections", { is_active: true });
-  const products = useOptions("products", { is_active: true });
-  const [section, setSection] = useState(me?.default_section ? String(me.default_section) : "");
-  const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<Line[]>([line()]);
-  const [hints, setHints] = useState<any[] | null>(null);
-  const [error, setError] = useState("");
-  const suggest = async () => {
-    try {
-      const s = await api<any[]>("/purchase-suggestions/");
-      setHints(s);
-      if (s.length) setLines(() => s.map((x) => ({ key: Math.random(), product: String(x.product), quantity: String(Number(x.suggested_quantity)) })));
-    } catch (e) { setError((e as Error).message); }
-  };
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      const r = await api("/purchase-requests/", { method: "POST", body: { section, notes, items: lines.filter((l) => l.product).map((l) => ({ product: l.product, quantity: l.quantity })) } });
-      toast("ok", `Solicitud ${r.number} creada.`); onDone(); onClose();
-    } catch (err) { setError((err as Error).message); }
-  };
-  return (
-    <Modal title="Nueva solicitud de compra" onClose={onClose} wide>
-      <form onSubmit={submit} className="space-y-3">
-        <Field label="Sección solicitante" required><select name="section" className="input" required value={section} onChange={(e) => setSection(e.target.value)}><option value="">— Seleccione —</option>{sections.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-        <Button variant="secondary" onClick={suggest}><Lightbulb size={16} />Sugerir por stock mínimo</Button>
-        {hints && (hints.length ? <ul className="rounded-md bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{hints.map((h) => <li key={h.product}><b>{h.name}:</b> {h.explanation}</li>)}</ul> : <p className="text-sm text-slate-500">Ningún producto está bajo su stock mínimo.</p>)}
-        <Lines lines={lines} setLines={setLines} products={products} />
-        <Field label="Observaciones"><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-        <ErrorNote>{error}</ErrorNote>
-        <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button type="submit">Crear solicitud</Button></div>
-      </form>
-    </Modal>
-  );
-}
-
 function NewOrder({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const suppliers = useOptions("suppliers", { is_active: true });
   const products = useOptions("products", { is_active: true });
-  const approved = useOptions("purchase-requests", { status: "approved" });
+  // Cantidades autorizadas aún no ordenadas (una misma cantidad aprobada no se compra dos veces).
+  const approved = useQuery({ queryKey: ["purchasable-items"], queryFn: () => api<any[]>("/purchase-purchasable-items/") }).data ?? [];
   const [v, setV] = useState<any>({ supplier: "", currency: "CLP", expected_date: "", quotation_reference: "", notes: "" });
   const [picked, setPicked] = useState<number[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
@@ -96,10 +58,10 @@ function NewOrder({ onClose, onDone }: { onClose: () => void; onDone: () => void
         </div>
         <fieldset>
           <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Solicitudes aprobadas por consolidar</legend>
-          {approved.flatMap((r: any) => r.items.filter((i: any) => !i.order_number).map((i: any) => (
-            <label key={i.id} className="flex items-center gap-2 py-0.5 text-sm"><input type="checkbox" checked={picked.includes(i.id)} onChange={(e) => setPicked((x) => (e.target.checked ? [...x, i.id] : x.filter((y) => y !== i.id)))} />{r.number} · {r.section_name} · {i.product_name} × {fmtQty(i.quantity)}</label>
-          )))}
-          {!approved.some((r: any) => r.items.some((i: any) => !i.order_number)) && <p className="text-sm text-slate-500">No hay solicitudes aprobadas pendientes.</p>}
+          {approved.filter((i: any) => i.in_catalog).map((i: any) => (
+            <label key={i.id} className="flex items-center gap-2 py-0.5 text-sm"><input type="checkbox" checked={picked.includes(i.id)} onChange={(e) => setPicked((x) => (e.target.checked ? [...x, i.id] : x.filter((y) => y !== i.id)))} />{i.request_number} · {i.section} · {i.name} × {fmtQty(i.pending)} pendiente</label>
+          ))}
+          {!approved.some((i: any) => i.in_catalog) && <p className="text-sm text-slate-500">No hay cantidades aprobadas pendientes de ordenar. Para ordenar cantidades parciales use «Solicitudes aprobadas → Generar orden de compra».</p>}
         </fieldset>
         <fieldset><legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Productos adicionales</legend><Lines lines={lines} setLines={setLines} products={products} prices /></fieldset>
         <ErrorNote>{error}</ErrorNote>
@@ -151,6 +113,7 @@ function OrderDetail({ id, onClose, onDone }: { id: number; onClose: () => void;
         </dl>
         <DataTable rows={o.items} rowKey={(i: any) => i.id} columns={[
           { header: "Producto", cell: (i: any) => <span><span className="font-mono text-xs text-slate-500">{i.product_code}</span> {i.product_name}</span> },
+          { header: "Solicitudes", cell: (i: any) => i.requests?.length ? i.requests.map((r: any) => <div key={r.request} className="text-xs"><Link className="font-mono text-primary hover:underline" to={`/solicitudes/${r.request}`}>{r.number}</Link> · {r.section} · {fmtQty(r.quantity)}</div>) : <span className="text-xs text-slate-500">—</span> },
           { header: "Ordenado", className: "text-right", cell: (i: any) => fmtQty(i.quantity) },
           { header: "Recibido", className: "text-right", cell: (i: any) => fmtQty(i.received_quantity) },
           { header: "Pendiente", className: "text-right", cell: (i: any) => fmtQty(i.pending_quantity) },
@@ -176,59 +139,6 @@ function OrderDetail({ id, onClose, onDone }: { id: number; onClose: () => void;
   );
 }
 
-export function PurchaseRequests() {
-  const { can } = useAuth();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [f, setF] = useFilters("purchase-requests", { search: "", status: "", page: "1" });
-  const list = useList<any>("purchase-requests", f);
-  const [creating, setCreating] = useState(false);
-  const [detail, setDetail] = useState<any>(null);
-  const [notes, setNotes] = useState("");
-  const [error, setError] = useState("");
-  const refresh = () => qc.invalidateQueries({ queryKey: ["purchase-requests"] });
-  const act = async (action: string, msg: string) => { try { await api(`/purchase-requests/${detail.id}/${action}/`, { method: "POST", body: { notes } }); toast("ok", msg); setDetail(null); refresh(); } catch (e) { setError((e as Error).message); } };
-  return (
-    <div>
-      <PageHeader title="Solicitudes de compra" subtitle="Las sugerencias son informativas: ninguna compra se genera sin autorización.">
-        {can("purchasing.request") && <Button onClick={() => setCreating(true)}><Plus size={16} />Nueva solicitud</Button>}
-      </PageHeader>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <input className="input max-w-xs" placeholder="N.º o producto" value={f.search} onChange={(e) => setF({ search: e.target.value })} aria-label="Buscar" />
-        <select className="input w-auto" value={f.status} onChange={(e) => setF({ status: e.target.value })} aria-label="Estado"><option value="">Todos los estados</option>{Object.entries(REQ).map(([k, x]) => <option key={k} value={k}>{x[1]}</option>)}</select>
-      </div>
-      {list.isError && <ErrorNote>{(list.error as Error).message}</ErrorNote>}
-      <DataTable rows={list.data?.results ?? []} loading={list.isLoading} rowKey={(r) => r.id} empty="No hay solicitudes." columns={[
-        { header: "N.º", cell: (r) => <button className="font-mono text-primary hover:underline" onClick={() => { setNotes(""); setError(""); setDetail(r); }}>{r.number}</button> },
-        { header: "Fecha", cell: (r) => fmtDateTime(r.created_at) },
-        { header: "Sección", cell: (r) => r.section_name },
-        { header: "Productos", cell: (r) => r.items.map((i: any) => `${i.product_name} × ${fmtQty(i.quantity)}`).join(", ") },
-        { header: "Solicitó", cell: (r) => r.requested_by_name },
-        { header: "Estado", cell: (r) => <StateBadge state={REQ[r.status][0]} label={REQ[r.status][1]} /> },
-      ]} />
-      <Pagination page={Number(f.page)} count={list.data?.count ?? 0} onPage={(p) => setF({ page: String(p) })} />
-      {creating && <NewRequest onClose={() => setCreating(false)} onDone={refresh} />}
-      {detail && (
-        <Modal title={`Solicitud ${detail.number}`} onClose={() => setDetail(null)}>
-          <div className="space-y-3 text-sm">
-            <div className="flex items-center gap-3"><StateBadge state={REQ[detail.status][0]} label={REQ[detail.status][1]} /><span>{detail.section_name} · {detail.requested_by_name}</span></div>
-            <ul className="list-inside list-disc">{detail.items.map((i: any) => <li key={i.id}>{i.product_name} × {fmtQty(i.quantity)}{i.order_number && <span className="text-slate-500"> — en {i.order_number}</span>}</li>)}</ul>
-            {(detail.notes || detail.resolution_notes) && <p className="text-slate-600 dark:text-slate-400">{[detail.notes, detail.resolution_notes].filter(Boolean).join(" · ")}</p>}
-            {detail.status === "pending" && <Field label="Observaciones (obligatorias para rechazar)"><input name="notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>}
-            <ErrorNote>{error}</ErrorNote>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={() => setDetail(null)}>Cerrar</Button>
-              {["pending", "approved"].includes(detail.status) && can("purchasing.request") && <Button variant="secondary" onClick={() => act("cancel", "Solicitud cancelada.")}>Cancelar solicitud</Button>}
-              {detail.status === "pending" && can("purchasing.approve") && <Button variant="danger" onClick={() => act("reject", "Solicitud rechazada.")}>Rechazar</Button>}
-              {detail.status === "pending" && can("purchasing.approve") && <Button onClick={() => act("approve", "Solicitud aprobada.")}>Aprobar</Button>}
-            </div>
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
-}
-
 export function PurchaseOrders() {
   const { can } = useAuth();
   const qc = useQueryClient();
@@ -236,7 +146,7 @@ export function PurchaseOrders() {
   const list = useList<any>("purchase-orders", f);
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["purchase-orders"] }); qc.invalidateQueries({ queryKey: ["purchase-requests"] }); };
+  const refresh = () => { ["purchase-orders", "purchase-requests", "purchasable-items", "purchase-counters"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); };
   return (
     <div>
       <PageHeader title="Órdenes de compra" subtitle="Borrador → aprobación → envío → confirmación → recepción parcial o total.">

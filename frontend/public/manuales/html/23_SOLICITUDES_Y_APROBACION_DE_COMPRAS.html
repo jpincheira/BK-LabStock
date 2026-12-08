@@ -1,0 +1,403 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>23. Solicitudes y aprobación de compras (versión 1.3.0) — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="23-solicitudes-y-aprobación-de-compras-versión-130">23. Solicitudes y aprobación de compras (versión 1.3.0)</h1>
+<p>La versión 1.3.0 convierte las solicitudes de compra en un flujo completo: el solicitante crea la
+solicitud (borrador o envío inmediato), el sistema identifica al aprobador según reglas configurables, lo
+avisa por la campana y por correo, el aprobador aprueba (total o parcialmente), rechaza con un motivo o
+pide correcciones, y Compras genera las órdenes de compra con lo autorizado hasta la recepción. Todo queda
+en el historial y en la auditoría.</p>
+<p>Este documento es a la vez el <strong>tutorial de actualización</strong> (pasos 1 a 15, secciones 23.1 a 23.15) y la
+referencia del módulo (23.16 en adelante).</p>
+<h2 id="231-qué-incluye">23.1 Qué incluye</h2>
+<table>
+<thead>
+<tr>
+<th>Antes (1.2.0)</th>
+<th>Ahora (1.3.0)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Solicitud con sección, productos y cantidades</td>
+<td>Además: centro de costo, prioridad, fecha requerida, justificación, moneda, precio estimado, proveedor sugerido, referencia y fabricante, productos no catalogados (con permiso) y cotizaciones adjuntas</td>
+</tr>
+<tr>
+<td>5 estados</td>
+<td>13 estados con colores: Borrador, Pendiente de aprobación, En revisión, Correcciones solicitadas, Aprobada, Aprobada parcialmente, Rechazada, En gestión de compra, Orden de compra emitida, Recepción parcial, Recibida, Finalizada y Cancelada</td>
+</tr>
+<tr>
+<td>Aprobaba cualquiera con el permiso</td>
+<td><strong>Flujos de aprobación</strong>: reglas por sección, centro de costo, categoría, monto, prioridad o rol del solicitante; aprobadores principales y sustitutos; varios niveles; «basta uno» o «deben aprobar todos»</td>
+</tr>
+<tr>
+<td>Sin avisos</td>
+<td>Notificación interna (campana con contador rojo) y correo, con plantillas editables</td>
+</tr>
+<tr>
+<td>—</td>
+<td>Contador de solicitudes por aprobar junto al menú, independiente de las notificaciones leídas</td>
+</tr>
+<tr>
+<td>—</td>
+<td>Bandejas «Mis solicitudes de compra», «Solicitudes por aprobar» y «Solicitudes aprobadas»</td>
+</tr>
+<tr>
+<td>—</td>
+<td>Aprobación parcial por producto o cantidad, con motivo visible para el solicitante</td>
+</tr>
+<tr>
+<td>—</td>
+<td>Recordatorios y escalamiento automáticos</td>
+</tr>
+<tr>
+<td>—</td>
+<td>Estadísticas de compras con exportación a Excel, CSV y PDF</td>
+</tr>
+</tbody>
+</table>
+<p>Los números SC existentes se conservan; las solicitudes nuevas se numeran <strong>SC-AAAA-NNNN</strong> (p. ej.
+SC-2026-0001), con correlativo por año.</p>
+<h2 id="232-paso-1-respaldo-previo">23.2 Paso 1: respaldo previo</h2>
+<p>El script de actualización hace un respaldo verificado automáticamente, pero conviene tener uno propio
+antes de empezar:</p>
+<div class="highlight"><pre><span></span><code>./scripts/backup.sh<span class="w">                                                </span><span class="c1"># Linux</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">backup</span><span class="p">.</span><span class="n">ps1</span>      <span class="c"># Windows</span>
+</code></pre></div>
+<p><strong>Resultado esperado:</strong> un archivo <code>backups/labstock-AAAAMMDD-HHMMSS-N.dump</code> con su <code>.sha256</code>.</p>
+<h2 id="233-paso-2-descargar-la-versión-nueva">23.3 Paso 2: descargar la versión nueva</h2>
+<p>Si la versión 1.3.0 ya está publicada en la rama principal, use la actualización habitual (paso 3).
+Para instalarla <strong>antes</strong> de publicarla (p. ej. en un equipo de pruebas) desde su rama:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>origin
+git<span class="w"> </span>checkout<span class="w"> </span>feature/solicitudes-aprobacion
+git<span class="w"> </span>pull<span class="w"> </span>--ff-only
+</code></pre></div>
+<p>Los comandos son iguales en Windows (PowerShell) y Linux.</p>
+<blockquote>
+<p>La 1.3.0 se apoya en la 1.2.0 (marcas y proveedores). Si su instalación aún está en la 1.1.0, la
+actualización aplica ambas; revise antes el documento 22.</p>
+</blockquote>
+<h2 id="234-paso-3-actualizar">23.4 Paso 3: actualizar</h2>
+<p>Si hizo el paso 2 a mano, use el modo <code>--local</code> (no vuelve a descargar):</p>
+<div class="highlight"><pre><span></span><code>./scripts/update.sh<span class="w"> </span>--local<span class="w">                                          </span><span class="c1"># Linux</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">update</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Local</span>    <span class="c"># Windows</span>
+</code></pre></div>
+<p>Si la versión ya está en la rama principal, basta con <code>./scripts/update.sh</code> (Linux) o
+<code>powershell -ExecutionPolicy Bypass -File .\scripts\update.ps1</code> (Windows).</p>
+<p>Sin los scripts, los comandos equivalentes son:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>build<span class="w"> </span>--pull
+docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<p>El script pide escribir <strong>ACTUALIZAR</strong>, respalda, reconstruye las imágenes y reinicia. <strong>No se borra
+ningún dato ni se reinicializa la base de datos.</strong></p>
+<h2 id="235-paso-4-migraciones">23.5 Paso 4: migraciones</h2>
+<p>Las migraciones se aplican solas al iniciar el backend. Para aplicarlas o comprobarlas a mano:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>backend<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>migrate
+docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>backend<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>migrate<span class="w"> </span>--check
+</code></pre></div>
+<p>Se aplican cinco migraciones, cada una completa o nada:</p>
+<ol>
+<li><strong>Permisos</strong> (<code>accounts 0013</code>): agrega los 16 permisos nuevos a los roles y usuarios que ya tenían el
+   permiso equivalente (p. ej. quien podía aprobar ahora también puede rechazar y pedir correcciones).</li>
+<li><strong>Plantillas y cola de correo</strong> (<code>core 0013</code>): crea las 12 plantillas de notificación y la cola de envíos.</li>
+<li><strong>Motivos de rechazo</strong> (<code>core 0014</code>): crea la lista configurable con 8 motivos iniciales.</li>
+<li><strong>Estructura</strong> (<code>purchasing 0004</code>): campos nuevos de la solicitud, reglas de aprobación, historial,
+   versiones y vínculos solicitud–orden.</li>
+<li><strong>Traspaso</strong> (<code>purchasing 0005</code>): asigna aprobador a las solicitudes pendientes, registra su historial
+   como «Registrada antes de la versión 1.3.0» y vincula las solicitudes ya ordenadas con su orden de compra
+   (y su recepción, si existe).</li>
+</ol>
+<h2 id="236-paso-5-verificar">23.6 Paso 5: verificar</h2>
+<div class="highlight"><pre><span></span><code>./scripts/healthcheck.sh<span class="w">                                           </span><span class="c1"># Linux</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">healthcheck</span><span class="p">.</span><span class="n">ps1</span>  <span class="c"># Windows</span>
+</code></pre></div>
+<p><strong>Resultado esperado:</strong> <code>Actualización completada. Versión instalada: 1.3.0</code> y «Diagnóstico: sin
+problemas.» Entre a la aplicación: en el menú <strong>Abastecimiento</strong> aparecen «Mis solicitudes de compra»,
+«Solicitudes por aprobar» y «Solicitudes aprobadas» según sus permisos, y en <strong>Administración</strong>
+«Flujos de aprobación de compras» y «Plantillas de notificación».</p>
+<p>Verifique también que el servicio <code>worker</code> esté en ejecución (envía la cola de correo cada minuto y los
+recordatorios cada 15 minutos):</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>ps<span class="w"> </span>worker
+</code></pre></div>
+<h2 id="237-paso-6-configurar-el-correo">23.7 Paso 6: configurar el correo</h2>
+<p>En <strong>Configuración → Correo</strong> (documento 10) se usa la misma cuenta SMTP del sistema. La 1.3.0 agrega:</p>
+<ul>
+<li><strong>Dirección pública del sistema</strong>: base de los enlaces de los correos (p. ej.
+  <code>https://labstock.institucion.cl</code>). Sin ella los correos no llevan enlace.</li>
+<li><strong>Destinatarios adicionales de compras</strong>: reciben copia de todas las notificaciones de solicitudes.</li>
+<li><strong>Enviar por correo las notificaciones de solicitudes de compra</strong>: desactívelo para dejar solo las
+  internas (campana).</li>
+</ul>
+<p>Pulse <strong>Enviar correo de prueba</strong>. Los enlaces de los correos abren la solicitud <strong>solo después de iniciar
+sesión</strong> y con permiso para verla; ningún enlace aprueba o rechaza por sí solo. Si el servidor de correo
+falla, la solicitud y la decisión se guardan igual: el correo queda en la cola y se reintenta (1, 5, 15, 60
+y 240 minutos). Las credenciales se guardan cifradas y no se muestran en la pantalla ni en los registros.</p>
+<h2 id="238-paso-7-configurar-los-responsables-por-sección">23.8 Paso 7: configurar los responsables por sección</h2>
+<p>Hay dos formas, combinables:</p>
+<ol>
+<li><strong>Sin reglas</strong> (lo más simple): en <strong>Catálogo → Secciones</strong>, indique los <strong>Responsables</strong> de cada
+   sección. Ellos aprueban las solicitudes de su sección (un nivel, basta uno).</li>
+<li><strong>Con reglas</strong>: en <strong>Administración → Flujos de aprobación de compras</strong>, pulse <strong>Nueva regla</strong> e indique
+   cuándo se aplica (secciones, centros de costo, categorías, prioridades, rango de importe, rol del
+   solicitante; vacío = cualquiera) y quién aprueba (usuarios o roles, sustitutos, a quién escalar,
+   modo «basta uno» o «deben aprobar todos»). Para cada <strong>nivel</strong> se usa la primera regla activa, en orden,
+   que coincida. Una regla de nivel 2 agrega una segunda aprobación (p. ej. montos sobre $1.000.000 →
+   Dirección).</li>
+</ol>
+<p>Opciones generales de la misma pantalla: aprobación parcial, autoaprobación (desactivada por defecto),
+qué hacer si ninguna regla coincide, cuántas horas marcan una solicitud como atrasada, los indicadores del
+panel del aprobador y los recordatorios. Los <strong>motivos de rechazo</strong> se editan en <strong>Catálogo → Categorías y listas</strong>.</p>
+<p>Un aprobador debe tener el permiso «Aprobar solicitudes» y acceso a la sección. Si no hay ninguno válido,
+la solicitud <strong>queda en borrador</strong>, el solicitante ve el aviso y se notifica a quienes configuran los
+flujos.</p>
+<h2 id="239-paso-8-asignar-permisos">23.9 Paso 8: asignar permisos</h2>
+<p>En <strong>Administración → Usuarios y permisos</strong> (documento 6), grupo «Solicitudes de compra». Los permisos no
+dependen del nombre del rol: puede crear roles propios con cualquier combinación.</p>
+<table>
+<thead>
+<tr>
+<th>Permiso</th>
+<th>Para</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Crear solicitudes de compra</td>
+<td>Solicitantes</td>
+</tr>
+<tr>
+<td>Solicitar productos que no están en el catálogo</td>
+<td>Solicitantes autorizados</td>
+</tr>
+<tr>
+<td>Editar solicitudes propias / de otros usuarios</td>
+<td>Solicitantes / supervisores</td>
+</tr>
+<tr>
+<td>Eliminar borradores · Enviar para aprobación · Cancelar</td>
+<td>Solicitantes</td>
+</tr>
+<tr>
+<td>Ver solicitudes propias / de sus secciones / todas</td>
+<td>Según alcance</td>
+</tr>
+<tr>
+<td>Aprobar · Rechazar · Solicitar correcciones</td>
+<td>Aprobadores</td>
+</tr>
+<tr>
+<td>Gestionar solicitudes aprobadas</td>
+<td>Compras</td>
+</tr>
+<tr>
+<td>Registrar órdenes de compra (marcar enviada/confirmada)</td>
+<td>Compras</td>
+</tr>
+<tr>
+<td>Configurar flujos de aprobación y reasignar</td>
+<td>Administradores</td>
+</tr>
+<tr>
+<td>Configurar plantillas y reglas de notificación</td>
+<td>Administradores</td>
+</tr>
+<tr>
+<td>Consultar historial y auditoría</td>
+<td>Jefaturas, auditoría</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2310-paso-9-personalizar-las-plantillas-de-correo">23.10 Paso 9: personalizar las plantillas de correo</h2>
+<p><strong>Administración → Plantillas de notificación</strong>. Para cada uno de los 12 eventos (solicitud enviada,
+aprobada, rechazada, correcciones solicitadas, corregida, reasignada, orden emitida, recepción completa,
+fuera de plazo, escalada, cancelada y sin aprobador) puede:</p>
+<ul>
+<li>activarlo o desactivarlo, y elegir canal: notificación interna, correo o ambos;</li>
+<li>elegir destinatarios por función (aprobador, solicitante, Compras, responsables de la sección…), usuarios
+  y roles adicionales, CC y CCO;</li>
+<li>editar asunto y contenido con variables (<code>{{numero}}</code>, <code>{{solicitante}}</code>, <code>{{seccion}}</code>, <code>{{enlace}}</code>…;
+  clic para insertarlas) e incluir la tabla de productos;</li>
+<li>ver una <strong>vista previa</strong> con una solicitud real o datos de ejemplo, y <strong>enviar una prueba</strong>;</li>
+<li><strong>restablecer el original</strong>.</li>
+</ul>
+<p>En la pestaña <strong>Logo y firma</strong> se configuran la imagen de cabecera y la firma; en <strong>Cola de correo</strong> se ve
+cada envío (en cola, enviado, fallido con su error) y se puede reintentar.</p>
+<h2 id="2311-crear-una-solicitud-de-compra">23.11 Crear una solicitud de compra</h2>
+<p><strong>Abastecimiento → Mis solicitudes de compra → Nueva solicitud</strong>.</p>
+<ol>
+<li>Elija la sección (centro de costo, prioridad, fecha requerida y moneda son opcionales) y escriba la
+   <strong>justificación</strong> (obligatoria para enviar).</li>
+<li>Agregue productos del catálogo: al elegir uno se muestran su stock actual, stock mínimo, marca,
+   referencia y precio de referencia. <strong>Sugerir por stock mínimo</strong> propone los productos bajo el mínimo.
+   Con permiso, <strong>Producto no registrado</strong> permite pedir algo fuera del catálogo.</li>
+<li>Pulse <strong>Guardar borrador</strong> o <strong>Enviar para aprobación</strong>. Adjunte cotizaciones desde el detalle.</li>
+</ol>
+<p>La solicitud abre su página de detalle: estado, productos con stock, aprobadores, historial de estados y
+versiones. Mientras está en borrador o con correcciones solicitadas puede editarse; un borrador puede
+eliminarse.</p>
+<h2 id="2312-aprobar-rechazar-o-solicitar-correcciones">23.12 Aprobar, rechazar o solicitar correcciones</h2>
+<p>El aprobador ve el contador rojo junto a <strong>Solicitudes por aprobar</strong>, recibe la notificación en la campana
+y el correo. En la bandeja puede filtrar por sección, solicitante, prioridad, proveedor, fechas y monto; el
+<strong>tiempo de espera</strong> se marca en rojo al superar el plazo configurado.</p>
+<ul>
+<li><strong>Aprobar</strong>: desde la bandeja (con confirmación) o desde el detalle.</li>
+<li><strong>Aprobar parcialmente</strong>: indique la cantidad autorizada de cada producto (0 = no se aprueba) y el motivo
+  de cada reducción; el solicitante ve la diferencia.</li>
+<li><strong>Rechazar</strong>: elija un motivo de la lista (algunos exigen observaciones). La solicitud no puede
+  modificarse; el solicitante puede <strong>crear una nueva a partir de ella</strong>.</li>
+<li><strong>Solicitar correcciones</strong>: la solicitud vuelve al solicitante, que la corrige y reenvía; se guarda la
+  versión anterior.</li>
+</ul>
+<p>Si dos aprobadores actúan a la vez, solo la primera decisión vale; la segunda recibe un aviso. Por defecto
+nadie aprueba su propia solicitud. Todas las acciones son POST con sesión iniciada: no existen enlaces
+que aprueben o rechacen.</p>
+<h2 id="2313-gestionar-una-solicitud-aprobada">23.13 Gestionar una solicitud aprobada</h2>
+<p><strong>Abastecimiento → Solicitudes aprobadas</strong> (Compras). Pestañas: por gestionar, en gestión, ordenadas,
+recepción parcial, recibidas y finalizadas.</p>
+<ol>
+<li><strong>Tomar en gestión</strong> (opcional) indica que Compras está trabajando en ella.</li>
+<li><strong>Generar orden de compra</strong>: elija productos autorizados pendientes de una o varias solicitudes
+   (puede consolidar secciones), la cantidad y el precio, y el proveedor. Solo se ofrece lo autorizado que
+   aún no está en otra orden: <strong>una misma cantidad aprobada no puede comprarse dos veces</strong>. Los productos no
+   catalogados se <strong>asocian</strong> primero a un producto del catálogo.</li>
+<li>La orden sigue su ciclo habitual en <strong>Órdenes de compra</strong> (aprobación, envío, confirmación). Al
+   marcarla enviada, la solicitud pasa a «Orden de compra emitida» y se avisa al solicitante.</li>
+<li>La <strong>recepción</strong> contra la orden (documento 21) actualiza la solicitud a «Recepción parcial» o
+   «Recibida».</li>
+<li><strong>Finalizar</strong> cierra la solicitud (si la recepción está incompleta se exige el motivo).</li>
+</ol>
+<h2 id="2314-revisar-las-notificaciones">23.14 Revisar las notificaciones</h2>
+<p>La campana muestra un número rojo con las notificaciones sin leer y, al pulsarla, las últimas con enlace a
+cada solicitud. Puede marcarlas como leídas una por una o todas. Se actualiza sola cada 30 segundos. El
+contador de <strong>Solicitudes por aprobar</strong> es distinto: solo baja cuando la solicitud se decide.</p>
+<p>Quien tenga el permiso de aprobar ve además, al inicio del Dashboard, el <strong>panel del aprobador</strong>:
+pendientes, urgentes, atrasadas, monto pendiente por moneda y decisiones del mes.</p>
+<h2 id="2315-revertir-la-actualización">23.15 Revertir la actualización</h2>
+<p>Si algo falla, vuelva a la versión anterior y, si hace falta, restaure el respaldo del paso 1:</p>
+<div class="highlight"><pre><span></span><code>./scripts/update.sh<span class="w"> </span>--rollback<span class="w">                                   </span><span class="c1"># Linux</span>
+sudo<span class="w"> </span>./scripts/restore.sh<span class="w"> </span>backups/labstock-AAAAMMDD-HHMMSS-N.dump
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">update</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Rollback</span>   <span class="c"># Windows</span>
+<span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">restore</span><span class="p">.</span><span class="n">ps1</span> <span class="n">backups</span><span class="p">\</span><span class="n">labstock-AAAAMMDD-HHMMSS-N</span><span class="p">.</span><span class="n">dump</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Síntoma</th>
+<th>Causa probable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>La solicitud queda en borrador con «No hay un aprobador válido»</td>
+<td>Ninguna regla coincide y la sección no tiene responsables, o el aprobador no tiene permiso o acceso a la sección (23.8)</td>
+</tr>
+<tr>
+<td>No llegan correos</td>
+<td>SMTP desactivado o con error (Configuración → Correo), notificaciones por correo desactivadas, plantilla sin canal de correo, o el <code>worker</code> detenido. Revise <strong>Cola de correo</strong></td>
+</tr>
+<tr>
+<td>Los correos no traen enlace</td>
+<td>Falta la dirección pública del sistema (23.7)</td>
+</tr>
+<tr>
+<td>No se envían recordatorios</td>
+<td>Recordatorios desactivados o <code>worker</code> detenido</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2316-recordatorios-y-escalamiento">23.16 Recordatorios y escalamiento</h2>
+<p>Configurables en <strong>Flujos de aprobación de compras → Opciones generales</strong>. Por defecto: recordatorio al
+aprobador a las 24 y 48 horas y escalamiento a las 72 horas. El escalamiento avisa a los usuarios «Escalar
+a» de la regla (o a los sustitutos, o a los responsables de la sección) y les permite decidir. Puede contar
+solo horario hábil (días y horas configurables) y limitar los recordatorios por día. Cada recordatorio queda
+en el historial de la solicitud.</p>
+<h2 id="2317-estadísticas-de-compras">23.17 Estadísticas de compras</h2>
+<p><strong>Abastecimiento → Estadísticas de compras</strong> (permiso «Consultar historial y auditoría»). Filtros: fechas, sección,
+solicitante, proveedor y categoría. Muestra total, aprobadas, rechazadas, pendientes y atrasadas, tasa de
+aprobación, tiempo medio de aprobación y hasta la orden, montos por moneda, solicitudes por sección y
+usuario, productos más solicitados, motivos de rechazo y diferencias entre solicitado, aprobado y recibido.</p>
+<p>Los montos <strong>no se suman entre monedas</strong>: se muestran por moneda y solo se agrega el total en la moneda
+principal cuando hay tipos de cambio configurados para todas (Configuración → Tipos de cambio).
+Exportación del resumen y del detalle en Excel, CSV y PDF (también disponibles en <strong>Informes</strong>).</p>
+<h2 id="2318-estados-y-transiciones">23.18 Estados y transiciones</h2>
+<table>
+<thead>
+<tr>
+<th>Estado</th>
+<th>Color</th>
+<th>Siguiente</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Borrador</td>
+<td>gris</td>
+<td>Pendiente de aprobación, Cancelada</td>
+</tr>
+<tr>
+<td>Pendiente de aprobación</td>
+<td>ámbar</td>
+<td>En revisión, Aprobada, Aprobada parcialmente, Rechazada, Correcciones solicitadas, Cancelada</td>
+</tr>
+<tr>
+<td>En revisión</td>
+<td>azul</td>
+<td>(igual que Pendiente)</td>
+</tr>
+<tr>
+<td>Correcciones solicitadas</td>
+<td>naranjo</td>
+<td>Pendiente de aprobación (al reenviar), Cancelada</td>
+</tr>
+<tr>
+<td>Aprobada / Aprobada parcialmente</td>
+<td>verde / lima</td>
+<td>En gestión de compra, Orden de compra emitida, Cancelada</td>
+</tr>
+<tr>
+<td>Rechazada</td>
+<td>rojo</td>
+<td>— (se puede crear una nueva a partir de ella)</td>
+</tr>
+<tr>
+<td>En gestión de compra</td>
+<td>índigo</td>
+<td>Orden de compra emitida, Cancelada</td>
+</tr>
+<tr>
+<td>Orden de compra emitida</td>
+<td>violeta</td>
+<td>Recepción parcial, Recibida</td>
+</tr>
+<tr>
+<td>Recepción parcial</td>
+<td>cian</td>
+<td>Recibida, Finalizada</td>
+</tr>
+<tr>
+<td>Recibida</td>
+<td>verde azulado</td>
+<td>Finalizada</td>
+</tr>
+<tr>
+<td>Finalizada / Cancelada</td>
+<td>esmeralda / gris</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2319-auditoría">23.19 Auditoría</h2>
+<p>Cada creación, edición, envío, decisión, reasignación, escalamiento, cancelación, vínculo con órdenes,
+notificación y error de correo queda en la auditoría (<strong>Administración → Auditoría</strong>) y, para la
+solicitud, en el botón <strong>Auditoría</strong> de su detalle. Los cambios de reglas, plantillas y opciones también se
+registran con el valor anterior y el nuevo.</p><p class="pie">LabStock Manager 1.3.0 · 23. Solicitudes y aprobación de compras (versión 1.3.0)</p></body></html>

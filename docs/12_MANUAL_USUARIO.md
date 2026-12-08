@@ -136,10 +136,14 @@ Los movimientos hechos durante el conteo se conservan y se consideran al ajustar
 
 ## 12.13 Generar solicitudes de compra
 
-**Dónde:** Abastecimiento → Solicitudes de compra → **Crear solicitud**. El sistema sugiere productos
-bajo su **stock mínimo** (**Sugerir por stock mínimo**), con el proveedor preferente y su tiempo de entrega, explicando el cálculo y descontando lo pendiente de recibir. El supervisor
-aprueba o rechaza. Compras consolida solicitudes en **órdenes de compra** (borrador → aprobación →
-enviada → confirmada → recepción parcial o total). Al recibir, elija la orden en el ingreso.
+**Dónde:** Abastecimiento → Mis solicitudes de compra → **Nueva solicitud**. El sistema sugiere productos
+bajo su **stock mínimo** (**Sugerir por stock mínimo**), con el proveedor preferente y su tiempo de entrega, explicando el cálculo y descontando lo pendiente de recibir. Indique la
+justificación y guarde un borrador o **envíela para aprobación**. El aprobador que corresponda según los
+flujos configurados recibe un aviso en la campana y por correo, y aprueba (total o parcialmente),
+rechaza con un motivo o pide correcciones desde **Solicitudes por aprobar**. Compras genera las
+**órdenes de compra** con lo autorizado desde **Solicitudes aprobadas** (borrador → aprobación → enviada
+→ confirmada → recepción parcial o total). Al recibir, elija la orden en el ingreso. El paso a paso está
+en el documento 23.
 
 ## 12.14 Consultar estadísticas
 

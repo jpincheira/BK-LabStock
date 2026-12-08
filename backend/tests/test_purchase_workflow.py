@@ -658,3 +658,27 @@ def test_permissions_are_configurable_without_code(p):
     req = p.new()
     assert list(req.approvals.values_list("user__username", flat=True)) == ["hema"]
     workflow.reject(req=req, user=User.objects.get(pk=u.pk), reason=p.reason)
+
+
+
+def test_link_new_product_before_ordering(p, django_capture_on_commit_callbacks):
+    """Un producto nuevo autorizado se asocia al catálogo antes de incluirlo en una orden de compra."""
+    p.requester.extra_permissions = ["purchasing.request_new_product"]
+    p.requester.save()
+    p.requester = User.objects.get(pk=p.requester.pk)
+    req = p.new(items=[{"product": None, "new_product_name": "Anticuerpo anti-CD45", "quantity": 2}])
+    item = req.items.get()
+    with django_capture_on_commit_callbacks(execute=True):
+        assert p.w.client(p.manager).post(f"/api/purchase-requests/{req.id}/approve/", {}, format="json").status_code == 200
+    with pytest.raises(Exception):
+        purchasing.create_order(user=p.buyer, supplier=p.supplier, request_lines=[{"request_item": item}])
+    buyer = p.w.client(p.buyer)
+    assert "link_product" in buyer.get(f"/api/purchase-requests/{req.id}/").data["allowed_actions"]
+    assert p.w.client(p.requester).post(f"/api/purchase-requests/{req.id}/link-product/",
+                                        {"item": item.id, "product": p.w.product.id}, format="json").status_code == 403
+    r = buyer.post(f"/api/purchase-requests/{req.id}/link-product/", {"item": item.id, "product": p.w.product.id},
+                   format="json")
+    assert r.status_code == 200 and r.data["items"][0]["product"] == p.w.product.id
+    item.refresh_from_db()
+    order = purchasing.create_order(user=p.buyer, supplier=p.supplier, request_lines=[{"request_item": item}])
+    assert order.items.get().quantity == 2

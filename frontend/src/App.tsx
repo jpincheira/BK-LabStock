@@ -31,7 +31,12 @@ import Movements from "./pages/Movements";
 import Products from "./pages/Products";
 import Brands from "./pages/Brands";
 import MigrationReview from "./pages/MigrationReview";
-import { PurchaseOrders, PurchaseRequests } from "./pages/Purchasing";
+import { PurchaseOrders } from "./pages/Purchasing";
+import { ApprovalInbox, ApprovedInbox, MyRequests, RequestsAll } from "./pages/purchasing/Inboxes";
+import RequestDetail from "./pages/purchasing/RequestDetail";
+import PurchaseStats from "./pages/purchasing/PurchaseStats";
+import ApprovalFlows from "./pages/admin/ApprovalFlows";
+import NotificationTemplates from "./pages/admin/NotificationTemplates";
 import Quotations from "./pages/Quotations";
 import Quality from "./pages/Quality";
 import Receipts from "./pages/Receipts";
@@ -49,7 +54,7 @@ const PAGES: Record<string, React.ComponentType> = {
   "/": Dashboard, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
   "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers, "/ubicaciones": Locations,
   "/secciones": Sections, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
-  "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": PurchaseRequests, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,
+  "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": RequestsAll, "/mis-solicitudes": MyRequests, "/solicitudes-por-aprobar": ApprovalInbox, "/solicitudes-aprobadas": ApprovedInbox, "/estadisticas-compras": PurchaseStats, "/flujos-aprobacion": ApprovalFlows, "/plantillas-notificacion": NotificationTemplates, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,
   "/estadisticas": Stats, "/informes": Reports, "/importar": ImportPage, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
   "/personalizacion": Personalization, "/historial-configuracion": ConfigHistory, "/tareas": Tasks, "/tableros": Dashboards,
   "/disenar-informes": ReportBuilder, "/formatos-codigos": BarcodeFormats, "/marcas": Brands, "/revision-migracion": MigrationReview,
@@ -76,6 +81,8 @@ function Main() {
       <Routes>
         {allowed.filter((i) => PAGES[i.to]).map((i) => { const C = PAGES[i.to]; return <Route key={i.to} path={i.to} element={<C />} />; })}
         <Route path="/m/:code" element={<ModuleRecords />} />
+        {/* Destino de los enlaces de los correos: exige sesión; el servidor valida que pueda verla. */}
+        <Route path="/solicitudes/:id" element={<RequestDetail />} />
         {can("receipts.create") && <Route path="/ingresos/recepcion/:id" element={<Reception />} />}
         <Route path="/ayuda" element={<Help />} />
         <Route path="/ayuda/:slug" element={<Help />} />

@@ -216,6 +216,7 @@ class PurchaseRequestViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, m
         "approve": "purchasing.approve", "reject": "purchasing.reject", "request_changes": "purchasing.request_changes",
         "cancel": "purchasing.cancel", "reassign": "purchasing.configure_flows", "duplicate": "purchasing.request",
         "start_management": "purchasing.manage_approved", "complete": "purchasing.manage_approved",
+        "link_product": "purchasing.manage_approved",
         "counters": None, "meta": None, "audit_log": "purchasing.history", "product_info": "purchasing.request",
         "approver_candidates": "purchasing.configure_flows", "simulate": "purchasing.configure_flows",
     }
@@ -357,6 +358,13 @@ class PurchaseRequestViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, m
     def complete(self, request, pk=None):
         workflow.complete(req=self.get_object(), user=request.user, notes=str(request.data.get("notes") or ""),
                           request=request)
+        return self._one(pk)
+
+    @action(detail=True, methods=["post"], url_path="link-product")
+    def link_product(self, request, pk=None):
+        product = get_object_or_404(Product, pk=request.data.get("product") or 0)
+        workflow.link_product(req=self.get_object(), user=request.user, item_id=request.data.get("item") or 0,
+                              product=product, request=request)
         return self._one(pk)
 
     @action(detail=True, methods=["get"], url_path="audit")

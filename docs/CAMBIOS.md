@@ -1,5 +1,46 @@
 # Historial de cambios
 
+## 1.3.0 — 08-12-2026 (solicitudes y aprobación de compras)
+
+**Nuevo**
+- **Solicitudes de compra completas**: centro de costo, prioridad, fecha requerida, justificación, moneda,
+  precio estimado, proveedor sugerido, referencia y fabricante; productos no catalogados (permiso propio);
+  stock actual y mínimo al solicitar; cotizaciones adjuntas; borrador o envío inmediato; numeración
+  SC-AAAA-NNNN por año. 13 estados con colores e historial visual.
+- **Flujos de aprobación** (Administración → Flujos de aprobación de compras): reglas por sección, centro
+  de costo, categoría, prioridad, importe y rol del solicitante; aprobadores por usuario o rol, sustitutos
+  y escalamiento; varios niveles; «basta uno» o «deben aprobar todos». Sin reglas aprueban los
+  responsables de la sección. Sin aprobador válido la solicitud queda en borrador y se avisa.
+- **Aprobar, aprobar parcialmente** (por producto o cantidad, con motivo), **rechazar** (motivo de una
+  lista configurable) o **solicitar correcciones** (con versiones). Sin autoaprobación por defecto;
+  decisiones simultáneas sin conflicto; reasignación.
+- **Bandejas**: Mis solicitudes de compra, Solicitudes por aprobar (con tiempo de espera y filtros),
+  Solicitudes aprobadas (Compras) y consulta general. Contadores rojos en el menú, independientes de
+  las notificaciones leídas.
+- **Campana de notificaciones** con contador, panel desplegable, marcar leídas una o todas y
+  actualización automática. **Panel del aprobador** en el Dashboard (indicadores configurables).
+- **Correos de compras** con plantillas editables (12 eventos), variables, vista previa, prueba, logo y
+  firma; **cola de correo** con reintentos: una falla del servidor de correo nunca revierte una
+  decisión. Dirección pública del sistema y destinatarios adicionales en Configuración → Correo.
+- **Recordatorios y escalamiento** automáticos (24 h, 48 h y escalamiento a 72 h por defecto; horario
+  hábil opcional).
+- **Órdenes de compra desde lo autorizado**: consolidación de varias solicitudes y secciones, cantidades
+  parciales, sin compras duplicadas de la misma cantidad aprobada; la orden muestra qué solicitudes
+  cubre y la recepción actualiza cada solicitud.
+- **Estadísticas de compras** con filtros y exportación a Excel, CSV y PDF; montos por moneda (solo se
+  suman con tipos de cambio configurados). Informes «Solicitudes de compra» y «Estadísticas de
+  solicitudes de compra».
+- 16 permisos nuevos (grupo «Solicitudes de compra»), sin depender del nombre de los roles.
+
+**Cambios**
+- La pantalla anterior de solicitudes se reemplaza por las bandejas nuevas; «Nueva orden» ofrece solo
+  cantidades autorizadas pendientes de ordenar.
+- Marcar una orden como enviada o confirmada usa el permiso «Registrar órdenes de compra» (o «Gestionar
+  compras», como antes).
+
+**Actualización**: ver documento 23 (tutorial de 15 pasos). Las migraciones conservan todas las
+solicitudes y órdenes existentes.
+
 ## 1.2.0 — 04-12-2026 (marcas, proveedores y catálogo de reactivos)
 
 **Nuevo**

@@ -28,6 +28,7 @@ Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y 
 | [20 Seguridad](20_SEGURIDAD.md) | Informática, calidad |
 | [21 Recepción por escaneo](21_RECEPCION_POR_ESCANEO.md) | Operadores, administrador |
 | [22 Marcas, proveedores y actualización a 1.2.0](22_MARCAS_PROVEEDORES_Y_MIGRACION.md) | Administrador, informática |
+| [23 Solicitudes y aprobación de compras (1.3.0)](23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.md) | Todos, administrador, informática |
 | [Historial de cambios](CAMBIOS.md) | Todos |
 | [Estado de funcionalidades](ESTADO.md) | Todos |
 | [Arquitectura](00_ARQUITECTURA.md) | Desarrollo |

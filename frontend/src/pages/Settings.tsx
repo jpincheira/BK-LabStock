@@ -90,6 +90,9 @@ function EmailSettings({ digestHour, onDigestHour }: { digestHour: number; onDig
           <Field label="Hora del resumen diario" hint="Resumen de alertas y, los lunes, resumen semanal."><select className="input" value={digestHour} onChange={(e) => onDigestHour(Number(e.target.value))}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:05</option>)}</select></Field>
           <Field label="Remitente (correo)"><input name="smtp_from" className="input" value={v.from_email} onChange={(e) => set("from_email", e.target.value)} placeholder="inventario@institucion.cl" /></Field>
           <Field label="Remitente (nombre)"><input className="input" value={v.from_name} onChange={(e) => set("from_name", e.target.value)} placeholder="Inventario del laboratorio" /></Field>
+          <Field label="Dirección pública del sistema" hint="Base de los enlaces de los correos, p. ej. https://labstock.institucion.cl. Los enlaces exigen iniciar sesión."><input name="base_url" className="input" value={v.base_url ?? ""} onChange={(e) => set("base_url", e.target.value)} placeholder="https://labstock.institucion.cl" /></Field>
+          <Field label="Destinatarios adicionales de compras" hint="Reciben copia de las notificaciones de solicitudes de compra. Separados por comas."><input name="extra_recipients" className="input" value={v.extra_recipients ?? ""} onChange={(e) => set("extra_recipients", e.target.value)} /></Field>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={v.notifications_enabled ?? true} onChange={(e) => set("notifications_enabled", e.target.checked)} />Enviar por correo las notificaciones de solicitudes de compra (las internas se generan siempre)</label>
         </div>
         <ErrorNote>{error}</ErrorNote>
         <div className="flex flex-wrap items-end justify-between gap-3">

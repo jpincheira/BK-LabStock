@@ -18,7 +18,7 @@ export default function Notifications() {
   const regenerate = async () => { const r = await api("/notifications/refresh/", { method: "POST" }); toast("ok", r.created ? `${r.created} alerta(s) nueva(s).` : "No hay alertas nuevas."); refresh(); };
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Notificaciones" subtitle="Alertas de vencimientos, stock, lotes y transferencias. Se recalculan cada hora.">
+      <PageHeader title="Notificaciones" subtitle="Alertas de inventario (se recalculan cada hora) y avisos de solicitudes de compra (al instante).">
         <Button variant="secondary" onClick={regenerate}><RefreshCw size={15} />Actualizar ahora</Button>
         <Button variant="secondary" onClick={readAll}><CheckCheck size={15} />Marcar todas como leídas</Button>
       </PageHeader>

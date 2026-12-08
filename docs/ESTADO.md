@@ -1,10 +1,12 @@
-# Registro de funcionalidades — LabStock Manager 1.2.0
+# Registro de funcionalidades — LabStock Manager 1.3.0
 
 Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que pasan.
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
-Pruebas: 184 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
-90 verificaciones en navegador (`e2e/smoke.mjs`). En la 1.2.0 se agregaron 23 pruebas de marcas,
+Pruebas: 211 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+88 verificaciones en navegador (`e2e/smoke.mjs`). En la 1.3.0 se agregaron 27 pruebas de solicitudes y
+aprobación de compras (los 20 escenarios obligatorios, la migración desde 1.2.0 y casos adicionales) y el
+recorrido de navegador pasó a crear, aprobar y ordenar con el flujo nuevo. En la 1.2.0 se agregaron 23 pruebas de marcas,
 proveedores, listas configurables y de la migración de datos desde un catálogo 1.1.0 (los 22 escenarios
 de aceptación), y 14 verificaciones en navegador. En la 1.1.0 se agregaron 56 pruebas del intérprete de
 códigos y de la recepción por escaneo (los 6 códigos reales de ejemplo y los 26 escenarios de aceptación). En la versión 1.0.0 se reconstruyeron las imágenes de
@@ -37,6 +39,8 @@ en `.env`).
 | Etiquetas | PDF con QR y Code 128 del identificador del lote o de la ubicación; tamaño y copias configurables; una por página (térmica) u hoja A4 |
 | Control de calidad | Evaluación de lotes sin liberar (metodología, lote de referencia, criterios, resultados, conclusión); una evaluación abierta por lote; revisión del supervisor que libera o rechaza el lote; consumo del lote en evaluación solo con el motivo «Evaluación de reactivo»; informe PDF con firmas |
 | Compras | Solicitudes por sección con aprobación o rechazo; sugerencias explicadas por stock mínimo, con proveedor preferente y su plazo, que consideran lo pendiente de recibir; órdenes que consolidan solicitudes de varias secciones; estados borrador → aprobación → enviada → confirmada → parcial o totalmente recibida; recepción contra la orden con aviso de exceso; atraso de entrega; PDF de la orden |
+| Solicitudes y aprobación (1.3.0) | 13 estados con colores e historial; borrador, envío, edición, corrección con versiones, cancelación y nueva solicitud desde una rechazada; productos no catalogados con permiso; flujos configurables por sección, centro de costo, categoría, prioridad, importe y rol, con niveles, modo uno/todos, sustitutos, reasignación y escalamiento; sin autoaprobación por defecto; decisiones simultáneas sin conflicto (bloqueo de fila); aprobación parcial con motivo; rechazo con motivo configurable; sin aprobador válido queda en borrador y avisa; bandejas con filtros y contadores; órdenes desde lo autorizado sin compras duplicadas; recepción que actualiza la solicitud; estadísticas por moneda con exportación |
+| Notificaciones de compras | Campana con contador y panel; 12 plantillas editables con variables, vista previa, prueba y restablecimiento; destinatarios por función, usuario, rol, CC y CCO; cola de correo con reintentos y auditoría de fallas; sin duplicados por evento; recordatorios en horario hábil opcional; enlaces que exigen sesión (nunca aprueban por GET) |
 | Informes | 17 informes (catálogo de reactivos con sus relaciones, inventario, valorizado, vencimientos, bajo mínimo, ingresos, egresos, consumo mensual y por usuario, pérdidas, transferencias, ajustes, trazabilidad por lote, evaluaciones, inventario físico, solicitudes de compra, auditoría) con vista previa y exportación a PDF, Excel y CSV; encabezado institucional, filtros usados, usuario, fecha, numeración y espacio de firmas; restringidos por sección y permiso; cada exportación se audita |
 | Estadísticas | Consumo diario, semanal y mensual; por sección, categoría, usuario y motivo; rotación, cobertura, ABC por valor y XYZ por variabilidad; pérdidas; fórmulas visibles junto a cada indicador; exportación de los datos |
 | Predicción | Consumo promedio, stock de seguridad, punto de reposición, fecha de agotamiento, fecha y cantidad de pedido recomendadas, riesgo de vencimiento antes del consumo y de sobrestock; explicación por producto; aviso de confiabilidad limitada; nunca genera compras |

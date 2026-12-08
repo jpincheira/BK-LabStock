@@ -34,6 +34,7 @@ Navegadores ──HTTP/HTTPS──▶ web (Caddy) ──/api──▶ backend (D
 | Validación antes de producción | [18](18_VALIDACION_FUNCIONAL.md) |
 | API e integraciones | [19](19_DOCUMENTACION_API.md) |
 | Seguridad | [20](20_SEGURIDAD.md) |
+| Solicitudes de compra: flujos de aprobación, plantillas de correo, recordatorios | [23](23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.md) |
 
 ## 13.3 Variables de entorno (`.env`)
 

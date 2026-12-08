@@ -168,6 +168,8 @@ def allowed_actions(user, req):
             out.append("start_management")
         if req.status in TRANSITIONS["complete"][0]:
             out.append("complete")
+        if req.status in PurchaseRequest.PURCHASABLE and any(i.product_id is None for i in req.items.all()):
+            out.append("link_product")
     if req.status == S.REJECTED and user.has_code("purchasing.request") and own:
         out.append("duplicate")
     return out
@@ -803,6 +805,30 @@ def start_management(*, req, user, request=None):
     req.save(update_fields=["status", "updated_at"])
     _event(req, "in_purchasing", user, before, S.IN_PURCHASING)
     _log("in_purchasing", req, user, request, changes={"estado": [before, S.IN_PURCHASING]})
+    return req
+
+
+@transaction.atomic
+def link_product(*, req, user, item_id, product, request=None):
+    """Asocia un producto del catálogo a una línea «producto nuevo» ya autorizada, para poder ordenarla."""
+    req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
+    if not user.has_code("purchasing.manage_approved"):
+        raise Forbidden("No tiene permiso para gestionar solicitudes aprobadas.")
+    if req.status not in PurchaseRequest.PURCHASABLE:
+        raise BusinessError(f"La solicitud está «{req.get_status_display()}».")
+    item = req.items.filter(pk=item_id).first()
+    if item is None:
+        raise BusinessError("El producto no pertenece a esta solicitud.")
+    if item.product_id:
+        raise BusinessError("Este producto ya está asociado al catálogo.")
+    if not product.is_active:
+        raise BusinessError("El producto del catálogo está inactivo.")
+    item.product = product
+    item.save(update_fields=["product"])
+    detail = f"«{item.new_product_name}» asociado a {product.internal_code} · {product.name}"
+    _event(req, "product_linked", user, detail=detail)
+    _log("product_linked", req, user, request, changes={"producto": [item.new_product_name, product.internal_code]},
+         detail=detail)
     return req
 
 
