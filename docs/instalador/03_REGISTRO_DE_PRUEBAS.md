@@ -135,6 +135,17 @@ principio y volvía a pedir lo mismo (bucle).
 de confirmar en el mismo equipo real.** La lógica de DISM y de `wsl --update` no se pudo ejecutar en un
 Windows real desde el entorno de desarrollo.
 
+### Segunda prueba en el mismo equipo (08-12-2026)
+
+Con el instalador corregido, **WSL2 y Docker Desktop quedaron instalados** (Docker 29.10.1, Compose 5.8.1) y
+la reanudación tras el reinicio funcionó. **Nueva falla** en «Imágenes Docker»: `error getting credentials
+… A specified logon session does not exist`. Causa: Docker Desktop configura un almacén de credenciales de
+Windows que no funciona desde un proceso elevado o una tarea programada, y bloquea incluso la descarga de
+imágenes públicas. Corrección: el instalador usa una carpeta de configuración de Docker propia, sin almacén
+de credenciales (conserva contexto y complementos; no modifica la configuración del usuario). Cubierto por
+una prueba unitaria y comprobado en Linux y en el runner de Windows; **pendiente de confirmar en el equipo
+real**.
+
 ## Otras pruebas ejecutadas
 
 | Prueba | Resultado | Detalle |
@@ -146,7 +157,7 @@ Windows real desde el entorno de desarrollo.
 | Paquete `.deb` | Exitosa | `apt install ./…deb` instala dependencias, Manager, motor, acceso en el menú, ícono y política de polkit; el Manager abre; `dpkg -r` no toca instancias ni datos. |
 | Instalador `.sh` | Exitosa | Instala en `/opt/bk-labstock`; una copia con 1 byte alterado se rechaza («el instalador está dañado (SHA-256 no coincide)»). |
 | Paquete `.rpm` | Parcial | Construido; metadatos, dependencias y lista de archivos verificados. No instalado en Fedora/RHEL. |
-| Pruebas unitarias del motor | 27/27 | `installer/tests/test_engine_unit.py` (filtrado de secretos, validación de rutas e identificadores, `.env`, cifrado de respaldos, normalización, catálogo de errores documentado). |
+| Pruebas unitarias del motor | 28/28 | `installer/tests/test_engine_unit.py` (filtrado de secretos, validación de rutas e identificadores, `.env`, cifrado de respaldos, normalización, catálogo de errores documentado). |
 | Pruebas del backend | 221 ejecutadas, 218 exitosas | Incluye las 10 nuevas de mantenimiento (`test_maintenance.py`, todas exitosas). Las 3 fallas son de respaldo de la aplicación y se deben al entorno: el `pg_dump` del equipo era más antiguo que el servidor PostgreSQL 17. En GitHub Actions se instala el cliente 17. |
 
 ## Pruebas pendientes

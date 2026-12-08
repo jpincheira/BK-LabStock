@@ -336,6 +336,47 @@ def boot_id():
     return int((time.time() - up) // 120)
 
 
+def isolate_docker_credentials(force=False):
+    """Hace que los comandos de Docker del instalador no usen el almacén de credenciales de Windows.
+
+    Docker Desktop configura «credsStore: desktop/wincred». Cuando el instalador se ejecuta elevado o desde una
+    tarea programada, ese almacén falla («A specified logon session does not exist») e impide incluso
+    descargar imágenes públicas. BK-LabStock solo usa imágenes públicas, así que se emplea una carpeta de
+    configuración propia sin almacén de credenciales, conservando el contexto y los complementos de Docker.
+    No se modifica la configuración de Docker del usuario."""
+    if not (IS_WINDOWS or IS_MAC or force):
+        return None
+    from .paths import registry_dir
+
+    try:
+        src = Path(os.environ.setdefault("BKLAB_DOCKER_CONFIG_ORIG",
+                                         os.environ.get("DOCKER_CONFIG") or str(Path.home() / ".docker")))
+        dst = registry_dir() / "docker-config"
+        dst.mkdir(parents=True, exist_ok=True)
+        try:
+            cfg = json.loads((src / "config.json").read_text(encoding="utf-8"))
+            if not isinstance(cfg, dict):
+                cfg = {}
+        except (OSError, ValueError):
+            cfg = {}
+        for key in ("credsStore", "credHelpers", "auths"):
+            cfg.pop(key, None)
+        cfg["auths"] = {}
+        plugin_dirs = [src / "cli-plugins"]
+        if IS_WINDOWS:
+            plugin_dirs += [Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Docker" / "cli-plugins",
+                            Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "Docker" / "cli-plugins"]
+        extra = [str(d) for d in plugin_dirs if d.is_dir()]
+        cfg["cliPluginsExtraDirs"] = list(dict.fromkeys(extra + list(cfg.get("cliPluginsExtraDirs") or [])))
+        (dst / "config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        if (src / "contexts").is_dir():
+            shutil.copytree(src / "contexts", dst / "contexts", dirs_exist_ok=True)
+        os.environ["DOCKER_CONFIG"] = str(dst)
+        return dst
+    except OSError:
+        return None
+
+
 def existing_installations():
     from .instance import Registry
 

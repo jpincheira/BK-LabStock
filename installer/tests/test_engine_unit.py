@@ -1,4 +1,5 @@
 """Pruebas unitarias del motor (sin Docker). Ejecutar: python -m pytest installer/tests/test_engine_unit.py"""
+import json
 import os
 import sys
 from pathlib import Path
@@ -198,3 +199,25 @@ def test_pending_install_keeps_options_without_secrets(monkeypatch, tmp_path):
     got = install.load_pending()
     assert got["lab"]["lab_name"] == "Laboratorio Clínico" and got["admin"] == {"username": "jefatura"}
     assert cfg["admin"]["password"] == "Secreta-123456"  # no altera la configuración en uso
+
+
+def test_docker_config_without_credential_store(monkeypatch, tmp_path):
+    from bklab_installer.engine import system
+
+    user = tmp_path / "usuario" / ".docker"
+    (user / "contexts" / "meta" / "abc").mkdir(parents=True)
+    (user / "contexts" / "meta" / "abc" / "meta.json").write_text('{"Name":"desktop-linux"}')
+    (user / "cli-plugins").mkdir()
+    original = {"auths": {"https://index.docker.io/v1/": {}}, "credsStore": "desktop",
+                "credHelpers": {"x": "wincred"}, "currentContext": "desktop-linux"}
+    (user / "config.json").write_text(json.dumps(original))
+    monkeypatch.setenv("BKLAB_REGISTRY_DIR", str(tmp_path / "reg"))
+    monkeypatch.setenv("BKLAB_DOCKER_CONFIG_ORIG", str(user))
+    monkeypatch.setenv("DOCKER_CONFIG", "x")
+    dst = system.isolate_docker_credentials(force=True)
+    cfg = json.loads((dst / "config.json").read_text())
+    assert "credsStore" not in cfg and "credHelpers" not in cfg and cfg["auths"] == {}
+    assert cfg["currentContext"] == "desktop-linux" and str(user / "cli-plugins") in cfg["cliPluginsExtraDirs"]
+    assert (dst / "contexts" / "meta" / "abc" / "meta.json").is_file()
+    assert os.environ["DOCKER_CONFIG"] == str(dst)
+    assert json.loads((user / "config.json").read_text()) == original  # la configuración del usuario no se toca

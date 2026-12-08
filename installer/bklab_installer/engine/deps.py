@@ -349,5 +349,6 @@ def ensure(progress, *, accept_docker_license=False):
     elif IS_MAC:
         raise EngineError("BKL-110", "Instale Docker Desktop para Mac y vuelva a ejecutar el instalador.",
                           component="Docker Desktop", solution="https://docs.docker.com/desktop/setup/install/mac-install/")
+    system.isolate_docker_credentials()  # Docker Desktop recién instalado ya creó su configuración y contexto
     log.info(f"Dependencias instaladas: {installed or 'ninguna'}")
     return {"installed": installed}

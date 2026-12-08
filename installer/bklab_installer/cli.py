@@ -8,7 +8,7 @@ import argparse
 import json
 import sys
 
-from .engine import log, proc
+from .engine import log, proc, system
 from .engine.errors import EngineError
 from .engine.progress import json_sink
 
@@ -278,6 +278,7 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
+    system.isolate_docker_credentials()
     params = {}
     if args.stdin:
         # Los parámetros llegan siempre en UTF-8 (nombres con acentos, contraseñas), sin depender de la consola.
