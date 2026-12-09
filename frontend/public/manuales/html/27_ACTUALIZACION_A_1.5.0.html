@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>27. Actualización de 1.4.0 a 1.5.0 sin pérdida de datos — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="27-actualización-de-140-a-150-sin-pérdida-de-datos">27. Actualización de 1.4.0 a 1.5.0 sin pérdida de datos</h1>
+<p>La actualización conserva la base de datos (volumen <code>&lt;proyecto&gt;_db_data</code>), <code>.env</code>, <code>backups\</code>, <code>certs\</code>,
+<code>logs\</code> y toda la configuración institucional. Tiempo estimado: 10 a 20 minutos (la aplicación queda
+detenida unos 2 a 5 minutos durante las migraciones).</p>
+<h2 id="271-qué-cambia-en-los-datos">27.1 Qué cambia en los datos</h2>
+<table>
+<thead>
+<tr>
+<th>Migración</th>
+<th>Qué hace</th>
+<th>¿Borra datos?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>catalog 0008_v150_supplier_contacts</code></td>
+<td>Tabla nueva de contactos de proveedor.</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>purchasing 0006_v150_oc_flow</code></td>
+<td>Campos nuevos de la orden (emitida por/el, enviada por, motivos de autorización, cancelaciones) y de la solicitud (cierre, no recibido); tabla de comunicaciones con proveedores.</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>purchasing 0007_v150_migrate_orders</code></td>
+<td>Completa «emitida por/el» con el aprobador de las órdenes antiguas. Las solicitudes en estado «Recibida» pasan a «Finalizada» (automática), con un evento que lo explica. Reversible.</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>receiving 0004_v150_reception_exceptions</code></td>
+<td>Campos de excepción autorizada en las filas de recepción.</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>inventory 0012_v150_count_scan</code></td>
+<td>Alcance del inventario y tabla de lecturas de conteo.</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>core 0015_v150_theme_catalogs</code></td>
+<td>Cambia el color principal al azul institucional <strong>solo si seguía el verde predeterminado</strong>; marca el motivo «Compra»; agrega la plantilla «Productos pendientes». Los colores, logos e íconos propios se conservan.</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p>Las migraciones solo agregan tablas o columnas (con valor por omisión o vacías) y completan datos. No hay
+<code>RemoveField</code>, <code>DeleteModel</code> ni SQL destructivo (lo verifica la prueba automatizada VAL-32).</p>
+<p>Los roles reciben los permisos nuevos derivados de los que ya tenían (ver
+<a href="24_RECEPCION_CONTRA_ORDEN_DE_COMPRA.html">24_RECEPCION_CONTRA_ORDEN_DE_COMPRA.md</a> §24.6).</p>
+<h2 id="272-protecciones-del-script-de-actualización">27.2 Protecciones del script de actualización</h2>
+<ul>
+<li>Identifica el <strong>proyecto Docker</strong> de esta carpeta (<code>COMPOSE_PROJECT_NAME</code> del <code>.env</code>, la carpeta de
+  trabajo de los contenedores existentes o el nombre de la carpeta) y lo <strong>fija en <code>.env</code></strong>. Si otra
+  carpeta usa el mismo nombre de proyecto, se detiene.</li>
+<li>Comprueba que exista el volumen de datos <code>&lt;proyecto&gt;_db_data</code> <strong>antes</strong> de hacer cambios, para no crear
+  una base de datos vacía.</li>
+<li>Crea un respaldo y verifica su huella SHA-256 y su tamaño. Sin respaldo válido no actualiza.</li>
+<li>Aplica las migraciones en un paso explícito, con la base de datos en marcha y la aplicación detenida.</li>
+<li>Solo actúa sobre los contenedores de BK-LabStock. <strong>Nunca</strong> usa <code>docker compose down --volumes</code>,
+  <code>docker system prune</code> ni toca otros proyectos (por ejemplo InvenTree en <code>C:\BKLab\inventree</code>).</li>
+<li>Guarda todo en <code>logs\update-AAAAMMDD-HHMMSS.log</code> e indica cómo recuperar si algo falla.</li>
+</ul>
+<h2 id="273-paso-a-paso-en-windows-11-instalación-en-cbk-labstock">27.3 Paso a paso en Windows 11 (instalación en <code>C:\BK-LabStock</code>)</h2>
+<ol>
+<li><strong>Avise</strong> a los usuarios y elija un horario sin operación.</li>
+<li>Inicie sesión en Windows con el usuario que ejecuta Docker Desktop y espere que Docker Desktop indique
+   <em>Engine running</em>.</li>
+<li>Abra <strong>PowerShell como administrador</strong> y vaya a la carpeta:
+   <div class="highlight"><pre><span></span><code><span class="nb">cd </span><span class="n">C</span><span class="p">:\</span><span class="n">BK-LabStock</span>
+</code></pre></div></li>
+<li>Verifique el estado actual (deben verse los servicios <code>db</code>, <code>redis</code>, <code>backend</code>, <code>worker</code>, <code>web</code>):
+   <div class="highlight"><pre><span></span><code><span class="n">docker</span> <span class="n">compose</span> <span class="nb">ps</span>
+</code></pre></div></li>
+<li><strong>Respaldo manual adicional</strong> (recomendado):
+   <div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">backup</span><span class="p">.</span><span class="n">ps1</span>
+</code></pre></div>
+   Copie el archivo más reciente de <code>C:\BK-LabStock\backups\</code> a otro disco o equipo.</li>
+<li>Exporte el informe <em>Inventario actual</em> desde la aplicación (para comparar después).</li>
+<li>Actualice:
+   - <strong>Si la carpeta es un repositorio git</strong> (existe <code>C:\BK-LabStock\.git</code>):
+     <div class="highlight"><pre><span></span><code><span class="n">git</span> <span class="n">status</span>
+<span class="n">git</span> <span class="n">fetch</span>
+<span class="n">git</span> <span class="n">checkout</span> <span class="n">main</span>
+<span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">update</span><span class="p">.</span><span class="n">ps1</span>
+</code></pre></div>
+     Escriba <strong>ACTUALIZAR</strong> cuando se solicite.
+   - <strong>Si no es un repositorio git:</strong> descomprima el paquete de la versión 1.5.0 <strong>sobre</strong>
+     <code>C:\BK-LabStock</code> reemplazando archivos (no borre <code>.env</code>, <code>backups\</code>, <code>certs\</code> ni <code>logs\</code>) y ejecute:
+     <div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">update</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Local</span>
+</code></pre></div></li>
+<li>Revise que el final diga <code>Actualización completada. Versión instalada: 1.5.0</code>, <code>sin migraciones
+   pendientes</code> y el diagnóstico sin problemas.</li>
+<li>Compruebe que InvenTree sigue funcionando (sus contenedores no se detuvieron):
+   <div class="highlight"><pre><span></span><code><span class="n">docker</span> <span class="nb">ps </span><span class="p">-</span><span class="n">-format</span> <span class="s2">"table {{.Names}}\t{{.Status}}"</span>
+</code></pre></div></li>
+<li><strong>Verificación funcional</strong> (ver §27.5).</li>
+<li><strong>Opcional — bandeja:</strong> copie la carpeta <code>tray</code> del paquete 1.5.0 a <code>C:\BK-LabStock\tray</code>, ejecute
+    <code>BK-LabStock-Manager.exe</code> y, en su menú, active <em>Iniciar automáticamente con Windows</em>. Ver
+    <a href="26_APLICACION_DE_BANDEJA.html">26_APLICACION_DE_BANDEJA.md</a>.</li>
+</ol>
+<p>Con el instalador gráfico (BK-LabStock Manager), use <strong>Actualizaciones → Buscar actualizaciones</strong> y siga el
+asistente: también respalda antes y revierte automáticamente si la versión nueva no arranca.</p>
+<h2 id="274-si-algo-falla">27.4 Si algo falla</h2>
+<div class="highlight"><pre><span></span><code><span class="nb">cd </span><span class="n">C</span><span class="p">:\</span><span class="n">BK-LabStock</span>
+<span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">update</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Rollback</span>
+</code></pre></div>
+<p>Si la versión anterior no arranca con la base de datos migrada, restaure el respaldo previo que el script
+indica en pantalla (también queda en <code>logs\update-previous.txt</code>):</p>
+<div class="highlight"><pre><span></span><code><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">Bypass</span> <span class="o">-File</span> <span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">restore</span><span class="p">.</span><span class="n">ps1</span> <span class="n">backups</span><span class="p">\&lt;</span><span class="n">archivo</span> <span class="n">indicado</span><span class="p">&gt;</span>
+</code></pre></div>
+<p>Envíe a soporte el archivo <code>logs\update-&lt;fecha&gt;.log</code>.</p>
+<h2 id="275-verificación-después-de-actualizar">27.5 Verificación después de actualizar</h2>
+<ul>
+<li>Ingrese y compruebe que el total de existencias coincide con el informe exportado en el paso 6.</li>
+<li><strong>Compras:</strong> abra una solicitud aprobada, genere su orden: debe quedar «Emitida» sin pedir otra
+  aprobación. Las solicitudes antes «Recibidas» aparecen «Finalizadas».</li>
+<li><strong>Ingresos:</strong> con motivo «Compra» elija la orden; deben aparecer los productos esperados.</li>
+<li><strong>Inventarios:</strong> cree un inventario de una ubicación y escanee un producto.</li>
+<li><strong>Apariencia:</strong> si usaba el verde predeterminado, ahora verá el azul institucional; si tenía un color
+  propio, se conserva (puede aplicar el tema con <em>Administración → Apariencia → Aplicar tema institucional</em>).</li>
+<li>Revise <strong>Auditoría</strong>: deben verse los eventos de la actualización y de la prueba.</li>
+</ul>
+<p>Las pruebas manuales en Windows 11 del protocolo (VAL-23 a VAL-28, bandeja) se registran en
+<a href="18_VALIDACION_FUNCIONAL.html">18_VALIDACION_FUNCIONAL.md</a>.</p><p class="pie">LabStock Manager 1.5.0 · 27. Actualización de 1.4.0 a 1.5.0 sin pérdida de datos</p></body></html>

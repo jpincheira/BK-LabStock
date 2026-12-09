@@ -35,6 +35,10 @@ Navegadores ──HTTP/HTTPS──▶ web (Caddy) ──/api──▶ backend (D
 | API e integraciones | [19](19_DOCUMENTACION_API.md) |
 | Seguridad | [20](20_SEGURIDAD.md) |
 | Solicitudes de compra: flujos de aprobación, plantillas de correo, recordatorios | [23](23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.md) |
+| Órdenes de compra, recepción contra la orden, aviso a proveedores, cierre de solicitudes | [24](24_RECEPCION_CONTRA_ORDEN_DE_COMPRA.md) |
+| Inventario físico por escaneo | [25](25_INVENTARIO_FISICO_POR_ESCANEO.md) |
+| Bandeja de Windows (BK-LabStock Manager — Server Tray) | [26](26_APLICACION_DE_BANDEJA.md) |
+| Actualizar de 1.4.0 a 1.5.0 | [27](27_ACTUALIZACION_A_1.5.0.md) |
 
 ## 13.3 Variables de entorno (`.env`)
 

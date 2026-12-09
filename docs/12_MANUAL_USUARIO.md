@@ -125,14 +125,17 @@ movimiento original sigue visible. Cada movimiento puede revertirse una sola vez
 
 ## 12.12 Realizar un inventario físico y conciliar diferencias
 
-**Dónde:** Operación → Inventario físico → **Iniciar conteo**: alcance (sección, ubicación o categoría)
-y si es **ciego** (sin mostrar el stock esperado).
+**Dónde:** Operación → Inventario físico → **Iniciar conteo**: alcance (general, sección, categoría,
+ubicación, equipo, producto o lote) y si es **ciego** (sin mostrar el stock esperado).
 
-1. Cuente y registre cada lote; agregue lotes encontrados que no estaban en el sistema.
-2. Si hay diferencias, puede hacer un segundo conteo; cada diferencia exige justificación.
-3. **Enviar a aprobación**. El supervisor **Aprueba y ajusta**: se generan ajustes auditables.
+1. **Escanee** cada unidad (o escriba la cantidad en la fila). Si el código no trae el lote, elija la fila;
+   agregue los lotes encontrados que no estaban en el sistema. Use **Deshacer** o el historial de lecturas
+   para corregir.
+2. Marque **Confirmar 0** en los lotes que no están: «no contado» y «cero» son distintos.
+3. **Finalizar conteo**: justifique cada diferencia. El supervisor **aprueba o rechaza cada ítem**: solo
+   los aprobados generan ajustes auditables.
 
-Los movimientos hechos durante el conteo se conservan y se consideran al ajustar.
+Los movimientos hechos durante el conteo se consideran al ajustar. Detalle en el documento 25.
 
 ## 12.13 Generar solicitudes de compra
 
@@ -141,9 +144,10 @@ bajo su **stock mínimo** (**Sugerir por stock mínimo**), con el proveedor pref
 justificación y guarde un borrador o **envíela para aprobación**. El aprobador que corresponda según los
 flujos configurados recibe un aviso en la campana y por correo, y aprueba (total o parcialmente),
 rechaza con un motivo o pide correcciones desde **Solicitudes por aprobar**. Compras genera las
-**órdenes de compra** con lo autorizado desde **Solicitudes aprobadas** (borrador → aprobación → enviada
-→ confirmada → recepción parcial o total). Al recibir, elija la orden en el ingreso. El paso a paso está
-en el documento 23.
+**órdenes de compra** con lo autorizado desde **Solicitudes aprobadas**: la orden queda **Emitida** sin
+otra aprobación (salvo que exceda lo aprobado) → enviada al proveedor → recepción parcial o completa. Al
+recibir, elija el motivo **Compra** y la orden: verá los productos esperados y lo pendiente. La solicitud
+se **finaliza automáticamente** al recibir todo lo aprobado. El paso a paso está en los documentos 23 y 24.
 
 ## 12.14 Consultar estadísticas
 

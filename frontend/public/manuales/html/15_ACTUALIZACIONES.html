@@ -20,6 +20,10 @@ de datos se aplican automáticamente al iniciar la nueva versión.</p>
 <li>Elija un horario sin operación (la aplicación queda detenida unos minutos) y avise a los usuarios.</li>
 </ol>
 <blockquote>
+<p><strong>Actualización a 1.5.0:</strong> siga <a href="27_ACTUALIZACION_A_1.5.0.html">27_ACTUALIZACION_A_1.5.0.md</a> (paso a paso
+para Windows 11, migraciones y verificación). Desde 1.5.0 el script fija el nombre del proyecto Docker en
+<code>.env</code> (<code>COMPOSE_PROJECT_NAME</code>), verifica el volumen de datos antes de actualizar y deja un registro en
+<code>logs/update-*.log</code>.</p>
 <p><strong>Actualización a 1.2.0:</strong> reorganiza marcas, proveedores y campos del catálogo y migra los datos.
 Antes de actualizar lea <a href="22_MARCAS_PROVEEDORES_Y_MIGRACION.html">22_MARCAS_PROVEEDORES_Y_MIGRACION.md</a>,
 que incluye un análisis previo sin modificar datos y los comandos exactos.</p>
@@ -61,4 +65,4 @@ los movimientos registrados después de actualizar; anótelos antes).</p>
 <h2 id="156-personalizaciones">15.6 Personalizaciones</h2>
 <p>La configuración institucional, roles, listas y demás ajustes viven en la base de datos y no se
 sobrescriben al actualizar. No modifique archivos del programa: los cambios locales se pierden o impiden
-actualizar.</p><p class="pie">LabStock Manager 1.3.0 · 15. Actualizaciones</p></body></html>
+actualizar.</p><p class="pie">LabStock Manager 1.5.0 · 15. Actualizaciones</p></body></html>
