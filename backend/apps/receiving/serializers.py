@@ -6,6 +6,7 @@ from apps.inventory.models import Location
 from apps.purchasing.models import PurchaseOrder
 
 from .models import BarcodeFormatRule, BarcodeFormatRuleVersion, ProductCode, ReceptionDraft, ReceptionLine, ReceptionLog, ScanEvent
+from . import services
 from .services import summary
 
 
@@ -97,6 +98,8 @@ class LineSerializer(serializers.ModelSerializer):
     packaging = serializers.CharField(source="product_code.get_packaging_display", read_only=True, default=None)
     scan_count = serializers.SerializerMethodField()
     receipt_number = serializers.CharField(source="receipt_item.receipt.number", read_only=True, default=None)
+    exception_authorized_by_name = serializers.CharField(source="exception_authorized_by.username", read_only=True,
+                                                         default=None)
 
     class Meta:
         model = ReceptionLine
@@ -106,7 +109,8 @@ class LineSerializer(serializers.ModelSerializer):
                   "serial_number", "extra", "quantity", "location", "location_code", "section", "section_name",
                   "unit_price", "observations", "raw_code", "interpretation", "candidate_index", "reviewed",
                   "pending_identification", "serial_authorized_by", "state", "state_label", "messages", "scan_count",
-                  "receipt_item", "receipt_number", "created_at", "updated_at"]
+                  "receipt_item", "receipt_number", "created_at", "updated_at", "exception_kind", "exception_reason",
+                  "exception_authorized_by_name", "exception_authorized_at"]
 
     def get_category_name(self, obj):
         return str(obj.product.category) if obj.product_id and obj.product.category_id else None
@@ -149,8 +153,23 @@ class DraftDetailSerializer(DraftSerializer):
     summary = serializers.SerializerMethodField()
     last_scan = serializers.SerializerMethodField()
 
+    expected = serializers.SerializerMethodField()
+    purchase = serializers.SerializerMethodField()
+
     class Meta(DraftSerializer.Meta):
-        fields = DraftSerializer.Meta.fields + ["lines", "summary", "last_scan"]
+        fields = DraftSerializer.Meta.fields + ["lines", "summary", "last_scan", "expected", "purchase"]
+
+    def get_expected(self, obj):
+        return services.expected_products(obj) if obj.purchase_order_id else []
+
+    def get_purchase(self, obj):
+        """Reglas del motivo «Compra» para la interfaz (el backend las vuelve a verificar al confirmar)."""
+        user = self.context["request"].user if self.context.get("request") else None
+        policy = services.purchase_without_order_policy()
+        return {"is_purchase_reason": services.is_purchase_reason(obj.reason), "without_order_policy": policy,
+                "can_without_order": policy == "allow" or (policy == "permission" and bool(
+                    user and user.has_code("receipts.without_order"))),
+                "can_authorize_exceptions": bool(user and user.has_code("receipts.authorize_exceptions"))}
 
     def get_lines(self, obj):
         qs = obj.lines.select_related("product__unit", "product__category", "unit", "location__section",

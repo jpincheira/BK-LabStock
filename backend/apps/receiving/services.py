@@ -167,6 +167,20 @@ def create_draft(user, **header):
     return draft
 
 
+def is_purchase_reason(reason):
+    """El motivo «Compra»: opción con comportamiento {"purchase": true} (o código «compra» en instalaciones
+    anteriores). Solo con este motivo se habilita la orden de compra."""
+    if reason is None:
+        return False
+    return bool((reason.behavior or {}).get("purchase")) or reason.code == "compra"
+
+
+def purchase_without_order_policy():
+    """allow | permission | deny: ingresos por compra sin orden de compra (Configuración › Recepción)."""
+    value = SystemSetting.get("reception_purchase_without_order") or "permission"
+    return value if value in ("allow", "permission", "deny") else "permission"
+
+
 HEADER_FIELDS = ["section", "default_location", "supplier", "reason", "purchase_order", "purchase_order_number",
                  "document_number", "received_at", "transport_conditions", "reception_temperature", "packaging_ok",
                  "discrepancies", "notes", "over_receipt_justification"]
@@ -187,14 +201,32 @@ def update_header(draft_id, user, changes):
         raise Forbidden("No tiene acceso a la sección indicada.")
     if draft.default_location_id and draft.section_id and draft.default_location.section_id != draft.section_id:
         draft.default_location = None
-    if draft.purchase_order_id and "purchase_order" in diff:
+    if "reason" in diff and draft.purchase_order_id and not is_purchase_reason(draft.reason):
+        # El motivo dejó de ser «Compra»: se quita la orden asociada (la interfaz pide confirmación si ya hay
+        # productos registrados) y las filas fuera de la orden dejan de ser excepciones.
+        diff["purchase_order"] = [draft.purchase_order.number, None]
+        draft.purchase_order = None
+        draft.purchase_order_number = ""
+        draft.lines.exclude(exception_kind="").update(exception_kind="", exception_reason="",
+                                                      exception_authorized_by=None, exception_authorized_at=None)
+    if "purchase_order" in diff and draft.purchase_order_id:
+        if not is_purchase_reason(draft.reason):
+            raise BusinessError("La orden de compra solo se asocia a ingresos con el motivo «Compra».")
         po = draft.purchase_order
+        from apps.purchasing.models import PurchaseOrder
+
+        if po.status not in PurchaseOrder.RECEIVABLE:
+            raise BusinessError(f"La orden {po.number} está «{po.get_status_display()}» y no admite recepciones.")
         draft.supplier_id = po.supplier_id
         draft.purchase_order_number = po.number
+    elif "purchase_order" in diff and not draft.purchase_order_id:
+        draft.purchase_order_number = ""
+        draft.lines.exclude(exception_kind="").update(exception_kind="", exception_reason="",
+                                                      exception_authorized_by=None, exception_authorized_at=None)
     draft.save()
     if diff:
         log(draft, user, "header", changes=diff)
-        if {"default_location", "purchase_order", "section"} & set(diff):
+        if {"default_location", "purchase_order", "section", "reason"} & set(diff):
             for line in draft.lines.all():
                 if line.location_id is None and draft.default_location_id:
                     line.location = draft.default_location
@@ -359,9 +391,8 @@ def validate_line(line, draft=None):
         allowed = list(product.sections.values_list("pk", flat=True))
         if allowed and loc.section_id not in allowed:
             msgs.append(_msg("warning", "section", f"{product.name} no está autorizado para la sección de {loc.code}."))
-    if draft.purchase_order_id and not draft.purchase_order.items.filter(product=product).exists():
-        msgs.append(_msg("error", "not_in_order", f"{product.name} no forma parte de la orden "
-                                                  f"{draft.purchase_order.number}."))
+    if draft.purchase_order_id:
+        msgs += order_messages(line, draft, product)
     if line.pending_identification:
         line.pending_identification = False
     if needs_review:  # los datos faltantes se completan al elegir la interpretación
@@ -378,6 +409,129 @@ def validate_line(line, draft=None):
         line.state = State.OK
     line.messages = msgs
     return line
+
+
+def _base_qty(line):
+    if line.product_id is None:
+        return Decimal(0)
+    try:
+        return to_base_quantity(line.product, line.unit, line.quantity)[0]
+    except Exception:  # noqa: BLE001 — una unidad sin conversión ya se informa como error de la fila
+        return line.quantity
+
+
+def order_messages(line, draft, product):
+    """Discrepancias contra la orden de compra seleccionada (1.5.0)."""
+    po = draft.purchase_order
+    out = []
+    order_item = po.items.filter(product=product).first()
+    if order_item is None:
+        if line.exception_kind == "not_in_order" and line.exception_authorized_by_id:
+            who = line.exception_authorized_by.get_full_name() or line.exception_authorized_by.username
+            out.append(_msg("warning", "not_in_order_authorized", f"{product.name} no está en la orden {po.number}: "
+                            f"se ingresará fuera de la orden (autorizado por {who}: {line.exception_reason})."))
+            return out
+        similar = [i.product for i in po.items.select_related("product__brand", "product__category")
+                   if i.product.category_id and i.product.category_id == product.category_id]
+        if similar:
+            exp = similar[0]
+            out.append(_msg("error", "brand_mismatch", f"Producto de marca o referencia diferente a la solicitada: "
+                            f"se escaneó {product.name} ({product.brand.name if product.brand_id else 'sin marca'}"
+                            f"{', ref. ' + product.catalog_number if product.catalog_number else ''}) y la orden "
+                            f"{po.number} pide {exp.name} ({exp.brand.name if exp.brand_id else 'sin marca'}"
+                            f"{', ref. ' + exp.catalog_number if exp.catalog_number else ''})."))
+        else:
+            out.append(_msg("error", "not_in_order", f"{product.name} no forma parte de la orden {po.number}."))
+        return out
+    expected = order_item.quantity - order_item.cancelled_quantity
+    previous = order_item.received_quantity
+    if previous >= expected:
+        out.append(_msg("warning", "order_complete", f"La orden {po.number} ya está completamente recibida para "
+                        f"{product.name}: todo lo escaneado es un exceso y requerirá autorización."))
+        return out
+    in_draft = sum((_base_qty(ln) for ln in draft.lines.filter(product=product).exclude(exception_kind="not_in_order")
+                    .select_related("product", "unit")), Decimal(0))
+    if previous + in_draft > expected:
+        out.append(_msg("warning", "over_quantity", f"Cantidad superior a la solicitada: {product.name} suma "
+                        f"{(previous + in_draft).normalize():f} de {expected.normalize():f} en {po.number}. El "
+                        "exceso requiere autorización y justificación al confirmar."))
+    return out
+
+
+def expected_products(draft):
+    """Productos esperados de la orden de compra con su avance (1.5.0). Se recalcula en cada escaneo."""
+    po = draft.purchase_order
+    if po is None:
+        return []
+    session = {}
+    discrepancy = {}
+    for ln in draft.lines.select_related("product", "unit"):
+        if ln.product_id is None or ln.exception_kind == "not_in_order":
+            continue
+        session[ln.product_id] = session.get(ln.product_id, Decimal(0)) + _base_qty(ln)
+        if any(m.get("level") == "error" for m in ln.messages or []):
+            discrepancy[ln.product_id] = True
+    rows = []
+    for oi in po.items.select_related("product__brand", "product__unit").order_by("id"):
+        p = oi.product
+        expected = oi.quantity - oi.cancelled_quantity
+        current = session.get(p.pk, Decimal(0))
+        total = oi.received_quantity + current
+        pending = max(expected - total, Decimal(0))
+        if total > expected:
+            state, label = "over", "Excede lo solicitado"
+        elif discrepancy.get(p.pk):
+            state, label = "discrepancy", "Con discrepancias"
+        elif total >= expected:
+            state, label = "complete", "Completo"
+        elif total > 0:
+            state, label = "partial", "Parcial"
+        else:
+            state, label = "pending", "Pendiente"
+        rows.append({"order_item": oi.pk, "product": p.pk, "internal_code": p.internal_code, "name": p.name,
+                     "brand": p.brand.name if p.brand_id else "", "reference": p.catalog_number,
+                     "unit": p.unit.name, "ordered": oi.quantity, "cancelled": oi.cancelled_quantity,
+                     "previously_received": oi.received_quantity, "current": current, "total": total,
+                     "pending": pending, "state": state, "state_label": label})
+    # Productos escaneados que no están en la orden (para mostrarlos en la misma tabla).
+    in_order = {r["product"] for r in rows}
+    for ln in draft.lines.select_related("product__brand", "product__unit").filter(product__isnull=False):
+        if ln.product_id in in_order:
+            continue
+        in_order.add(ln.product_id)
+        p = ln.product
+        authorized = ln.exception_kind == "not_in_order" and ln.exception_authorized_by_id
+        rows.append({"order_item": None, "product": p.pk, "internal_code": p.internal_code, "name": p.name,
+                     "brand": p.brand.name if p.brand_id else "", "reference": p.catalog_number,
+                     "unit": p.unit.name, "ordered": Decimal(0), "cancelled": Decimal(0),
+                     "previously_received": Decimal(0), "current": session.get(p.pk) or _base_qty(ln),
+                     "total": _base_qty(ln), "pending": Decimal(0), "state": "not_in_order",
+                     "state_label": "Fuera de la orden (autorizado)" if authorized else "No incluido en la orden"})
+    return rows
+
+
+@transaction.atomic
+def authorize_exception(draft_id, line_id, user, reason):
+    """Autoriza ingresar un producto que no está en la orden (se recibe aparte, sin asociarlo a la orden)."""
+    draft = lock(draft_id, user)
+    if not user.has_code("receipts.authorize_exceptions"):
+        raise Forbidden("No tiene permiso para autorizar excepciones de recepción.")
+    if not reason.strip():
+        raise BusinessError("Indique la justificación de la excepción.")
+    line = draft.lines.select_for_update().filter(pk=line_id).first()
+    if line is None or line.product_id is None:
+        raise BusinessError("Fila no válida.")
+    if not draft.purchase_order_id or draft.purchase_order.items.filter(product_id=line.product_id).exists():
+        raise BusinessError("El producto forma parte de la orden: no requiere excepción.")
+    line.exception_kind, line.exception_reason = "not_in_order", reason.strip()
+    line.exception_authorized_by, line.exception_authorized_at = user, timezone.now()
+    validate_line(line, draft)
+    line.save()
+    log(draft, user, "exception_authorized", line=line, detail=f"Fuera de la orden {draft.purchase_order.number}: "
+                                                               f"{reason.strip()}")
+    audit("reception_exception_authorized", user=user, obj=draft, entity="receptiondraft",
+          detail=f"Fila {line.line_no} · {line.product.name}: {reason.strip()}")
+    return draft
 
 
 def group_key(product_id, data, unit_id, location_id, raw=""):
@@ -966,15 +1120,25 @@ def confirm(draft_id, user, confirm_key, request=None):
                             + (f" (y {len(blocking) - 5} más)" if len(blocking) > 5 else ""),
                             lines=[b for b in blocking])
 
+    if is_purchase_reason(draft.reason) and not draft.purchase_order_id:
+        policy = purchase_without_order_policy()
+        if policy == "deny":
+            raise BusinessError("Los ingresos por compra requieren una orden de compra (Configuración › Recepción).")
+        if policy == "permission" and not user.has_code("receipts.without_order"):
+            raise Forbidden("No tiene permiso para registrar un ingreso por compra sin orden de compra. Seleccione la "
+                            "orden o solicite la autorización correspondiente.")
+    # Se revalidan las discrepancias con la orden después de la revisión fila por fila (el exceso total puede
+    # depender de varias filas).
     groups = {}
     for ln in lines:
-        groups.setdefault(ln.location.section_id, []).append(ln)
+        out_of_order = bool(draft.purchase_order_id and ln.exception_kind == "not_in_order")
+        groups.setdefault((ln.location.section_id, out_of_order), []).append(ln)
     header = {"purchase_order_number": draft.purchase_order_number, "document_number": draft.document_number,
               "received_at": draft.received_at, "transport_conditions": draft.transport_conditions,
               "reception_temperature": draft.reception_temperature, "packaging_ok": draft.packaging_ok,
               "discrepancies": draft.discrepancies, "reason": draft.reason}
     all_warnings, receipts = [], []
-    for section_id, group in groups.items():
+    for (section_id, out_of_order), group in groups.items():
         items = []
         for ln in group:
             qty, factor = to_base_quantity(ln.product, ln.unit, ln.quantity)
@@ -984,11 +1148,17 @@ def confirm(draft_id, user, confirm_key, request=None):
             items.append({"product": ln.product, "location": ln.location, "lot_number": ln.lot_number.strip(),
                           "expiry_date": ln.expiry_date, "manufacture_date": ln.manufacture_date,
                           "serial_number": ln.serial_number, "quantity": qty, "unit_price": price})
-        notes = "\n".join(x for x in (draft.notes, f"Recepción por escaneo {draft.number}.") if x)
+        extra = ""
+        if out_of_order:
+            extra = (f"Productos fuera de la orden {draft.purchase_order.number}, autorizados: "
+                     + "; ".join(f"{ln.product.name} ({ln.exception_authorized_by.username}: {ln.exception_reason})"
+                                 for ln in group))
+        notes = "\n".join(x for x in (draft.notes, f"Recepción por escaneo {draft.number}.", extra) if x)
         receipt, warnings = inv.register_receipt(
             user=user, section=group[0].location.section, items=items, supplier=draft.supplier,
-            purchase_order=draft.purchase_order, over_receipt_justification=draft.over_receipt_justification,
-            notes=notes, **header)
+            purchase_order=None if out_of_order else draft.purchase_order,
+            over_receipt_justification=draft.over_receipt_justification,
+            notes=notes, **{**header, "purchase_order_number": "" if out_of_order else header["purchase_order_number"]})
         for ln, ri in zip(group, receipt.items.order_by("id")):
             ln.receipt_item = ri
             ln.save(update_fields=["receipt_item"])
