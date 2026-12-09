@@ -1,1 +1,78 @@
-# BK-LabStock
+# LabStock Manager
+
+Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.0.0: fases 1 a 6 de la
+especificación, incluido el motor de personalización sin programar (sección 36). Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
+y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
+(también en la aplicación, menú Ayuda). Windows: [docs/02_INSTALACION_WINDOWS.md](docs/02_INSTALACION_WINDOWS.md).
+
+## Instalador gráfico (recomendado, versión 1.4.0)
+
+Descargue el instalador de su sistema desde *Releases* (`BK-LabStock-Setup-v<versión>-Windows-x64.exe`,
+`…-Ubuntu-amd64.deb`, `…-Linux-x86_64.rpm` o `…-Linux-x86_64.sh`), haga doble clic y siga el asistente.
+Después administre todo con **BK-LabStock Manager** (iniciar, respaldar, actualizar, reparar, desinstalar).
+Manual: [docs/instalador/01_MANUAL_DE_INSTALACION.md](docs/instalador/01_MANUAL_DE_INSTALACION.md).
+Compatibilidad comprobada y pruebas: [docs/instalador/03_REGISTRO_DE_PRUEBAS.md](docs/instalador/03_REGISTRO_DE_PRUEBAS.md).
+Código del instalador: `installer/`.
+
+## Inicio rápido manual (Linux o WSL2 con Docker)
+
+Los scripts siguen disponibles para quien prefiera la terminal.
+
+Requisitos: Docker Engine con Docker Compose v2. No se necesita instalar Python, Node.js ni PostgreSQL.
+
+Desde la carpeta del proyecto:
+
+```bash
+./scripts/install.sh
+```
+
+El script crea `.env` con claves aleatorias (si no existe), construye las imágenes, inicia los servicios y
+espera a que la aplicación responda. Luego abra `http://localhost:8080` y complete el asistente inicial
+para crear la cuenta del administrador. No existen credenciales predeterminadas.
+
+Para acceder desde otros computadores de la red, agregue la IP o el nombre del servidor a
+`DJANGO_ALLOWED_HOSTS` y `DJANGO_CSRF_TRUSTED_ORIGINS` en `.env` y ejecute `./scripts/start.sh`.
+
+| Acción | Comando |
+|---|---|
+| Iniciar | `./scripts/start.sh` |
+| Detener (conserva los datos) | `./scripts/stop.sh` |
+| Respaldar ahora en `backups/` (además del respaldo automático diario) | `./scripts/backup.sh` |
+| Restaurar un respaldo (reemplaza todos los datos; pide confirmación) | `./scripts/restore.sh backups/<archivo>.dump` |
+| Cargar datos de demostración (opcional, después del asistente) | `docker compose exec backend python manage.py seed_demo` |
+| Diagnóstico | `./scripts/healthcheck.sh` |
+| Actualizar (respalda, reconstruye y verifica) | `./scripts/update.sh` |
+| HTTPS: exportar el certificado raíz para los clientes | `./scripts/export-ca.sh` |
+| Ver registros | `docker compose logs -f backend web` |
+
+Los datos viven en los volúmenes Docker `db_data` y `media_data`. Eliminar contenedores no los borra;
+`docker compose down -v` sí los borra de forma irreversible.
+
+## Desarrollo
+
+```bash
+# Backend (requiere PostgreSQL local; credenciales de desarrollo en backend/config/settings.py)
+cd backend && python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python manage.py migrate && .venv/bin/python manage.py runserver
+
+# Frontend (otra terminal)
+cd frontend && npm ci && npm run dev      # http://127.0.0.1:5173
+```
+
+Pruebas:
+
+```bash
+cd backend && .venv/bin/python -m pytest      # 72 pruebas, incluye concurrencia
+./e2e/run.sh                                  # recorrido en navegador con base de datos temporal
+backend/.venv/bin/python scripts/build-docs.py  # regenera HTML, PDF, índice de ayuda y protocolo de validación
+```
+
+## Estructura
+
+```
+backend/    API Django (apps/core, accounts, catalog, inventory) y pruebas
+frontend/   Interfaz React + TypeScript + Tailwind, Dockerfile y Caddyfile
+e2e/        Prueba de extremo a extremo y capturas reales de la aplicación
+scripts/    Instalación, inicio, detención, respaldo, restauración, actualización y diagnóstico (.sh y .ps1)
+docs/       Manuales 00–20, arquitectura, estado, cambios y protocolo de validación
+```

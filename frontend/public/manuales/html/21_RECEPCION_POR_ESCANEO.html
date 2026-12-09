@@ -1,0 +1,201 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>21. Recepción de productos por escaneo (tutorial) — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="21-recepción-de-productos-por-escaneo-tutorial">21. Recepción de productos por escaneo (tutorial)</h1>
+<p>Desde la versión 1.1.0, <strong>Operación → Ingresos → Registrar ingreso</strong> abre una pantalla de recepción
+pensada para el lector de códigos de barras: cada lectura suma una unidad a una lista de trabajo
+(borrador) que se puede revisar, corregir y guardar, y el stock solo cambia al pulsar
+<strong>Confirmar ingreso</strong>. El ingreso manual sigue disponible en la misma pantalla.</p>
+<h2 id="211-antes-de-empezar">21.1 Antes de empezar</h2>
+<ul>
+<li>El lector debe estar en modo teclado con sufijo <strong>Enter</strong> (vea <a href="08_CODIGOS_DE_BARRAS.html">08_CODIGOS_DE_BARRAS.md</a>).
+  Para GS1 conviene que transmita el separador FNC1 como carácter <strong>GS</strong>; si el lector lo envía como
+  <code>Ctrl+]</code>, la pantalla lo reconoce igual.</li>
+<li>Permiso necesario: <code>receipts.create</code>. Para asociar códigos nuevos a un producto: <code>products.manage</code>.
+  Para autorizar un número de serie repetido: <code>receipts.authorize_serial</code>. Para ver y continuar
+  borradores de otras personas: <code>receipts.manage_drafts</code>. Para crear formatos propietarios:
+  <code>barcodes.manage</code>.</li>
+</ul>
+<h2 id="212-recibir-productos-paso-a-paso">21.2 Recibir productos paso a paso</h2>
+<ol>
+<li><strong>Ingresos → Registrar ingreso.</strong> Se crea un borrador con número <code>REC-000001</code> y se abre la pantalla.</li>
+<li>En <strong>Datos de la recepción</strong> elija la <strong>sección de destino</strong>, la <strong>ubicación predeterminada</strong>, el
+   proveedor y, si corresponde, la <strong>orden de compra</strong> (con <strong>Cargar pendientes</strong> se agregan las líneas
+   pendientes de la orden). Los datos se guardan solos.</li>
+<li>Con el cursor en el <strong>campo de escaneo</strong> (grande, arriba), lea el primer envase. El campo se limpia y
+   conserva el foco: lea el siguiente. <strong>Enter procesa el código; nunca confirma el ingreso.</strong></li>
+<li>Cada lectura muestra un recuadro de color y un sonido:
+   - verde: reconocido y correcto;
+   - amarillo: reconocido con advertencias (por ejemplo, vence pronto);
+   - rojo: requiere acción (código no reconocido, producto desconocido, lote o vencimiento faltante).
+   El botón de altavoz activa o silencia el sonido.</li>
+<li>Las lecturas del mismo producto, lote, vencimiento, presentación y ubicación se agrupan en una fila
+   cuya cantidad aumenta de uno en uno. Un lote o vencimiento distinto abre otra fila.</li>
+<li>Revise la tabla <strong>Productos recibidos</strong>. La última fila escaneada queda resaltada. Con <strong>Columnas</strong>
+   elige qué columnas ver; la preferencia se recuerda en ese equipo.</li>
+<li>Pulse <strong>Confirmar ingreso</strong> (botón de la pantalla, no Enter). Aparece el resumen: productos, unidades,
+   lotes, advertencias y filas que impiden confirmar. Confirme de nuevo en el resumen.</li>
+<li>Al terminar se muestra «Ingreso confirmado» y el enlace <strong>Comprobante de recepción (PDF)</strong>.</li>
+</ol>
+<p><strong>Resultado esperado:</strong> se crea un ingreso por sección, con sus lotes y movimientos, en una sola
+operación (todo o nada). Un doble clic o una conexión lenta no duplican el ingreso.</p>
+<h2 id="213-contadores-y-botones">21.3 Contadores y botones</h2>
+<p>Arriba de la tabla se ven <strong>Escaneos</strong>, <strong>Unidades</strong>, <strong>Productos</strong> y <strong>Lotes</strong>, y la tarjeta
+<strong>Último producto escaneado</strong>. Botones:</p>
+<table>
+<thead>
+<tr>
+<th>Botón</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deshacer último escaneo</td>
+<td>Resta la última lectura contada (queda en el historial como «deshecha»)</td>
+</tr>
+<tr>
+<td>Agregar producto manualmente</td>
+<td>Abre el formulario de línea sin escanear</td>
+</tr>
+<tr>
+<td>Guardar borrador</td>
+<td>Guarda y vuelve a Ingresos; el borrador aparece en «Recepciones pendientes»</td>
+</tr>
+<tr>
+<td>Limpiar recepción</td>
+<td>Vacía la lista (pide confirmación; las lecturas siguen en el historial)</td>
+</tr>
+<tr>
+<td>Descartar borrador</td>
+<td>Anula el borrador sin registrar nada</td>
+</tr>
+<tr>
+<td>+ / − / Editar / Eliminar fila</td>
+<td>Ajustan o corrigen cada fila</td>
+</tr>
+</tbody>
+</table>
+<p>En <strong>Editar</strong> se cambian producto, lote, vencimiento, fabricación, serie, cantidad, ubicación, precio y
+observaciones, y se ve el <strong>código original escaneado</strong>, la interpretación y los <strong>escaneos
+individuales</strong> de la fila (cada uno puede eliminarse). Nada de esto modifica el catálogo.</p>
+<h2 id="214-estados-de-validación-de-cada-fila">21.4 Estados de validación de cada fila</h2>
+<table>
+<thead>
+<tr>
+<th>Estado</th>
+<th>Significado</th>
+<th>¿Permite confirmar?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Correcto</td>
+<td>Producto identificado y datos completos</td>
+<td>Sí</td>
+</tr>
+<tr>
+<td>Correcto con advertencias</td>
+<td>Por ejemplo, vence pronto, GTIN no asociado al producto, exceso sobre la orden</td>
+<td>Sí (el exceso pide justificación)</td>
+</tr>
+<tr>
+<td>Pendiente de revisión</td>
+<td>El código admite varias lecturas o falta revisar la interpretación</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Producto no reconocido</td>
+<td>El código se interpretó pero el producto no está en el catálogo</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Código no reconocido</td>
+<td>No se pudo interpretar el código</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Error de validación</td>
+<td>Falta lote o vencimiento, producto vencido o inactivo, GTIN escaneado inválido, etc.</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h2 id="215-qué-hacer-con-un-código-ambiguo-elegir-lectura">21.5 Qué hacer con un código ambiguo («Elegir lectura»)</h2>
+<p>En GS1 sin separadores, un lote de largo variable puede «tragarse» los datos que siguen. LabStock
+<strong>nunca adivina</strong>: si hay más de una lectura posible, la fila queda <em>Pendiente de revisión</em> y solo
+muestra los datos comunes a todas. Pulse <strong>Elegir lectura</strong>, compare las opciones (lote, vencimiento,
+fabricación, referencia) con lo impreso en el envase y elija <strong>Usar esta interpretación</strong>. Quien tenga
+<code>products.manage</code> puede marcar que se <strong>recuerde</strong> la elección para ese código exacto. Si ninguna opción
+sirve, use <strong>Completar a mano</strong>.</p>
+<h2 id="216-producto-no-reconocido">21.6 Producto no reconocido</h2>
+<p>El diálogo muestra lo que se pudo extraer del código y ofrece:</p>
+<ul>
+<li><strong>Buscar un producto existente</strong> y, con permiso, <strong>asociar el código</strong> a ese producto (con su tipo y
+  presentación) para que la próxima lectura lo reconozca.</li>
+<li><strong>Crear un producto nuevo en el catálogo</strong> (pestaña nueva) y luego asociarlo.</li>
+<li><strong>Registrar como pendiente de identificación</strong> para resolverlo después (impide confirmar hasta resolverlo).</li>
+<li><strong>Corregir el código escaneado</strong> si la lectura salió mal (el original se conserva).</li>
+<li><strong>Cancelar la lectura</strong>.</li>
+</ul>
+<h2 id="217-duplicados-y-números-de-serie">21.7 Duplicados y números de serie</h2>
+<ul>
+<li>Si el lector manda dos veces el mismo código en menos de «Recepción: lectura doble del lector»
+  (Configuración → Reglas de inventario, 700 ms por omisión), la segunda lectura se ignora y queda en el historial.</li>
+<li>Un número de serie ya recibido (en este borrador o en ingresos anteriores) <strong>no se cuenta</strong>: aparece
+  el diálogo de serie repetida. Solo quien tiene <code>receipts.authorize_serial</code> puede contarlo con
+  justificación.</li>
+<li>Cada lectura lleva un identificador único: si la red falla, la pantalla la guarda en el equipo y la
+  reenvía al recuperar la conexión sin contarla dos veces.</li>
+</ul>
+<h2 id="218-borradores-pendientes">21.8 Borradores pendientes</h2>
+<p>Un borrador se guarda en el servidor con cada lectura: si se cierra el navegador o se corta la luz, se
+continúa desde <strong>Ingresos → Recepciones pendientes</strong>. Cada persona ve sus borradores; quien tiene
+<code>receipts.manage_drafts</code> ve todos.</p>
+<h2 id="219-formatos-propietarios-de-fabricantes">21.9 Formatos propietarios de fabricantes</h2>
+<p>Algunos fabricantes imprimen códigos que no siguen GS1 (por ejemplo <code>116470?2500013959</code>: lote <code>116470</code>
+y referencia <code>2500013959</code>). Para que LabStock los entienda, cree una regla en
+<strong>Administración → Formatos de códigos</strong> (permiso <code>barcodes.manage</code>).</p>
+<ol>
+<li><strong>Nueva regla.</strong> Indique fabricante, nombre y prioridad (la menor se prueba primero).</li>
+<li>Elija el <strong>modo</strong>:
+   - <strong>Posiciones</strong>: cada dato ocupa posiciones fijas (desde–hasta, contando desde 1 e incluyendo el prefijo).
+   - <strong>Separador</strong>: el código se divide por un carácter (por ejemplo <code>*</code>); cada dato es un número de segmento.
+   - <strong>Expresión regular</strong>: con grupos con nombre <code>gtin</code>, <code>ref</code>, <code>lot</code>, <code>expiry</code>, <code>mfg</code>, <code>serial</code>;
+     por ejemplo <code>R(?P&lt;ref&gt;\d{5})L(?P&lt;lot&gt;\w+)E(?P&lt;expiry&gt;\d{4})</code>.</li>
+<li>Restrinja a qué códigos aplica: prefijo, sufijo, largo mínimo y máximo, o una expresión regular de filtro.</li>
+<li>Si hay fechas, elija el <strong>formato de fecha</strong> (<code>YYMMDD</code>, <code>DDMMYYYY</code>, <code>MMYY</code>, …). Sin día se usa el
+   último día del mes.</li>
+<li>Agregue al menos un <strong>código de ejemplo</strong> real. El <strong>simulador</strong> muestra al instante qué datos extrae.</li>
+<li><strong>Validar</strong> comprueba que todos los ejemplos se interpreten, que los campos no se superpongan y que la
+   regla no contradiga otra con la misma prioridad. Luego <strong>Guardar</strong>.</li>
+<li>Marque <strong>Antes de GS1</strong> solo si los códigos del fabricante podrían confundirse con GS1.</li>
+</ol>
+<p>Ejemplo para <code>116470?2500013959</code>: modo Posiciones, largo 17 a 17, filtro <code>\d{6}.\d{10}</code>, lote 1–6,
+referencia 8–17.</p>
+<p>Cada cambio crea una <strong>versión</strong> nueva (botón <strong>Versiones</strong>). Las recepciones guardan la regla y la
+versión usada, así que modificar o desactivar una regla no altera ingresos anteriores. El simulador
+independiente, al final de la página, prueba cualquier código contra todas las reglas activas.</p>
+<h2 id="2110-códigos-de-cada-producto">21.10 Códigos de cada producto</h2>
+<p>En <strong>Catálogo → Productos → Códigos</strong> se administran los códigos de un producto: GTIN principal, GTIN
+alternativos, código del fabricante, interno, de proveedor o propietario, con su presentación (unidad,
+caja, kit, pack). Un código activo no puede pertenecer a dos productos. El GTIN se valida con su dígito de
+control. Un código ya usado en ingresos confirmados no se elimina: se desactiva.</p>
+<h2 id="2111-trazabilidad">21.11 Trazabilidad</h2>
+<p>En <strong>Ingresos</strong> (detalle) y en <strong>Movimientos</strong> (ingresos), el botón de código escaneado muestra el código
+original, cómo se interpretó, la regla aplicada, quién lo leyó y cuándo. La auditoría registra cada
+lectura, corrección, autorización y la confirmación.</p>
+<h2 id="2112-advertencias">21.12 Advertencias</h2>
+<ul>
+<li>Una lectura cuenta siempre <strong>1 unidad</strong> de la presentación escaneada. Si el código corresponde a una
+  caja, la conversión a unidades base la hace el sistema solo con un factor configurado en el producto.</li>
+<li>Un apóstrofo tipográfico (’) o un <code>?</code> en lugar de un guion suelen indicar el idioma de teclado del
+  lector mal configurado: la pantalla lo advierte.</li>
+<li>Si el producto exige cuarentena, los lotes ingresan <em>En cuarentena</em> igual que en el ingreso manual.</li>
+</ul><p class="pie">LabStock Manager 1.3.0 · 21. Recepción de productos por escaneo (tutorial)</p></body></html>

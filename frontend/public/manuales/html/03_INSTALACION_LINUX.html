@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>03. Instalación en Linux (Ubuntu Server) — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="03-instalación-en-linux-ubuntu-server">03. Instalación en Linux (Ubuntu Server)</h1>
+<p>Procedimiento <strong>verificado</strong> en un entorno limpio con Docker. Todos los comandos se ejecutan en la
+<strong>terminal de Linux</strong> (o en la terminal de Ubuntu dentro de WSL2), salvo que se indique otra cosa.</p>
+<h2 id="paso-1-instalar-docker-engine-y-compose">Paso 1. Instalar Docker Engine y Compose</h2>
+<p>Siga la guía oficial para su distribución: <a href="https://docs.docker.com/engine/install/ubuntu/">https://docs.docker.com/engine/install/ubuntu/</a>. En Ubuntu,
+resumida:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt-get<span class="w"> </span>update
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>ca-certificates<span class="w"> </span>curl<span class="w"> </span>git
+sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0755</span><span class="w"> </span>-d<span class="w"> </span>/etc/apt/keyrings
+sudo<span class="w"> </span>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://download.docker.com/linux/ubuntu/gpg<span class="w"> </span>-o<span class="w"> </span>/etc/apt/keyrings/docker.asc
+<span class="nb">echo</span><span class="w"> </span><span class="s2">"deb [arch=</span><span class="k">$(</span>dpkg<span class="w"> </span>--print-architecture<span class="k">)</span><span class="s2"> signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu </span><span class="k">$(</span>.<span class="w"> </span>/etc/os-release<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"</span><span class="nv">$VERSION_CODENAME</span><span class="s2">"</span><span class="k">)</span><span class="s2"> stable"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/apt/sources.list.d/docker.list
+sudo<span class="w"> </span>apt-get<span class="w"> </span>update
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>docker-ce<span class="w"> </span>docker-ce-cli<span class="w"> </span>containerd.io<span class="w"> </span>docker-buildx-plugin<span class="w"> </span>docker-compose-plugin
+sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>docker
+sudo<span class="w"> </span>usermod<span class="w"> </span>-aG<span class="w"> </span>docker<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w">     </span><span class="c1"># luego cierre sesión y vuelva a entrar</span>
+</code></pre></div>
+<p><strong>Verificar:</strong></p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>version<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>version<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>hello-world
+</code></pre></div>
+<p><strong>Resultado esperado:</strong> versiones de cliente y servidor, <code>Docker Compose version v2…</code> y «Hello from Docker!».</p>
+<h2 id="paso-2-obtener-el-programa">Paso 2. Obtener el programa</h2>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>/opt/bklab<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>chown<span class="w"> </span><span class="s2">"</span><span class="nv">$USER</span><span class="s2">"</span><span class="w"> </span>/opt/bklab
+<span class="nb">cd</span><span class="w"> </span>/opt/bklab
+git<span class="w"> </span>clone<span class="w"> </span>https://github.com/jpincheira/bk-labstock.git<span class="w"> </span>labstock
+<span class="nb">cd</span><span class="w"> </span>/opt/bklab/labstock
+</code></pre></div>
+<p>La ruta es un ejemplo; puede usar otra.</p>
+<h2 id="paso-3-instalar-y-arrancar">Paso 3. Instalar y arrancar</h2>
+<p>Desde <code>/opt/bklab/labstock</code>:</p>
+<div class="highlight"><pre><span></span><code>./scripts/install.sh
+</code></pre></div>
+<p><strong>Qué hace:</strong> verifica Docker y curl; si no existe <code>.env</code>, lo crea desde <code>.env.example</code> con claves
+aleatorias y permisos <code>600</code>; comprueba que los puertos estén libres; prepara las carpetas <code>backups</code>,
+<code>certs</code> y <code>logs</code>; construye las imágenes; inicia los cinco servicios; espera a que el backend esté sano.
+Puede ejecutarse de nuevo sin riesgo: no sobrescribe <code>.env</code> ni borra datos.</p>
+<p><strong>Resultado esperado:</strong></p>
+<div class="highlight"><pre><span></span><code>LabStock Manager está disponible en http://localhost:8080
+Abra esa dirección para crear la cuenta del administrador (no existen credenciales predeterminadas).
+</code></pre></div>
+<p><strong>Verificar:</strong></p>
+<div class="highlight"><pre><span></span><code>./scripts/healthcheck.sh
+</code></pre></div>
+<p>Debe terminar con «Diagnóstico: sin problemas.» (la advertencia «no hay respaldos» es normal el primer día).</p>
+<h2 id="qué-se-crea">Qué se crea</h2>
+<table>
+<thead>
+<tr>
+<th>Servicio</th>
+<th>Función</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>db</code></td>
+<td>PostgreSQL 17. Datos en el volumen <code>db_data</code>.</td>
+</tr>
+<tr>
+<td><code>redis</code></td>
+<td>Cola de tareas.</td>
+</tr>
+<tr>
+<td><code>backend</code></td>
+<td>API Django; aplica las migraciones al iniciar.</td>
+</tr>
+<tr>
+<td><code>worker</code></td>
+<td>Tareas programadas: alertas (cada hora) y respaldo diario (<code>BACKUP_HOUR</code>).</td>
+</tr>
+<tr>
+<td><code>web</code></td>
+<td>Caddy: sirve la interfaz, deriva <code>/api</code> al backend y gestiona HTTPS. Único servicio con puertos publicados.</td>
+</tr>
+</tbody>
+</table>
+<p>Volúmenes: <code>db_data</code> (base de datos), <code>media_data</code> (adjuntos), <code>caddy_data</code> (autoridad certificadora
+interna). <strong><code>docker compose down</code> conserva los volúmenes; <code>docker compose down -v</code> los borra para siempre.</strong></p>
+<h2 id="operación">Operación</h2>
+<p>Desde la carpeta del programa:</p>
+<table>
+<thead>
+<tr>
+<th>Acción</th>
+<th>Comando</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Iniciar</td>
+<td><code>./scripts/start.sh</code></td>
+</tr>
+<tr>
+<td>Detener (conserva los datos)</td>
+<td><code>./scripts/stop.sh</code></td>
+</tr>
+<tr>
+<td>Diagnóstico</td>
+<td><code>./scripts/healthcheck.sh</code></td>
+</tr>
+<tr>
+<td>Respaldar ahora</td>
+<td><code>./scripts/backup.sh</code></td>
+</tr>
+<tr>
+<td>Restaurar</td>
+<td><code>sudo ./scripts/restore.sh backups/&lt;archivo&gt;.dump</code></td>
+</tr>
+<tr>
+<td>Actualizar</td>
+<td><code>./scripts/update.sh</code></td>
+</tr>
+<tr>
+<td>Estado de los contenedores</td>
+<td><code>docker compose ps</code></td>
+</tr>
+<tr>
+<td>Registros</td>
+<td><code>docker compose logs -f --tail 100 backend web worker</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="inicio-automático">Inicio automático</h2>
+<p>Docker se inicia con el sistema (<code>systemctl enable docker</code>) y los contenedores tienen
+<code>restart: unless-stopped</code>, así que la aplicación vuelve sola tras reiniciar el servidor, reiniciar Docker
+o un corte de luz. Verifíquelo una vez:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>reboot
+<span class="c1"># al volver:</span>
+<span class="nb">cd</span><span class="w"> </span>/opt/bklab/labstock<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./scripts/healthcheck.sh
+</code></pre></div>
+<p>Si detuvo la aplicación con <code>stop.sh</code>, no arrancará sola hasta ejecutar <code>start.sh</code> (así lo define
+<code>unless-stopped</code>). Para el equipo físico, configure en la BIOS «Restore on AC power loss = Power On» y use un UPS.</p><p class="pie">LabStock Manager 1.3.0 · 03. Instalación en Linux (Ubuntu Server)</p></body></html>

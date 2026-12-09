@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>09. Impresión de etiquetas — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="09-impresión-de-etiquetas">09. Impresión de etiquetas</h1>
+<p>LabStock genera las etiquetas como <strong>PDF</strong> (con QR y Code 128 del identificador del lote o de la
+ubicación, nombre del producto, lote y vencimiento). Cualquier impresora que imprima PDF sirve: no se
+necesitan controladores especiales.</p>
+<h2 id="91-generar-etiquetas">9.1 Generar etiquetas</h2>
+<ul>
+<li><strong>De lotes:</strong> Operación → Lotes y vencimientos → marque los lotes → <strong>Etiquetas (n)</strong>.</li>
+<li><strong>De ubicaciones:</strong> aún no hay botón en la interfaz; se obtienen con la dirección
+  <code>/api/labels/?locations=&lt;id1&gt;,&lt;id2&gt;&amp;width=50&amp;height=25</code> estando con sesión iniciada.</li>
+</ul>
+<p>Opciones del diálogo:</p>
+<table>
+<thead>
+<tr>
+<th>Opción</th>
+<th>Rango</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ancho × alto (mm)</td>
+<td>20–150 × 12–150</td>
+<td>Tamaño de la etiqueta. Típicos: 50×25, 40×30, 60×40</td>
+</tr>
+<tr>
+<td>Copias por etiqueta</td>
+<td>1–50</td>
+<td>Una por envase</td>
+</tr>
+<tr>
+<td>Hoja A4</td>
+<td>sí/no</td>
+<td>No: una etiqueta por página (impresoras térmicas). Sí: varias por hoja A4 (impresoras de oficina con hojas de etiquetas)</td>
+</tr>
+</tbody>
+</table>
+<p>Máximo 500 etiquetas por PDF. Cada impresión queda en auditoría.</p>
+<h2 id="92-impresora-térmica-zebra-brother-ql-tsc-godex">9.2 Impresora térmica (Zebra, Brother QL, TSC, Godex…)</h2>
+<ol>
+<li>Instale el controlador del fabricante en el computador que imprime (Windows: el instalador del
+   fabricante; Zebra: «ZDesigner»).</li>
+<li>En las preferencias de la impresora defina el <strong>tamaño de papel</strong> igual al de la etiqueta (p. ej.
+   50 × 25 mm), la orientación y el tipo de medio (etiqueta con separación / gap).</li>
+<li>En LabStock genere el PDF con el mismo tamaño y sin hoja A4.</li>
+<li>Ábralo e imprima con <strong>Tamaño real / 100 %</strong> (no «Ajustar a la página»).</li>
+</ol>
+<p>Impresoras USB o de red funcionan igual: lo que cambia es cómo se instalan en el sistema operativo
+(para red, agréguela por su IP desde <em>Configuración → Impresoras</em>).</p>
+<p>Resolución: 203 dpi es suficiente para los QR de LabStock; con etiquetas menores de 30 mm de alto
+prefiera 300 dpi.</p>
+<h2 id="93-impresora-convencional-hojas-a4-de-etiquetas">9.3 Impresora convencional (hojas A4 de etiquetas)</h2>
+<p>Genere con <strong>Hoja A4</strong> marcado e imprima al 100 %, sin márgenes adicionales del navegador.</p>
+<h2 id="94-impresión-de-prueba-y-alineación">9.4 Impresión de prueba y alineación</h2>
+<ol>
+<li>Genere una sola etiqueta de prueba.</li>
+<li>Imprima y verifique: el QR completo dentro de la etiqueta y legible con el lector (lea el QR en
+   <strong>Consumos</strong> con el descuento automático desactivado para no consumir).</li>
+<li>Si sale desplazada: revise el tamaño de papel del controlador, la calibración de la impresora
+   térmica (Zebra: mantener presionado <em>Feed</em> hasta dos parpadeos) y que la escala sea 100 %.</li>
+<li>Si salen dos etiquetas por cada una o una en blanco: el tamaño de papel del controlador no coincide
+   con la etiqueta, o falta calibrar el sensor de separación.</li>
+</ol>
+<h2 id="95-plantillas-de-etiqueta">9.5 Plantillas de etiqueta</h2>
+<p>Catálogo → Categorías y listas → <strong>Plantillas de etiqueta</strong>: tamaño en milímetros, hoja A4 o rollo
+térmico, QR y/o código de barras lineal, tamaño de letra, texto superior (p. ej. el nombre del
+laboratorio) y los datos impresos, en el orden elegido. Además de los datos del lote (vencimiento,
+referencia, proveedor, estado…) pueden imprimirse los <strong>campos personalizados</strong> marcados «En etiquetas»
+(11.2). La plantilla predeterminada se propone al imprimir; puede elegirse otra en el diálogo.</p><p class="pie">LabStock Manager 1.3.0 · 09. Impresión de etiquetas</p></body></html>

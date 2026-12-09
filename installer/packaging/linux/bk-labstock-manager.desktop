@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=BK-LabStock Manager
+GenericName=Administrador de BK-LabStock
+Comment=Instalar, iniciar, respaldar, actualizar, reparar y desinstalar BK-LabStock
+Exec=/opt/bk-labstock/manager/bk-labstock-manager
+Icon=bk-labstock
+Terminal=false
+Categories=Office;Science;System;
+Keywords=inventario;laboratorio;reactivos;BK-LabStock;

@@ -1,0 +1,154 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>Historial de cambios — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="historial-de-cambios">Historial de cambios</h1>
+<h2 id="130--08-12-2026-solicitudes-y-aprobación-de-compras">1.3.0 — 08-12-2026 (solicitudes y aprobación de compras)</h2>
+<p><strong>Nuevo</strong>
+- <strong>Solicitudes de compra completas</strong>: centro de costo, prioridad, fecha requerida, justificación, moneda,
+  precio estimado, proveedor sugerido, referencia y fabricante; productos no catalogados (permiso propio);
+  stock actual y mínimo al solicitar; cotizaciones adjuntas; borrador o envío inmediato; numeración
+  SC-AAAA-NNNN por año. 13 estados con colores e historial visual.
+- <strong>Flujos de aprobación</strong> (Administración → Flujos de aprobación de compras): reglas por sección, centro
+  de costo, categoría, prioridad, importe y rol del solicitante; aprobadores por usuario o rol, sustitutos
+  y escalamiento; varios niveles; «basta uno» o «deben aprobar todos». Sin reglas aprueban los
+  responsables de la sección. Sin aprobador válido la solicitud queda en borrador y se avisa.
+- <strong>Aprobar, aprobar parcialmente</strong> (por producto o cantidad, con motivo), <strong>rechazar</strong> (motivo de una
+  lista configurable) o <strong>solicitar correcciones</strong> (con versiones). Sin autoaprobación por defecto;
+  decisiones simultáneas sin conflicto; reasignación.
+- <strong>Bandejas</strong>: Mis solicitudes de compra, Solicitudes por aprobar (con tiempo de espera y filtros),
+  Solicitudes aprobadas (Compras) y consulta general. Contadores rojos en el menú, independientes de
+  las notificaciones leídas.
+- <strong>Campana de notificaciones</strong> con contador, panel desplegable, marcar leídas una o todas y
+  actualización automática. <strong>Panel del aprobador</strong> en el Dashboard (indicadores configurables).
+- <strong>Correos de compras</strong> con plantillas editables (12 eventos), variables, vista previa, prueba, logo y
+  firma; <strong>cola de correo</strong> con reintentos: una falla del servidor de correo nunca revierte una
+  decisión. Dirección pública del sistema y destinatarios adicionales en Configuración → Correo.
+- <strong>Recordatorios y escalamiento</strong> automáticos (24 h, 48 h y escalamiento a 72 h por defecto; horario
+  hábil opcional).
+- <strong>Órdenes de compra desde lo autorizado</strong>: consolidación de varias solicitudes y secciones, cantidades
+  parciales, sin compras duplicadas de la misma cantidad aprobada; la orden muestra qué solicitudes
+  cubre y la recepción actualiza cada solicitud.
+- <strong>Estadísticas de compras</strong> con filtros y exportación a Excel, CSV y PDF; montos por moneda (solo se
+  suman con tipos de cambio configurados). Informes «Solicitudes de compra» y «Estadísticas de
+  solicitudes de compra».
+- 16 permisos nuevos (grupo «Solicitudes de compra»), sin depender del nombre de los roles.</p>
+<p><strong>Cambios</strong>
+- La pantalla anterior de solicitudes se reemplaza por las bandejas nuevas; «Nueva orden» ofrece solo
+  cantidades autorizadas pendientes de ordenar.
+- Marcar una orden como enviada o confirmada usa el permiso «Registrar órdenes de compra» (o «Gestionar
+  compras», como antes).</p>
+<p><strong>Actualización</strong>: ver documento 23 (tutorial de 15 pasos). Las migraciones conservan todas las
+solicitudes y órdenes existentes.</p>
+<h2 id="120--04-12-2026-marcas-proveedores-y-catálogo-de-reactivos">1.2.0 — 04-12-2026 (marcas, proveedores y catálogo de reactivos)</h2>
+<p><strong>Nuevo</strong>
+- <strong>Abastecimiento → Marcas</strong>: registro maestro de marcas (nombre único, descripción, sitio web, país,
+  observaciones) con sus proveedores. El menú queda: Proveedores, Marcas, Solicitudes, Órdenes y el resto.
+- Proveedores: <strong>Marcas comercializadas</strong> (columna, filtro y edición), ficha del proveedor con sus marcas
+  y reactivos. La relación proveedor–marca se edita desde el proveedor o desde la marca.
+- Reactivo: <strong>marca</strong> del registro maestro, <strong>proveedores asociados</strong> y un <strong>proveedor preferente</strong>. El
+  formulario filtra proveedores por marca (y marcas por proveedor), permite crear la marca o asociarla
+  al proveedor sin salir, y no guarda combinaciones incoherentes. Nuevo campo <strong>Ubicación habitual</strong>.
+- Listas configurables en Categorías y listas: <strong>Temperaturas de almacenamiento</strong> (8 iniciales, con
+  límites), <strong>Equipos</strong>, <strong>Metodologías</strong> y <strong>Motivos de ingreso</strong>. Todas las listas permiten agregar,
+  modificar, ordenar, buscar, desactivar, reactivar, ver registros asociados y eliminar solo sin uso.
+- Formulario del reactivo en cinco grupos; filtros múltiples y búsqueda por marca y proveedor.
+- Ingresos: <strong>Motivo de ingreso</strong> opcional. Consumos: equipo o metodología.
+- Informe <strong>Catálogo de reactivos</strong> con sus relaciones; el informe de stock bajo el mínimo y la
+  predicción muestran el proveedor preferente y su tiempo de entrega.
+- Importación de <strong>Marcas</strong>; proveedores con columna Marcas; productos con Marca, Proveedores,
+  Proveedor preferente, Temperatura, Equipos y Metodologías.
+- <strong>Catálogo → Revisión de migración</strong> y comando de análisis previo <code>analizar_migracion_catalogo</code>.</p>
+<p><strong>Retirado del reactivo</strong> (sus valores quedan en el informe de migración)
+- Fabricante (texto), marca en texto, temperatura mínima y máxima, punto de reposición, tiempo de
+  reposición, criticidad y «equipos o metodología» en texto. La reposición usa el <strong>stock mínimo</strong> y el
+  tiempo de entrega del <strong>proveedor preferente</strong>; sin ese dato se muestra «No configurado» y no se
+  calcula fecha de pedido. La evaluación y liberación de lotes se mantiene («Requiere evaluación y
+  liberación de lote»).</p>
+<p><strong>Cambios que requieren acción</strong>
+- Lea <a href="22_MARCAS_PROVEEDORES_Y_MIGRACION.html">22_MARCAS_PROVEEDORES_Y_MIGRACION.md</a> antes de actualizar:
+  explica el análisis previo (sin modificar datos), los comandos exactos y la reversión.
+- Ejecute <code>update.sh</code> (o <code>update.ps1</code>): respalda y migra los datos en tres pasos atómicos. La versión
+  1.1.0 no puede abrir una base ya migrada: para volver atrás se restaura el respaldo previo.
+- Después de actualizar, resuelva los pendientes de <strong>Catálogo → Revisión de migración</strong> y revise los
+  campos personalizados, automatizaciones, informes o vistas que mencionaran los campos retirados (el
+  análisis previo los lista).</p>
+<h2 id="110--01-12-2026-recepción-por-escaneo">1.1.0 — 01-12-2026 (recepción por escaneo)</h2>
+<p><strong>Nuevo</strong>
+- Ingresos → <strong>Registrar ingreso</strong> es ahora una pantalla de recepción para lector de códigos: cada lectura
+  suma 1 unidad, se agrupa por producto, lote, vencimiento, presentación y ubicación, y el stock solo
+  cambia al <strong>Confirmar ingreso</strong> (todo o nada, sin duplicar con doble clic o reintentos). Sigue
+  disponible el ingreso manual. Tutorial: <a href="21_RECEPCION_POR_ESCANEO.html">21_RECEPCION_POR_ESCANEO.md</a>.
+- Intérprete GS1 completo (identificadores 00–99, con o sin separador, paréntesis y prefijos de
+  simbología). Si un código sin separadores admite varias lecturas, no adivina: pide elegir.
+- Borradores de recepción con guardado automático, recepciones pendientes, deshacer, historial de cada
+  lectura, cola sin conexión y comprobante PDF.
+- Varios códigos por producto (GTIN alternativos, interno, proveedor, propietario) con presentación.
+- <strong>Formatos de códigos</strong> de fabricantes (posiciones, separador o expresión regular) con simulador,
+  validación y versiones.
+- Trazabilidad del código original escaneado desde Ingresos y Movimientos.</p>
+<p><strong>Cambios que requieren acción</strong>
+- Ejecute <code>update.sh</code> (o <code>update.ps1</code>): crea un respaldo verificado y aplica migraciones <strong>solo
+  aditivas</strong> (tablas nuevas y permisos). Los códigos de barras existentes de cada producto se copian a la
+  tabla de códigos; los campos originales no se modifican. Si un mismo código figura en dos productos, no
+  se copia y la consola lo informa para resolverlo en la ficha.
+- Permisos nuevos: <code>barcodes.manage</code> (superadmin y administrador de inventario),
+  <code>receipts.manage_drafts</code> y <code>receipts.authorize_serial</code> (además el supervisor). Los roles predeterminados
+  los reciben al migrar; revise los roles personalizados.
+- Configuración → Reglas de inventario: «Recepción: lectura doble del lector» (700 ms) y «Recepción:
+  carácter que el lector usa como separador GS» (vacío), para lectores que no envían el carácter GS.
+- El formulario antiguo «Nuevo ingreso» fue reemplazado por la nueva pantalla; los ingresos anteriores
+  no cambian.</p>
+<h2 id="100--29-11-2026-especificación-completa">1.0.0 — 29-11-2026 (especificación completa)</h2>
+<p><strong>Nuevo</strong>
+- Correo: SMTP configurable con prueba de envío, alertas por correo según la preferencia de cada usuario,
+  resúmenes diarios y semanales, informes programados y envío de órdenes de compra al proveedor.
+- Inventario: anticipación de vencimiento por producto, categoría o sección; unidades alternativas;
+  plantillas de etiqueta editables; conteos cíclicos programados; devolución de transferencias; alerta de
+  consumo inusual.
+- Calidad y compras: formularios de evaluación por tipo de reactivo, evaluación de proveedores,
+  cotizaciones y comparación de precios, adjuntos, autorización de sobre-recepción y tipos de cambio.
+- Datos: importación de usuarios y de lotes sin stock, estacionalidad en la predicción, consumo por equipo
+  o metodología, respaldos cifrados y copia externa verificada.
+- Personalización sin programar (manual 11): campos personalizados con fórmulas y condiciones, diseño de
+  formularios, módulos propios con estados y numeración, automatizaciones, tareas, tableros e informes
+  propios, terminología, menú, tema, ajustes por sección, vistas guardadas, permisos individuales,
+  historial de configuración y exportación e importación de la configuración.
+- Asistente de puesta en marcha para el primer administrador y recorridos guiados.</p>
+<p><strong>Cambios que requieren acción</strong>
+- <code>.env</code> admite <code>BACKUP_PASSPHRASE</code> (cifra los respaldos; guárdela fuera del servidor: sin ella no se
+  pueden restaurar) y <code>BACKUP_OFFSITE_DIR</code> (carpeta de la copia externa). Sin ellas los respaldos siguen
+  como antes, sin cifrar y solo en <code>backups/</code>.
+- Las instalaciones existentes no ven el asistente de puesta en marcha; los usuarios sí ven el recorrido de
+  bienvenida una vez (se puede desactivar en Personalización → Apariencia).
+- Ejecute <code>update.sh</code> (o <code>update.ps1</code>): aplica las migraciones nuevas después de un respaldo verificado.</p>
+<h2 id="050--29-11-2026-fase-6-seguridad-despliegue-y-documentación">0.5.0 — 29-11-2026 (fase 6: seguridad, despliegue y documentación)</h2>
+<p><strong>Nuevo</strong>
+- Verificación en dos pasos (TOTP) opcional u obligatoria por configuración, con QR, 10 códigos de
+  recuperación de un solo uso y restablecimiento por un administrador.
+- HTTPS con autoridad certificadora interna (Caddy) o certificados de la institución; HSTS.
+- Scripts <code>healthcheck</code>, <code>update</code> (con respaldo verificado y reversión) y <code>export-ca</code> para Linux, y
+  versiones PowerShell de todos los scripts para Windows. Registro común en <code>logs/scripts.log</code>.
+- Documentación 01–20, guía de inicio rápido, protocolo de validación descargable (Excel), manuales en
+  HTML y PDF, y centro de ayuda dentro de la aplicación con buscador y artículos propios del laboratorio.</p>
+<p><strong>Cambios que requieren acción</strong>
+- <code>.env</code> admite nuevas variables (<code>LABSTOCK_SITE</code>, <code>LABSTOCK_TLS</code>, <code>LABSTOCK_DEFAULT_SNI</code>,
+  <code>LABSTOCK_HTTPS_PORT</code>). Si no las agrega, todo sigue funcionando por HTTP como antes.
+- El servicio <code>web</code> publica además el puerto <code>LABSTOCK_HTTPS_PORT</code> (8443 por defecto). Si está ocupado,
+  cámbielo en <code>.env</code> antes de actualizar.</p>
+<p><strong>Sin probar todavía:</strong> los scripts PowerShell en un Windows real.</p>
+<h2 id="040--28-11-2026-fase-5">0.4.0 — 28-11-2026 (fase 5)</h2>
+<p>Informes PDF/Excel/CSV, estadísticas y predicción, importación masiva, respaldos programados y
+restauración, tokens de API.</p>
+<h2 id="030--28-11-2026-fase-4">0.3.0 — 28-11-2026 (fase 4)</h2>
+<p>Evaluación y liberación de lotes, solicitudes y órdenes de compra, recepción contra orden.</p>
+<h2 id="020--28-11-2026-fase-3">0.2.0 — 28-11-2026 (fase 3)</h2>
+<p>Transferencias, inventario físico, reactivos abiertos, alertas y notificaciones, etiquetas.</p>
+<h2 id="010--28-11-2026-fases-1-y-2">0.1.0 — 28-11-2026 (fases 1 y 2)</h2>
+<p>Núcleo: autenticación, usuarios y permisos, secciones, productos, lotes, ubicaciones, ingresos, consumos,
+inventario y auditoría.</p><p class="pie">LabStock Manager 1.3.0 · Historial de cambios</p></body></html>

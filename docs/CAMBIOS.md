@@ -1,0 +1,195 @@
+# Historial de cambios
+
+## 1.4.0 — 08-12-2026 (instalador gráfico y BK-LabStock Manager)
+
+**Nuevo**
+- **Instalador gráfico** con asistente de 14 etapas (detección real del equipo, requisitos clasificados,
+  tipos rápida/personalizada/servidor/local/demostración, red, laboratorio, administrador, almacenamiento,
+  respaldos, resumen, instalación con progreso real, verificación y accesos directos). Instalación
+  reanudable e idempotente; nunca sobrescribe una instalación existente.
+- **Paquetes**: `.deb`, `.rpm` y `.sh` para Linux; `Setup.exe` (Inno Setup) para Windows; paquete sin
+  conexión con las imágenes (verificado con SHA-256). En Windows instala WSL2 y Docker Desktop (con aviso
+  de licencia); en Linux, Docker Engine desde el repositorio oficial.
+- **BK-LabStock Manager**, aplicación de escritorio que funciona aunque el servidor esté detenido: estado,
+  iniciar/detener/reiniciar, diagnóstico con informe sin secretos, respaldos portables `.bklsbackup`
+  (cifrado opcional, verificación, restauración con respaldo de seguridad, programación), actualizaciones
+  desde GitHub Releases con respaldo y reversión automática, reparación, reseteos de 4 niveles con análisis
+  de dependencias, desinstalación en 3 modos, configuración de red/HTTPS/firewall/inicio automático,
+  registros y varias instancias (producción, pruebas, demostración). Modo claro y oscuro.
+- Comandos de backend `labstock_setup`, `labstock_admin_check` y `labstock_reset`.
+- Flujo de GitHub Actions que construye, prueba y publica los instaladores.
+
+**Cambios**
+- `docker-compose.yml` acepta variables para etiquetas de imagen, archivo .env, carpeta de respaldos y de
+  certificados; sus valores por defecto mantienen el comportamiento anterior.
+- Configuración del sistema: nuevos valores institución, país, formato de hora y nombre del servidor.
+
+**Compatibilidad comprobada**: Ubuntu 24.04 x86-64 (pruebas reales completas) y Windows 11 (instalación
+completa en un equipo real; el resto de las funciones del Manager aún sin comprobar en Windows). Ver
+`docs/instalador/03_REGISTRO_DE_PRUEBAS.md`.
+
+## 1.3.0 — 08-12-2026 (solicitudes y aprobación de compras)
+
+**Nuevo**
+- **Solicitudes de compra completas**: centro de costo, prioridad, fecha requerida, justificación, moneda,
+  precio estimado, proveedor sugerido, referencia y fabricante; productos no catalogados (permiso propio);
+  stock actual y mínimo al solicitar; cotizaciones adjuntas; borrador o envío inmediato; numeración
+  SC-AAAA-NNNN por año. 13 estados con colores e historial visual.
+- **Flujos de aprobación** (Administración → Flujos de aprobación de compras): reglas por sección, centro
+  de costo, categoría, prioridad, importe y rol del solicitante; aprobadores por usuario o rol, sustitutos
+  y escalamiento; varios niveles; «basta uno» o «deben aprobar todos». Sin reglas aprueban los
+  responsables de la sección. Sin aprobador válido la solicitud queda en borrador y se avisa.
+- **Aprobar, aprobar parcialmente** (por producto o cantidad, con motivo), **rechazar** (motivo de una
+  lista configurable) o **solicitar correcciones** (con versiones). Sin autoaprobación por defecto;
+  decisiones simultáneas sin conflicto; reasignación.
+- **Bandejas**: Mis solicitudes de compra, Solicitudes por aprobar (con tiempo de espera y filtros),
+  Solicitudes aprobadas (Compras) y consulta general. Contadores rojos en el menú, independientes de
+  las notificaciones leídas.
+- **Campana de notificaciones** con contador, panel desplegable, marcar leídas una o todas y
+  actualización automática. **Panel del aprobador** en el Dashboard (indicadores configurables).
+- **Correos de compras** con plantillas editables (12 eventos), variables, vista previa, prueba, logo y
+  firma; **cola de correo** con reintentos: una falla del servidor de correo nunca revierte una
+  decisión. Dirección pública del sistema y destinatarios adicionales en Configuración → Correo.
+- **Recordatorios y escalamiento** automáticos (24 h, 48 h y escalamiento a 72 h por defecto; horario
+  hábil opcional).
+- **Órdenes de compra desde lo autorizado**: consolidación de varias solicitudes y secciones, cantidades
+  parciales, sin compras duplicadas de la misma cantidad aprobada; la orden muestra qué solicitudes
+  cubre y la recepción actualiza cada solicitud.
+- **Estadísticas de compras** con filtros y exportación a Excel, CSV y PDF; montos por moneda (solo se
+  suman con tipos de cambio configurados). Informes «Solicitudes de compra» y «Estadísticas de
+  solicitudes de compra».
+- 16 permisos nuevos (grupo «Solicitudes de compra»), sin depender del nombre de los roles.
+
+**Cambios**
+- La pantalla anterior de solicitudes se reemplaza por las bandejas nuevas; «Nueva orden» ofrece solo
+  cantidades autorizadas pendientes de ordenar.
+- Marcar una orden como enviada o confirmada usa el permiso «Registrar órdenes de compra» (o «Gestionar
+  compras», como antes).
+
+**Actualización**: ver documento 23 (tutorial de 15 pasos). Las migraciones conservan todas las
+solicitudes y órdenes existentes.
+
+## 1.2.0 — 04-12-2026 (marcas, proveedores y catálogo de reactivos)
+
+**Nuevo**
+- **Abastecimiento → Marcas**: registro maestro de marcas (nombre único, descripción, sitio web, país,
+  observaciones) con sus proveedores. El menú queda: Proveedores, Marcas, Solicitudes, Órdenes y el resto.
+- Proveedores: **Marcas comercializadas** (columna, filtro y edición), ficha del proveedor con sus marcas
+  y reactivos. La relación proveedor–marca se edita desde el proveedor o desde la marca.
+- Reactivo: **marca** del registro maestro, **proveedores asociados** y un **proveedor preferente**. El
+  formulario filtra proveedores por marca (y marcas por proveedor), permite crear la marca o asociarla
+  al proveedor sin salir, y no guarda combinaciones incoherentes. Nuevo campo **Ubicación habitual**.
+- Listas configurables en Categorías y listas: **Temperaturas de almacenamiento** (8 iniciales, con
+  límites), **Equipos**, **Metodologías** y **Motivos de ingreso**. Todas las listas permiten agregar,
+  modificar, ordenar, buscar, desactivar, reactivar, ver registros asociados y eliminar solo sin uso.
+- Formulario del reactivo en cinco grupos; filtros múltiples y búsqueda por marca y proveedor.
+- Ingresos: **Motivo de ingreso** opcional. Consumos: equipo o metodología.
+- Informe **Catálogo de reactivos** con sus relaciones; el informe de stock bajo el mínimo y la
+  predicción muestran el proveedor preferente y su tiempo de entrega.
+- Importación de **Marcas**; proveedores con columna Marcas; productos con Marca, Proveedores,
+  Proveedor preferente, Temperatura, Equipos y Metodologías.
+- **Catálogo → Revisión de migración** y comando de análisis previo `analizar_migracion_catalogo`.
+
+**Retirado del reactivo** (sus valores quedan en el informe de migración)
+- Fabricante (texto), marca en texto, temperatura mínima y máxima, punto de reposición, tiempo de
+  reposición, criticidad y «equipos o metodología» en texto. La reposición usa el **stock mínimo** y el
+  tiempo de entrega del **proveedor preferente**; sin ese dato se muestra «No configurado» y no se
+  calcula fecha de pedido. La evaluación y liberación de lotes se mantiene («Requiere evaluación y
+  liberación de lote»).
+
+**Cambios que requieren acción**
+- Lea [22_MARCAS_PROVEEDORES_Y_MIGRACION.md](22_MARCAS_PROVEEDORES_Y_MIGRACION.md) antes de actualizar:
+  explica el análisis previo (sin modificar datos), los comandos exactos y la reversión.
+- Ejecute `update.sh` (o `update.ps1`): respalda y migra los datos en tres pasos atómicos. La versión
+  1.1.0 no puede abrir una base ya migrada: para volver atrás se restaura el respaldo previo.
+- Después de actualizar, resuelva los pendientes de **Catálogo → Revisión de migración** y revise los
+  campos personalizados, automatizaciones, informes o vistas que mencionaran los campos retirados (el
+  análisis previo los lista).
+
+## 1.1.0 — 01-12-2026 (recepción por escaneo)
+
+**Nuevo**
+- Ingresos → **Registrar ingreso** es ahora una pantalla de recepción para lector de códigos: cada lectura
+  suma 1 unidad, se agrupa por producto, lote, vencimiento, presentación y ubicación, y el stock solo
+  cambia al **Confirmar ingreso** (todo o nada, sin duplicar con doble clic o reintentos). Sigue
+  disponible el ingreso manual. Tutorial: [21_RECEPCION_POR_ESCANEO.md](21_RECEPCION_POR_ESCANEO.md).
+- Intérprete GS1 completo (identificadores 00–99, con o sin separador, paréntesis y prefijos de
+  simbología). Si un código sin separadores admite varias lecturas, no adivina: pide elegir.
+- Borradores de recepción con guardado automático, recepciones pendientes, deshacer, historial de cada
+  lectura, cola sin conexión y comprobante PDF.
+- Varios códigos por producto (GTIN alternativos, interno, proveedor, propietario) con presentación.
+- **Formatos de códigos** de fabricantes (posiciones, separador o expresión regular) con simulador,
+  validación y versiones.
+- Trazabilidad del código original escaneado desde Ingresos y Movimientos.
+
+**Cambios que requieren acción**
+- Ejecute `update.sh` (o `update.ps1`): crea un respaldo verificado y aplica migraciones **solo
+  aditivas** (tablas nuevas y permisos). Los códigos de barras existentes de cada producto se copian a la
+  tabla de códigos; los campos originales no se modifican. Si un mismo código figura en dos productos, no
+  se copia y la consola lo informa para resolverlo en la ficha.
+- Permisos nuevos: `barcodes.manage` (superadmin y administrador de inventario),
+  `receipts.manage_drafts` y `receipts.authorize_serial` (además el supervisor). Los roles predeterminados
+  los reciben al migrar; revise los roles personalizados.
+- Configuración → Reglas de inventario: «Recepción: lectura doble del lector» (700 ms) y «Recepción:
+  carácter que el lector usa como separador GS» (vacío), para lectores que no envían el carácter GS.
+- El formulario antiguo «Nuevo ingreso» fue reemplazado por la nueva pantalla; los ingresos anteriores
+  no cambian.
+
+## 1.0.0 — 29-11-2026 (especificación completa)
+
+**Nuevo**
+- Correo: SMTP configurable con prueba de envío, alertas por correo según la preferencia de cada usuario,
+  resúmenes diarios y semanales, informes programados y envío de órdenes de compra al proveedor.
+- Inventario: anticipación de vencimiento por producto, categoría o sección; unidades alternativas;
+  plantillas de etiqueta editables; conteos cíclicos programados; devolución de transferencias; alerta de
+  consumo inusual.
+- Calidad y compras: formularios de evaluación por tipo de reactivo, evaluación de proveedores,
+  cotizaciones y comparación de precios, adjuntos, autorización de sobre-recepción y tipos de cambio.
+- Datos: importación de usuarios y de lotes sin stock, estacionalidad en la predicción, consumo por equipo
+  o metodología, respaldos cifrados y copia externa verificada.
+- Personalización sin programar (manual 11): campos personalizados con fórmulas y condiciones, diseño de
+  formularios, módulos propios con estados y numeración, automatizaciones, tareas, tableros e informes
+  propios, terminología, menú, tema, ajustes por sección, vistas guardadas, permisos individuales,
+  historial de configuración y exportación e importación de la configuración.
+- Asistente de puesta en marcha para el primer administrador y recorridos guiados.
+
+**Cambios que requieren acción**
+- `.env` admite `BACKUP_PASSPHRASE` (cifra los respaldos; guárdela fuera del servidor: sin ella no se
+  pueden restaurar) y `BACKUP_OFFSITE_DIR` (carpeta de la copia externa). Sin ellas los respaldos siguen
+  como antes, sin cifrar y solo en `backups/`.
+- Las instalaciones existentes no ven el asistente de puesta en marcha; los usuarios sí ven el recorrido de
+  bienvenida una vez (se puede desactivar en Personalización → Apariencia).
+- Ejecute `update.sh` (o `update.ps1`): aplica las migraciones nuevas después de un respaldo verificado.
+
+## 0.5.0 — 29-11-2026 (fase 6: seguridad, despliegue y documentación)
+
+**Nuevo**
+- Verificación en dos pasos (TOTP) opcional u obligatoria por configuración, con QR, 10 códigos de
+  recuperación de un solo uso y restablecimiento por un administrador.
+- HTTPS con autoridad certificadora interna (Caddy) o certificados de la institución; HSTS.
+- Scripts `healthcheck`, `update` (con respaldo verificado y reversión) y `export-ca` para Linux, y
+  versiones PowerShell de todos los scripts para Windows. Registro común en `logs/scripts.log`.
+- Documentación 01–20, guía de inicio rápido, protocolo de validación descargable (Excel), manuales en
+  HTML y PDF, y centro de ayuda dentro de la aplicación con buscador y artículos propios del laboratorio.
+
+**Cambios que requieren acción**
+- `.env` admite nuevas variables (`LABSTOCK_SITE`, `LABSTOCK_TLS`, `LABSTOCK_DEFAULT_SNI`,
+  `LABSTOCK_HTTPS_PORT`). Si no las agrega, todo sigue funcionando por HTTP como antes.
+- El servicio `web` publica además el puerto `LABSTOCK_HTTPS_PORT` (8443 por defecto). Si está ocupado,
+  cámbielo en `.env` antes de actualizar.
+
+**Sin probar todavía:** los scripts PowerShell en un Windows real.
+
+## 0.4.0 — 28-11-2026 (fase 5)
+Informes PDF/Excel/CSV, estadísticas y predicción, importación masiva, respaldos programados y
+restauración, tokens de API.
+
+## 0.3.0 — 28-11-2026 (fase 4)
+Evaluación y liberación de lotes, solicitudes y órdenes de compra, recepción contra orden.
+
+## 0.2.0 — 28-11-2026 (fase 3)
+Transferencias, inventario físico, reactivos abiertos, alertas y notificaciones, etiquetas.
+
+## 0.1.0 — 28-11-2026 (fases 1 y 2)
+Núcleo: autenticación, usuarios y permisos, secciones, productos, lotes, ubicaciones, ingresos, consumos,
+inventario y auditoría.

@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>10. Correo electrónico — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="10-correo-electrónico">10. Correo electrónico</h1>
+<p>LabStock envía por correo las alertas, un resumen semanal de consumo, los informes (a pedido o
+programados), las órdenes de compra a los proveedores y los mensajes de las automatizaciones. Todo envío
+queda en el <strong>registro de correos</strong> (Configuración → Correo electrónico), con su resultado y el error si
+falló. Si el correo no está configurado, el sistema sigue funcionando: las alertas se entregan en el
+centro de notificaciones (campana).</p>
+<h2 id="101-configurar-el-servidor-smtp">10.1 Configurar el servidor SMTP</h2>
+<p>Configuración → <strong>Correo electrónico</strong> (permiso <code>settings.manage</code>). También se ofrece en el asistente de
+puesta en marcha.</p>
+<table>
+<thead>
+<tr>
+<th>Dato</th>
+<th>Ejemplos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Servidor y puerto</td>
+<td>Google Workspace / Gmail <code>smtp.gmail.com</code>, 587 · Microsoft 365 <code>smtp.office365.com</code>, 587 · servidor institucional</td>
+</tr>
+<tr>
+<td>Seguridad</td>
+<td><strong>STARTTLS</strong> (puerto 587), <strong>SSL/TLS</strong> (puerto 465) o ninguna (solo en redes internas confiables)</td>
+</tr>
+<tr>
+<td>Usuario y contraseña</td>
+<td>Para Gmail con verificación en dos pasos use una <strong>contraseña de aplicación</strong>. En Microsoft 365 el administrador debe permitir «SMTP AUTH» para el buzón</td>
+</tr>
+<tr>
+<td>Remitente</td>
+<td>p. ej. <code>inventario@bklab.cl</code> y el nombre visible «Inventario BK»</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Complete los datos y marque <strong>Activar el envío</strong>.</li>
+<li>Pulse <strong>Guardar</strong> y luego <strong>Enviar prueba</strong> (a su propio correo o a la dirección que indique).</li>
+<li>Revise el resultado en el registro de correos.</li>
+</ol>
+<p>Campos de la versión 1.3.0 (solicitudes de compra): <strong>Dirección pública del sistema</strong> (base de los
+enlaces de los correos; los enlaces exigen iniciar sesión), <strong>Destinatarios adicionales de compras</strong> y
+<strong>Enviar por correo las notificaciones de solicitudes de compra</strong>. Las plantillas se editan en
+Administración → Plantillas de notificación (23.10).</p>
+<p>La contraseña se guarda <strong>cifrada</strong> (con una clave derivada de <code>SECRET_KEY</code>) y nunca se vuelve a mostrar
+ni aparece en los registros. Para cambiarla, escriba la nueva; para quitarla, use «Borrar contraseña».</p>
+<blockquote>
+<p>Si cambia <code>SECRET_KEY</code> en <code>.env</code>, la contraseña guardada deja de poder descifrarse: vuelva a escribirla.</p>
+</blockquote>
+<h2 id="102-qué-se-envía-y-a-quién">10.2 Qué se envía y a quién</h2>
+<table>
+<thead>
+<tr>
+<th>Envío</th>
+<th>Destinatarios</th>
+<th>Cuándo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alertas (vencimientos, stock bajo, lotes bloqueados, transferencias, reactivos abiertos, consumo inusual)</td>
+<td>Cada usuario que lo elija en <strong>Seguridad de la cuenta → Correo</strong>: al generarse (revisión cada hora) o un resumen diario</td>
+<td>Cada hora, a los 5 minutos; el resumen a la hora definida en Configuración</td>
+</tr>
+<tr>
+<td>Alertas de una sección</td>
+<td>Correos de <strong>Catálogo → Secciones → Correos para alertas</strong> (p. ej. un grupo de distribución)</td>
+<td>Cada hora</td>
+</tr>
+<tr>
+<td>Resumen semanal de consumo</td>
+<td>Usuarios que lo activen</td>
+<td>Lunes</td>
+</tr>
+<tr>
+<td>Informe a pedido</td>
+<td>Quien lo indique en <strong>Informes → Enviar por correo</strong></td>
+<td>Inmediato</td>
+</tr>
+<tr>
+<td>Informe programado</td>
+<td>Destinatarios de la programación (Informes → Programar)</td>
+<td>Diario, semanal o mensual a la hora elegida</td>
+</tr>
+<tr>
+<td>Orden de compra</td>
+<td>Correo del proveedor (editable) con el PDF adjunto</td>
+<td>Desde la orden, botón <strong>Enviar por correo</strong></td>
+</tr>
+<tr>
+<td>Automatizaciones</td>
+<td>Roles, usuarios, responsables de sección y correos que defina la regla</td>
+<td>Según la regla (ver 11.5)</td>
+</tr>
+<tr>
+<td>Solicitudes de compra (enviada, aprobada, rechazada, correcciones, orden emitida, recepción, recordatorios…)</td>
+<td>Según cada plantilla: aprobadores, solicitante, Compras, responsables de sección, usuarios y roles adicionales, CC/CCO y los <strong>destinatarios adicionales de compras</strong></td>
+<td>Al ocurrir el evento, por la <strong>cola de correo</strong> (envío cada minuto con reintentos). Ver documento 23</td>
+</tr>
+</tbody>
+</table>
+<p>Un administrador puede fijar las preferencias de alertas de cada usuario en <strong>Usuarios y permisos</strong>.</p>
+<h2 id="103-problemas-frecuentes">10.3 Problemas frecuentes</h2>
+<table>
+<thead>
+<tr>
+<th>Mensaje</th>
+<th>Causa probable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>«Authentication failed» / 535</td>
+<td>Usuario o contraseña incorrectos; en Gmail falta la contraseña de aplicación</td>
+</tr>
+<tr>
+<td>«Connection refused» o tiempo agotado</td>
+<td>Puerto bloqueado por el firewall; pruebe 587 con STARTTLS</td>
+</tr>
+<tr>
+<td>«SSL: WRONG_VERSION_NUMBER»</td>
+<td>Seguridad no coincide con el puerto (SSL en 587 o STARTTLS en 465)</td>
+</tr>
+<tr>
+<td>Llega a spam</td>
+<td>Pida al área de TI que autorice el servidor en SPF/DKIM del dominio del remitente</td>
+</tr>
+</tbody>
+</table><p class="pie">LabStock Manager 1.3.0 · 10. Correo electrónico</p></body></html>
