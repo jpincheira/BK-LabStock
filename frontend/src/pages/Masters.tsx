@@ -177,6 +177,7 @@ function SupplierSheet({ s, onClose }: { s: any; onClose: () => void }) {
             </div>
           )}
         </section>
+        <SupplierContacts supplier={s.id} canManage={can("suppliers.manage")} />
         <Attachments entity="supplier" id={s.id} canManage={can("suppliers.manage")} kinds={["other", "quote", "datasheet"]} title="Documentos del proveedor (contratos, certificaciones)" />
       </div>
     </Modal>
@@ -221,5 +222,52 @@ export function Suppliers() {
         ACTIVE_FIELD,
       ]} />
     </>
+  );
+}
+
+/** Contactos del proveedor (1.5.0): destinatarios sugeridos de órdenes y avisos de productos pendientes. */
+function SupplierContacts({ supplier, canManage }: { supplier: number; canManage: boolean }) {
+  const toast = useToast();
+  const list = useList<any>("supplier-contacts", { supplier, page_size: 100 });
+  const [v, setV] = useState<any>(null);
+  const [error, setError] = useState("");
+  const save = async () => {
+    try {
+      await api(v.id ? `/supplier-contacts/${v.id}/` : "/supplier-contacts/", { method: v.id ? "PATCH" : "POST", body: { ...v, supplier } });
+      toast("ok", "Contacto guardado."); setV(null); list.refetch();
+    } catch (e) { setError((e as Error).message); }
+  };
+  const rows = list.data?.results ?? [];
+  return (
+    <section>
+      <div className="mb-1 flex items-center justify-between"><h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Contactos</h3>
+        {canManage && <Button variant="ghost" onClick={() => { setError(""); setV({ name: "", role: "", email: "", phone: "", receives_orders: true, is_active: true, notes: "" }); }}>+ Agregar contacto</Button>}</div>
+      {rows.length ? (
+        <ul className="divide-y divide-slate-100 rounded border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+          {rows.map((c: any) => (
+            <li key={c.id} className={`flex flex-wrap items-center gap-2 px-3 py-1.5 ${c.is_active ? "" : "text-slate-400"}`}>
+              <b>{c.name}</b>{c.role && <span className="text-slate-500">{c.role}</span>}{c.email && <span>{c.email}</span>}{c.phone && <span>{c.phone}</span>}
+              {c.receives_orders && <span className="rounded bg-primary/10 px-1.5 text-xs text-primary">Recibe órdenes</span>}
+              {canManage && <button className="ml-auto text-xs text-primary hover:underline" onClick={() => { setError(""); setV(c); }}>Editar</button>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-slate-500">Sin contactos adicionales. Los avisos usan el correo general del proveedor.</p>}
+      {v && (
+        <Modal title={v.id ? "Editar contacto" : "Nuevo contacto"} onClose={() => setV(null)}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Nombre" required><input className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
+            <Field label="Cargo o área"><input className="input" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value })} /></Field>
+            <Field label="Correo"><input type="email" className="input" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></Field>
+            <Field label="Teléfono"><input className="input" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.receives_orders} onChange={(e) => setV({ ...v, receives_orders: e.target.checked })} />Recibe órdenes y avisos de pendientes</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.is_active} onChange={(e) => setV({ ...v, is_active: e.target.checked })} />Activo</label>
+            <Field label="Notas" className="sm:col-span-2"><input className="input" value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></Field>
+            <div className="sm:col-span-2"><ErrorNote>{error}</ErrorNote></div>
+            <div className="flex justify-end gap-2 sm:col-span-2"><Button variant="secondary" onClick={() => setV(null)}>Cancelar</Button><Button disabled={!v.name.trim()} onClick={save}>Guardar</Button></div>
+          </div>
+        </Modal>
+      )}
+    </section>
   );
 }
