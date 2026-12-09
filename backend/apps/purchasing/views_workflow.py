@@ -119,12 +119,14 @@ class RequestDetailSerializer(RequestListSerializer):
     derived = serializers.SerializerMethodField()
     estimated_total = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
     approved_total = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+    closure = serializers.SerializerMethodField()
+    reception_progress = serializers.SerializerMethodField()
 
     class Meta(RequestListSerializer.Meta):
         fields = RequestListSerializer.Meta.fields + [
             "allowed_actions", "approvals_history", "timeline", "versions", "current_stock", "purchasing",
             "rejection_reason", "rejection_reason_label", "parent", "parent_number", "derived", "estimated_total",
-            "approved_total"]
+            "approved_total", "closure", "reception_progress"]
 
     def get_allowed_actions(self, obj):
         return workflow.allowed_actions(self.context["request"].user, obj)
@@ -156,14 +158,35 @@ class RequestDetailSerializer(RequestListSerializer):
     def get_purchasing(self, obj):
         rows = []
         for a in PurchaseOrderAllocation.objects.filter(request_item__request=obj).select_related(
-                "order_item__order__supplier", "request_item"):
+                "order_item__order__supplier", "order_item__order__issued_by", "order_item__order__sent_by",
+                "request_item"):
             o = a.order_item.order
             rows.append({"item": a.request_item_id, "order": o.id, "order_number": o.number,
                          "order_status": o.status, "order_status_label": o.get_status_display(),
                          "supplier": str(o.supplier), "quantity": a.quantity, "received": a.received_quantity,
+                         "cancelled": a.cancelled_quantity,
+                         "issued_by": _user_name(o.issued_by) if o.issued_by_id else None, "issued_at": o.issued_at,
+                         "sent_by": _user_name(o.sent_by) if o.sent_by_id else None, "sent_at": o.sent_at,
                          "unit_price": a.order_item.unit_price, "currency": o.currency,
                          "expected_date": o.expected_date})
         return rows
+
+    def get_closure(self, obj):
+        """Cómo terminó la solicitud: finalizada automáticamente, cierre administrativo o finalización manual."""
+        if obj.status not in (S.COMPLETED, S.ADMIN_CLOSED):
+            return None
+        kind = "admin" if obj.status == S.ADMIN_CLOSED else "auto" if obj.completed_automatically else "manual"
+        return {"kind": kind, "label": {"auto": "Recepción completa · finalizada automáticamente por el sistema",
+                                        "admin": "Cerrada administrativamente con productos no recibidos",
+                                        "manual": "Finalizada manualmente"}[kind],
+                "at": obj.closed_at, "by": _user_name(obj.closed_by) if obj.closed_by_id else (
+                    "Sistema" if kind == "auto" else None),
+                "notes": obj.closure_notes, "unreceived": obj.unreceived}
+
+    def get_reception_progress(self, obj):
+        if obj.status not in PurchaseRequest.PURCHASABLE + (S.RECEIVED, S.COMPLETED, S.ADMIN_CLOSED):
+            return []
+        return workflow.reception_progress(obj)
 
     def get_derived(self, obj):
         return [{"id": d.id, "number": d.number, "status": d.status} for d in obj.derived.all()]
@@ -244,7 +267,7 @@ class PurchaseRequestViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, m
         elif scope == "purchasing":
             if not user.has_code("purchasing.manage_approved"):
                 return PurchaseRequest.objects.none()
-            qs = qs.filter(status__in=PurchaseRequest.PURCHASABLE + (S.RECEIVED, S.COMPLETED))
+            qs = qs.filter(status__in=PurchaseRequest.PURCHASABLE + (S.RECEIVED, S.COMPLETED, S.ADMIN_CLOSED))
         if p.get("status"):
             qs = qs.filter(status__in=p["status"].split(","))
         if p.get("section"):
@@ -587,6 +610,18 @@ class PurchasingSettingsView(APIView):
         for key in ("allow_partial_approval", "allow_self_approval"):
             if key in request.data:
                 data[key] = bool(request.data[key])
+        if "direct_order_authorization" in request.data:
+            if request.data["direct_order_authorization"] not in ("always", "above_amount", "never"):
+                raise BusinessError("Opción de autorización de órdenes directas no válida.")
+            data["direct_order_authorization"] = request.data["direct_order_authorization"]
+        if "direct_order_amount" in request.data:
+            v = request.data["direct_order_amount"]
+            data["direct_order_amount"] = None if v in (None, "") else str(Decimal(str(v)))
+        if "price_tolerance_pct" in request.data:
+            v = Decimal(str(request.data["price_tolerance_pct"] or 0))
+            if not (0 <= v <= 100):
+                raise BusinessError("La tolerancia de precio debe estar entre 0 y 100 %.")
+            data["price_tolerance_pct"] = float(v)
         if "fallback" in request.data:
             if request.data["fallback"] not in ("section", "none"):
                 raise BusinessError("Opción de respaldo no válida.")

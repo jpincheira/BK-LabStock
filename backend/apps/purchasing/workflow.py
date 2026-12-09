@@ -30,7 +30,7 @@ STATUS_COLORS = {
     S.DRAFT: "slate", S.PENDING: "amber", S.IN_REVIEW: "blue", S.CHANGES_REQUESTED: "orange",
     S.APPROVED: "green", S.PARTIALLY_APPROVED: "lime", S.REJECTED: "red", S.IN_PURCHASING: "indigo",
     S.ORDERED: "violet", S.PARTIALLY_RECEIVED: "cyan", S.RECEIVED: "teal", S.COMPLETED: "emerald",
-    S.CANCELLED: "zinc",
+    S.ADMIN_CLOSED: "amber", S.CANCELLED: "zinc",
 }
 
 # Transiciones manuales permitidas: acción → (estados de origen, estado de destino o None si se calcula).
@@ -43,7 +43,10 @@ TRANSITIONS = {
     "cancel": ((S.DRAFT, S.PENDING, S.IN_REVIEW, S.CHANGES_REQUESTED, S.APPROVED, S.PARTIALLY_APPROVED,
                 S.IN_PURCHASING), S.CANCELLED),
     "start_management": ((S.APPROVED, S.PARTIALLY_APPROVED), S.IN_PURCHASING),
-    "complete": ((S.RECEIVED, S.ORDERED, S.PARTIALLY_RECEIVED), S.COMPLETED),
+    # Finalizar manualmente una solicitud recibida (heredado) o cerrarla administrativamente con cantidades que
+    # no se recibirán (1.5.0). La finalización normal es automática al recibirse la última unidad.
+    "complete": ((S.RECEIVED, S.ORDERED, S.PARTIALLY_RECEIVED, S.IN_PURCHASING, S.APPROVED, S.PARTIALLY_APPROVED),
+                 None),
     "reassign": ((S.PENDING, S.IN_REVIEW), None),
 }
 
@@ -60,6 +63,10 @@ SETTINGS_DEFAULTS = {
         "business_hours": False, "work_start": 8, "work_end": 18, "workdays": [0, 1, 2, 3, 4],
         "max_per_day": 3,
     },
+    # Órdenes de compra (1.5.0). Las órdenes generadas desde solicitudes aprobadas se emiten sin segunda aprobación.
+    "direct_order_authorization": "always",  # always | above_amount | never (órdenes sin solicitud aprobada)
+    "direct_order_amount": None,  # límite para above_amount, en la moneda de la orden
+    "price_tolerance_pct": 10,  # % sobre el precio estimado de la solicitud que no requiere autorización
     "dashboard": {"overdue_hours": 48, "widgets": ["pending", "urgent", "overdue", "amount", "approved_month",
                                                   "rejected_month"]},
 }
@@ -90,7 +97,7 @@ def visible_requests(user, qs=None):
         if ids is None:
             return qs
     if user.has_code("purchasing.manage_approved") or user.has_code("purchasing.manage"):
-        purchasable = Q(status__in=PurchaseRequest.PURCHASABLE + (S.RECEIVED, S.COMPLETED))
+        purchasable = Q(status__in=PurchaseRequest.PURCHASABLE + (S.RECEIVED, S.COMPLETED, S.ADMIN_CLOSED))
         ids = user.section_ids()
         cond |= purchasable if ids is None else purchasable & Q(section_id__in=ids)
     return qs.filter(cond)
@@ -166,7 +173,8 @@ def allowed_actions(user, req):
     if user.has_code("purchasing.manage_approved"):
         if req.status in TRANSITIONS["start_management"][0]:
             out.append("start_management")
-        if req.status in TRANSITIONS["complete"][0]:
+        if req.status in TRANSITIONS["complete"][0] and (
+                req.status == S.RECEIVED or user.has_code("purchasing.close_requests")):
             out.append("complete")
         if req.status in PurchaseRequest.PURCHASABLE and any(i.product_id is None for i in req.items.all()):
             out.append("link_product")
@@ -787,10 +795,27 @@ def active_allocations(req):
 
 
 def allocated_by_item(item_ids):
+    """(asignado vigente, recibido) por ítem de solicitud. Lo cancelado formalmente en una orden no cuenta como
+    asignado: vuelve a estar disponible para ordenarse."""
     rows = PurchaseOrderAllocation.objects.filter(request_item_id__in=item_ids).exclude(
         order_item__order__status=PurchaseOrder.Status.CANCELLED).values("request_item_id").annotate(
-        q=Sum("quantity"), r=Sum("received_quantity"))
-    return {r["request_item_id"]: (r["q"] or Decimal(0), r["r"] or Decimal(0)) for r in rows}
+        q=Sum("quantity"), c=Sum("cancelled_quantity"), r=Sum("received_quantity"))
+    return {r["request_item_id"]: ((r["q"] or Decimal(0)) - (r["c"] or Decimal(0)), r["r"] or Decimal(0))
+            for r in rows}
+
+
+def reception_progress(req):
+    """Avance de recepción por ítem autorizado: autorizado, asignado, recibido y pendiente."""
+    items = [i for i in req.items.select_related("product").all() if i.authorized_quantity > 0]
+    alloc = allocated_by_item([i.pk for i in items])
+    rows = []
+    for i in items:
+        assigned, received = alloc.get(i.pk, (Decimal(0), Decimal(0)))
+        received = min(received, i.authorized_quantity)
+        rows.append({"item": i.pk, "product": i.display_name, "authorized": i.authorized_quantity,
+                     "assigned": assigned, "received": received,
+                     "pending": max(i.authorized_quantity - received, Decimal(0))})
+    return rows
 
 
 @transaction.atomic
@@ -834,30 +859,63 @@ def link_product(*, req, user, item_id, product, request=None):
 
 @transaction.atomic
 def complete(*, req, user, notes="", request=None):
+    """Finaliza una solicitud recibida por completo (heredado) o la cierra administrativamente, con autorización y
+    justificación, registrando las cantidades aprobadas que no se recibirán."""
     req = PurchaseRequest.objects.select_for_update().get(pk=req.pk)
-    if not user.has_code("purchasing.manage_approved"):
-        raise Forbidden("No tiene permiso para finalizar solicitudes.")
     if req.status not in TRANSITIONS["complete"][0]:
         raise BusinessError(f"La solicitud está «{req.get_status_display()}»; no puede finalizarse.")
-    if req.status != S.RECEIVED and not notes.strip():
-        raise BusinessError("La recepción no está completa: indique por qué se finaliza igualmente.")
     before = req.status
-    req.status = S.COMPLETED
-    req.save(update_fields=["status", "updated_at"])
-    _event(req, "completed", user, before, S.COMPLETED, notes.strip())
-    _log("completed", req, user, request, changes={"estado": [before, S.COMPLETED]}, detail=notes.strip())
+    now = timezone.now()
+    if req.status == S.RECEIVED:
+        if not user.has_code("purchasing.manage_approved"):
+            raise Forbidden("No tiene permiso para finalizar solicitudes.")
+        req.status, req.closed_at, req.closed_by = S.COMPLETED, now, user
+        req.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
+        _event(req, "completed", user, before, S.COMPLETED, notes.strip())
+        _log("completed", req, user, request, changes={"estado": [before, S.COMPLETED]}, detail=notes.strip())
+        return req
+    if not user.has_code("purchasing.close_requests"):
+        raise Forbidden("No tiene permiso para el cierre administrativo de solicitudes.")
+    if not notes.strip():
+        raise BusinessError("Indique la justificación del cierre: qué no se recibirá y por qué.")
+    open_lines = (PurchaseOrderAllocation.objects.filter(request_item__request=req)
+                  .exclude(order_item__order__status__in=(PurchaseOrder.Status.CANCELLED, PurchaseOrder.Status.RECEIVED))
+                  .select_related("order_item__order"))
+    waiting = sorted({a.order_item.order.number for a in open_lines
+                      if a.quantity - a.cancelled_quantity - a.received_quantity > 0})
+    if waiting:
+        raise BusinessError("Hay cantidades pendientes de recepción en " + ", ".join(waiting) + ". Cancélelas "
+                            "formalmente en la orden (o espere su recepción) antes del cierre administrativo.")
+    progress = reception_progress(req)
+    req.unreceived = [{"item": r["item"], "producto": r["product"], "autorizado": str(r["authorized"]),
+                       "recibido": str(r["received"]), "no_recibido": str(r["pending"])}
+                      for r in progress if r["pending"] > 0]
+    req.status, req.closed_at, req.closed_by = S.ADMIN_CLOSED, now, user
+    req.closure_notes, req.completed_automatically = notes.strip(), False
+    req.save(update_fields=["status", "closed_at", "closed_by", "closure_notes", "completed_automatically",
+                            "unreceived", "updated_at"])
+    detail = notes.strip() + (" · No recibido: " + "; ".join(
+        f"{u['producto']} {Decimal(u['no_recibido']).normalize():f}" for u in req.unreceived) if req.unreceived else "")
+    _event(req, "admin_closed", user, before, S.ADMIN_CLOSED, detail)
+    _log("admin_closed", req, user, request, changes={"estado": [before, S.ADMIN_CLOSED],
+                                                       "no_recibido": req.unreceived}, detail=notes.strip())
     return req
 
 
 def sync_status(req_id, user=None):
     """Recalcula el estado de compra de la solicitud a partir de sus órdenes y recepciones.
-    Se llama dentro de la transacción que crea o cambia una orden o registra una recepción."""
+    Se llama dentro de la transacción que crea o cambia una orden, registra o anula una recepción.
+
+    1.5.0: cuando se recibe la última unidad aprobada (considerando todas sus órdenes, de uno o varios
+    proveedores) la solicitud se FINALIZA automáticamente («Finalizada», por el sistema). Si después se anula
+    una recepción, la solicitud finalizada automáticamente se reabre."""
     req = PurchaseRequest.objects.select_for_update().get(pk=req_id)
-    if req.status not in PurchaseRequest.PURCHASABLE + (S.RECEIVED,):
+    auto_done = req.status == S.COMPLETED and req.completed_automatically
+    if req.status not in PurchaseRequest.PURCHASABLE + (S.RECEIVED,) and not auto_done:
         return req
     items = [i for i in req.items.all() if i.authorized_quantity > 0]
     alloc = allocated_by_item([i.pk for i in items])
-    # «Orden de compra emitida» = enviada al proveedor (o posterior). Una orden en borrador o aprobada
+    # «Orden de compra emitida» = enviada al proveedor (o posterior). Una orden en borrador o emitida
     # internamente sigue «En gestión de compras».
     emitted = set(PurchaseOrderAllocation.objects.filter(request_item__request=req, order_item__order__status__in=(
         PurchaseOrder.Status.SENT, PurchaseOrder.Status.CONFIRMED,
@@ -868,7 +926,7 @@ def sync_status(req_id, user=None):
     received = sum((min(alloc.get(i.pk, (0, 0))[1], i.authorized_quantity) for i in items), Decimal(0))
     before = req.status
     if authorized and received >= authorized:
-        target = S.RECEIVED
+        target = S.COMPLETED
     elif received > 0:
         target = S.PARTIALLY_RECEIVED
     elif allocated >= authorized and authorized and all(i.pk in emitted for i in items):
@@ -877,18 +935,42 @@ def sync_status(req_id, user=None):
         target = S.IN_PURCHASING
     else:
         target = before if before in (S.APPROVED, S.PARTIALLY_APPROVED, S.IN_PURCHASING) else S.IN_PURCHASING
-    if target != before:
-        req.status = target
-        req.save(update_fields=["status", "updated_at"])
+    if target == before:
+        return req
+    rid = req.pk
+    if target == S.COMPLETED:
+        req.status, req.completed_automatically = S.COMPLETED, True
+        req.closed_at, req.closed_by = timezone.now(), None
+        req.save(update_fields=["status", "completed_automatically", "closed_at", "closed_by", "updated_at"])
+        detail = (f"Se recibió la totalidad de lo aprobado ({received.normalize():f} unidad(es)) en "
+                  f"{len(order_numbers(req))} orden(es) de compra. Finalizada automáticamente por el sistema.")
+        _event(req, "completed_auto", None, before, S.COMPLETED, detail)
+        audit("purchase_request_auto_completed", user=None, username="sistema", obj=req, entity="purchaserequest",
+              changes={"estado": [before, S.COMPLETED]}, detail=detail)
+        transaction.on_commit(lambda: _notify("reception_complete", PurchaseRequest.objects.get(pk=rid)))
+        return req
+    reopened = auto_done
+    req.status = target
+    if reopened:
+        req.completed_automatically, req.closed_at = False, None
+    req.save(update_fields=["status", "completed_automatically", "closed_at", "updated_at"])
+    if reopened:
+        detail = "Reabierta: se anuló una recepción y hay cantidades aprobadas pendientes de recibir."
+        _event(req, "reopened", user, before, target, detail)
+        audit("purchase_request_reopened", user=user, obj=req, entity="purchaserequest",
+              changes={"estado": [before, target]}, detail=detail)
+    else:
         _event(req, f"status_{target}", user, before, target)
         audit("purchase_request_status_sync", user=user, obj=req, entity="purchaserequest",
               changes={"estado": [before, target]})
-        rid = req.pk
-        if target == S.ORDERED:
-            transaction.on_commit(lambda: _notify("order_issued", PurchaseRequest.objects.get(pk=rid)))
-        elif target == S.RECEIVED:
-            transaction.on_commit(lambda: _notify("reception_complete", PurchaseRequest.objects.get(pk=rid)))
+    if target == S.ORDERED:
+        transaction.on_commit(lambda: _notify("order_issued", PurchaseRequest.objects.get(pk=rid)))
     return req
+
+
+def order_numbers(req):
+    return sorted(set(PurchaseOrderAllocation.objects.filter(request_item__request=req).exclude(
+        order_item__order__status=PurchaseOrder.Status.CANCELLED).values_list("order_item__order__number", flat=True)))
 
 
 def waiting_hours(req, now=None):

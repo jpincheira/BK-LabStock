@@ -100,6 +100,26 @@ class Supplier(models.Model):
         return self.trade_name or self.legal_name
 
 
+class SupplierContact(models.Model):
+    """Contacto de un proveedor (1.5.0): ventas, despacho, facturación… Se ofrece como destinatario de las órdenes
+    de compra y de los avisos de productos pendientes."""
+
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name="contacts")
+    name = models.CharField("nombre", max_length=150)
+    role = models.CharField("cargo o área", max_length=120, blank=True)
+    email = models.EmailField("correo electrónico", blank=True)
+    phone = models.CharField("teléfono", max_length=40, blank=True)
+    receives_orders = models.BooleanField("recibe órdenes y avisos de compra", default=True)
+    is_active = models.BooleanField(default=True)
+    notes = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["supplier_id", "-receives_orders", "name"]
+
+    def __str__(self):
+        return f"{self.name} <{self.email}>" if self.email else self.name
+
+
 class Product(models.Model):
     """Producto del catálogo maestro. Las existencias físicas viven en Lot / StockBalance."""
     custom = models.JSONField("campos personalizados", default=dict, blank=True)

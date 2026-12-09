@@ -155,8 +155,10 @@ class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
 
 class ReceiptViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = ReceiptSerializer
-    perm_map = {"list": "receipts.view", "retrieve": "receipts.view", "create": "receipts.create"}
-    filterset_fields = {"section": ["exact"], "supplier": ["exact"], "received_at": ["gte", "lte"]}
+    perm_map = {"list": "receipts.view", "retrieve": "receipts.view", "create": "receipts.create",
+                "annul": "receipts.annul"}
+    filterset_fields = {"section": ["exact"], "supplier": ["exact"], "received_at": ["gte", "lte"],
+                        "purchase_order": ["exact"]}
     search_fields = ["number", "document_number", "purchase_order_number", "items__lot__lot_number"]
 
     def get_queryset(self):
@@ -174,6 +176,14 @@ class ReceiptViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
         out = ReceiptSerializer(self.get_queryset().get(pk=receipt.pk), context=self.get_serializer_context()).data
         out["warnings"] = warnings
         return Response(out, status=201)
+
+    @action(detail=True, methods=["post"])
+    def annul(self, request, pk=None):
+        """Anula la recepción completa (1.5.0): revierte su stock y recalcula la orden y la solicitud."""
+        receipt = services.annul_receipt(receipt=self.get_object(), user=request.user,
+                                         justification=str(request.data.get("justification", "")), request=request)
+        return Response(ReceiptSerializer(self.get_queryset().get(pk=receipt.pk),
+                                          context=self.get_serializer_context()).data)
 
 
 class ScanView(APIView):

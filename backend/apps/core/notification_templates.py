@@ -20,6 +20,8 @@ EVENTS = {
     "request_escalated": "Solicitud escalada",
     "request_cancelled": "Solicitud cancelada",
     "approver_missing": "Solicitud sin aprobador configurado",
+    # 1.5.0: aviso al proveedor (se envía solo tras revisión y confirmación de la persona; ver supplier_notify).
+    "supplier_pending_items": "Productos pendientes de entrega (aviso al proveedor)",
 }
 
 RECIPIENT_TYPES = {
@@ -42,6 +44,12 @@ VARIABLES = {
     "aprobado_por": "Quién aprobó", "revisado_por": "Quién revisó", "fecha_decision": "Fecha de la decisión",
     "aprobadores": "Aprobadores asignados", "estado": "Estado actual", "horas_espera": "Horas en espera",
     "ordenes": "Órdenes de compra asociadas", "enlace": "Enlace a la solicitud", "institucion": "Nombre del laboratorio",
+    # Aviso de productos pendientes al proveedor (1.5.0)
+    "numero_oc": "N.º de la orden de compra", "fecha_emision": "Fecha de emisión de la orden",
+    "proveedor": "Nombre del proveedor", "contacto": "Contacto del proveedor",
+    "ultima_recepcion": "Fecha de la última recepción", "productos_pendientes": "Cantidad de productos pendientes",
+    "tabla": "Tabla de productos solicitados, recibidos y pendientes", "usuario": "Quién envía el aviso",
+    "fecha_entrega_estimada": "Fecha estimada de entrega de la orden",
 }
 
 _GREETING = "Estimado/a {{destinatario}}:\n\n"
@@ -107,6 +115,13 @@ DEFAULT_TEMPLATES = [
      _GREETING + "La solicitud de compra {{numero}} de {{solicitante}} ({{seccion}}) no pudo enviarse a "
      "aprobación porque no hay un aprobador válido configurado.\n\nRevise Administración → Flujos de "
      "aprobación de compras.\n\nVer solicitud: {{enlace}}" + _SIGN),
+    ("supplier_pending_items", [], "info",
+     "Productos pendientes de entrega – OC N.º {{numero_oc}}",
+     "Estimados:\n\nJunto con saludar, informamos que hemos recibido parcialmente los productos correspondientes a la "
+     "orden de compra N.º {{numero_oc}}, emitida el {{fecha_emision}}. La última recepción se registró el "
+     "{{ultima_recepcion}}.\n\nA continuación, se detallan los productos pendientes de entrega:\n\n{{tabla}}\n\n"
+     "Agradeceremos informar la fecha estimada de despacho de los productos pendientes.\n\nSaludos cordiales,\n\n"
+     "{{usuario}}\n{{institucion}}"),
 ]
 
 
@@ -136,7 +151,7 @@ def render_html(body, variables, items=None, branding=None):
     link = variables.get("enlace", "")
     if link:
         # El enlace se muestra como botón «Revisar solicitud de compra».
-        button = (f'<a href="{_html.escape(link)}" style="display:inline-block;background:#0f766e;color:#fff;'
+        button = (f'<a href="{_html.escape(link)}" style="display:inline-block;background:#3368c6;color:#fff;'
                   'padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600">'
                   'Revisar solicitud de compra</a>')
         text = text.replace(_html.escape(link), button)

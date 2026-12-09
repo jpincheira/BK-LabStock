@@ -106,3 +106,32 @@ def phase10_additions(perms):
 for _code, (_n, _d, _perms) in DEFAULT_ROLES.items():
     if _code != "superadmin":
         _perms.extend(p for p in phase10_additions(_perms) if p not in _perms)
+
+
+# Versión 1.5.0: recepción contra órdenes de compra, cierre de solicitudes y notificación a proveedores.
+# Derivados de los permisos que cada rol ya tenía: nadie pierde acceso y se conserva el comportamiento anterior
+# (por ejemplo, quien registraba ingresos sin orden puede seguir haciéndolo hasta que la institución lo restrinja).
+def phase11_additions(perms):
+    perms = set(perms or [])
+    add = set()
+    if "purchasing.approve" in perms:
+        add |= {"purchasing.authorize_orders", "receipts.authorize_exceptions"}
+    if "receipts.authorize_serial" in perms:
+        add.add("receipts.authorize_exceptions")
+    if "receipts.create" in perms:
+        add.add("receipts.without_order")
+    if "movements.reverse" in perms and "receipts.create" in perms:
+        add.add("receipts.annul")
+    if "purchasing.manage" in perms:
+        add.add("purchasing.notify_suppliers")
+    if "purchasing.manage_approved" in perms:
+        add.add("purchasing.close_requests")
+    return sorted(add - perms)
+
+
+PHASE11_ALL = ["receipts.authorize_exceptions", "receipts.without_order", "receipts.annul",
+               "purchasing.authorize_orders", "purchasing.notify_suppliers", "purchasing.close_requests"]
+
+for _code, (_n, _d, _perms) in DEFAULT_ROLES.items():
+    if _code != "superadmin":
+        _perms.extend(p for p in phase11_additions(_perms) if p not in _perms)

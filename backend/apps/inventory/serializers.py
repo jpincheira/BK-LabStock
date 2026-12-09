@@ -169,12 +169,15 @@ class ReceiptSerializer(CustomFieldsMixin, serializers.ModelSerializer):
     supplier_name = serializers.CharField(source="supplier.__str__", read_only=True, default=None)
     received_by_name = serializers.CharField(source="received_by.username", read_only=True)
     reason_label = serializers.CharField(source="reason.label", read_only=True, default=None)
+    annulled_by_name = serializers.CharField(source="annulled_by.username", read_only=True, default=None)
 
     class Meta:
         model = Receipt
         fields = ["custom", "id", "number", "section", "section_name", "supplier", "supplier_name", "reason", "reason_label", "purchase_order", "purchase_order_number",
                   "document_number", "received_at", "received_by", "received_by_name", "transport_conditions",
-                  "reception_temperature", "packaging_ok", "discrepancies", "notes", "created_at", "items"]
+                  "reception_temperature", "packaging_ok", "discrepancies", "notes", "created_at", "items",
+                  "annulled_at", "annulled_by_name", "annul_reason"]
+        read_only_fields = ["annulled_at", "annul_reason"]
 
 
 def _convert(product, unit, quantity):

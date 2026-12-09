@@ -284,10 +284,57 @@ def reverse_movement(*, movement, user, justification):
         raise BusinessError("Este egreso corresponde a la apertura de un reactivo y no puede revertirse.")
     if StockMovement.objects.filter(reverses=movement).exists():
         raise BusinessError("Este movimiento ya fue revertido.")
-    return _apply(lot=movement.lot, location=movement.location, delta=-movement.quantity,
-                  type=StockMovement.Type.REVERSAL, user=user, reverses=movement, justification=justification,
-                  reason=movement.reason, notes=f"Reversión del movimiento {movement.uid}",
-                  equipment=movement.equipment)
+    rev = _apply(lot=movement.lot, location=movement.location, delta=-movement.quantity,
+                 type=StockMovement.Type.REVERSAL, user=user, reverses=movement, justification=justification,
+                 reason=movement.reason, notes=f"Reversión del movimiento {movement.uid}",
+                 equipment=movement.equipment)
+    # 1.5.0: revertir un ingreso asociado a una orden de compra descuenta lo recibido de la orden y recalcula la
+    # orden y sus solicitudes (una solicitud finalizada automáticamente se reabre si queda algo pendiente).
+    ri = movement.receipt_item
+    if movement.type == StockMovement.Type.IN and ri is not None and ri.order_item_id:
+        from apps.purchasing.services import revert_receipt
+
+        revert_receipt(ri.order_item.order, [(ri.order_item, movement.quantity)], user=user)
+    return rev
+
+
+@transaction.atomic
+def annul_receipt(*, receipt, user, justification, request=None):
+    """Anula una recepción confirmada completa: un movimiento compensatorio por cada ítem (el original nunca se
+    altera), descuenta lo recibido de la orden de compra y recalcula la orden y las solicitudes relacionadas.
+    Falla —sin cambiar nada— si parte del stock ingresado ya se consumió o transfirió."""
+    if not user.has_code("receipts.annul"):
+        raise Forbidden("No tiene permiso para anular recepciones.")
+    if not justification.strip():
+        raise BusinessError("Indique el motivo de la anulación.")
+    receipt = Receipt.objects.select_for_update().get(pk=receipt.pk)
+    _check_section(user, receipt.section_id)
+    if receipt.annulled_at:
+        raise BusinessError(f"La recepción {receipt.number} ya fue anulada.")
+    received = []
+    for ri in receipt.items.select_related("lot__product", "location__section", "order_item__order"):
+        for mv in ri.movements.filter(type=StockMovement.Type.IN):
+            if StockMovement.objects.filter(reverses=mv).exists():
+                continue
+            try:
+                _apply(lot=mv.lot, location=mv.location, delta=-mv.quantity, type=StockMovement.Type.REVERSAL,
+                       user=user, reverses=mv, justification=justification,
+                       notes=f"Anulación de la recepción {receipt.number}")
+            except InsufficientStock:
+                raise BusinessError(f"No se puede anular {receipt.number}: parte del lote {mv.lot.lot_number} de "
+                                    f"{mv.lot.product.name} en {mv.location.code} ya se consumió o transfirió. "
+                                    "Revierta primero esos movimientos o registre un ajuste.")
+            if ri.order_item_id:
+                received.append((ri.order_item, mv.quantity))
+    receipt.annulled_at, receipt.annulled_by, receipt.annul_reason = timezone.now(), user, justification.strip()
+    receipt.save(update_fields=["annulled_at", "annulled_by", "annul_reason"])
+    if receipt.purchase_order_id and received:
+        from apps.purchasing.services import revert_receipt
+
+        revert_receipt(receipt.purchase_order, received, user=user)
+    audit("receipt_annulled", user=user, request=request, obj=receipt, entity="receipt",
+          detail=justification.strip())
+    return receipt
 
 
 # --------------------------------------------------------------------------- lotes

@@ -554,8 +554,7 @@ def test_cancel_and_order_lifecycle_until_completed(p, django_capture_on_commit_
     assert r.status_code == 201, r.data
     oid = r.data["id"]
     assert r.data["items"][0]["requests"][0]["number"] == req.number
-    for action in ("submit", "approve"):
-        assert p.w.client(p.w.admin).post(f"/api/purchase-orders/{oid}/transition/", {"action": action}).status_code == 200
+    assert r.data["status"] == "approved" and r.data["status_label"] == "Emitida"  # sin segunda aprobación (1.5.0)
     mail.outbox.clear()
     with django_capture_on_commit_callbacks(execute=True):
         assert buyer.post(f"/api/purchase-orders/{oid}/transition/", {"action": "mark_sent"}).status_code == 200
@@ -573,10 +572,12 @@ def test_cancel_and_order_lifecycle_until_completed(p, django_capture_on_commit_
         inventory.register_receipt(user=p.w.admin, section=p.w.sec_a, purchase_order=order, items=[
             {"product": p.w.product, "location": p.w.loc_a, "lot_number": "L2", "expiry_date": days(90), "quantity": 3}])
     req.refresh_from_db()
-    assert req.status == "received"
+    # 1.5.0: al recibir todo lo aprobado la solicitud se finaliza automáticamente
+    assert req.status == "completed" and req.completed_automatically and req.closed_by is None
+    assert req.events.filter(action="completed_auto").exists()
     assert emails_to("solicitante@example.com") and emails_to("compras@example.com")
-    r = buyer.post(f"/api/purchase-requests/{req.id}/complete/", {}, format="json")
-    assert r.status_code == 200 and r.data["status"] == "completed"
+    r = buyer.get(f"/api/purchase-requests/{req.id}/")
+    assert r.data["closure"]["kind"] == "auto"
 
 
 # 20 -----------------------------------------------------------------------------------------------------------
