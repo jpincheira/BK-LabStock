@@ -199,7 +199,7 @@ class IconView(APIView):
 
     def delete(self, request):
         """Quita el ícono personalizado y vuelve al predeterminado (también descarta el favicon heredado del tema)."""
-        SystemSetting.put(KEY, None, request.user)
+        SystemSetting.objects.filter(pk=KEY).delete()  # sin fila = valor predeterminado (None)
         theme = dict(SystemSetting.get("theme") or {})
         if theme.pop("favicon", None):
             SystemSetting.put("theme", theme, request.user)

@@ -449,8 +449,13 @@ def order_messages(line, draft, product):
         out.append(_msg("warning", "order_complete", f"La orden {po.number} ya está completamente recibida para "
                         f"{product.name}: todo lo escaneado es un exceso y requerirá autorización."))
         return out
-    in_draft = sum((_base_qty(ln) for ln in draft.lines.filter(product=product).exclude(exception_kind="not_in_order")
-                    .select_related("product", "unit")), Decimal(0))
+    # La fila que se valida puede tener una cantidad aún no guardada (escaneo en curso): se usa la de memoria.
+    others = draft.lines.filter(product=product).exclude(exception_kind="not_in_order")
+    if line.pk:
+        others = others.exclude(pk=line.pk)
+    in_draft = sum((_base_qty(ln) for ln in others.select_related("product", "unit")), Decimal(0))
+    if line.exception_kind != "not_in_order":
+        in_draft += _base_qty(line)
     if previous + in_draft > expected:
         out.append(_msg("warning", "over_quantity", f"Cantidad superior a la solicitada: {product.name} suma "
                         f"{(previous + in_draft).normalize():f} de {expected.normalize():f} en {po.number}. El "

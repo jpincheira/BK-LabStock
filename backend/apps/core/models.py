@@ -90,13 +90,13 @@ class SystemSetting(models.Model):
         "server_name": "",
         "tours_enabled": True,
         "setup_wizard_done": False,  # asistente de puesta en marcha (tras crear el administrador)
-        "webhook_allowlist": [],
+        "webhook_allowlist": [],  # hosts autorizados para las acciones «webhook» de las automatizaciones
         # Recepción por escaneo
         "reception_duplicate_ms": 700,  # lecturas idénticas más seguidas que esto = doble lectura del lector
-        "reception_gs_substitute": "",
+        "reception_gs_substitute": "",  # carácter que el lector envía en lugar del separador GS (ASCII 29)
         # 1.5.0
         "reception_purchase_without_order": "permission",  # allow | permission | deny
-        "app_icon": None,  # {"data": base64, "mime", "sha256", "width", "height", "filename"} (ver apps.custom.branding)  # carácter que el lector envía en lugar del separador GS (ASCII 29)  # hosts autorizados para las acciones «webhook» de las automatizaciones
+        "app_icon": None,  # {"data": base64, "mime", "sha256", "width", "height", "filename"} (ver apps.custom.branding)
     }
     PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed", "theme", "language")
     SECTION_OVERRIDABLE = ("expiry_alert_days", "duplicate_scan_seconds", "auto_deduct_on_scan", "rotation_strategy")

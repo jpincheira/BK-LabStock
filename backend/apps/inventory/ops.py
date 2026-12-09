@@ -360,7 +360,8 @@ def scan_count(*, inventory, user, code, client_id="", item_id=None, product_id=
         item = candidates[0]
     if lot_number and item.lot_label and lot_number != item.lot_label:
         raise BusinessError(f"El código corresponde al lote {lot_number} y la fila elegida es del lote {item.lot_label}.")
-    item = PhysicalInventoryItem.objects.select_for_update().select_related("product", "lot", "location").get(pk=item.pk)
+    item = PhysicalInventoryItem.objects.select_for_update(of=("self",)).select_related("product", "lot", "location").get(
+        pk=item.pk)
     item.counted_quantity = (item.counted_quantity or Decimal(0)) + qty
     item.counted_by, item.counted_at = user, timezone.now()
     item.save(update_fields=["counted_quantity", "counted_by", "counted_at"])
