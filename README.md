@@ -5,7 +5,18 @@ especificación, incluido el motor de personalización sin programar (sección 3
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
 (también en la aplicación, menú Ayuda). Windows: [docs/02_INSTALACION_WINDOWS.md](docs/02_INSTALACION_WINDOWS.md).
 
-## Inicio rápido (Linux o WSL2 con Docker)
+## Instalador gráfico (recomendado, versión 1.4.0)
+
+Descargue el instalador de su sistema desde *Releases* (`BK-LabStock-Setup-v<versión>-Windows-x64.exe`,
+`…-Ubuntu-amd64.deb`, `…-Linux-x86_64.rpm` o `…-Linux-x86_64.sh`), haga doble clic y siga el asistente.
+Después administre todo con **BK-LabStock Manager** (iniciar, respaldar, actualizar, reparar, desinstalar).
+Manual: [docs/instalador/01_MANUAL_DE_INSTALACION.md](docs/instalador/01_MANUAL_DE_INSTALACION.md).
+Compatibilidad comprobada y pruebas: [docs/instalador/03_REGISTRO_DE_PRUEBAS.md](docs/instalador/03_REGISTRO_DE_PRUEBAS.md).
+Código del instalador: `installer/`.
+
+## Inicio rápido manual (Linux o WSL2 con Docker)
+
+Los scripts siguen disponibles para quien prefiera la terminal.
 
 Requisitos: Docker Engine con Docker Compose v2. No se necesita instalar Python, Node.js ni PostgreSQL.
 

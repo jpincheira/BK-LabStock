@@ -104,6 +104,12 @@ from celery.schedules import crontab  # noqa: E402
 CELERY_BEAT_SCHEDULE["correo-cada-hora"] = {"task": "apps.core.tasks.hourly_email", "schedule": crontab(minute=5)}
 # Automatizaciones programadas (diarias, semanales, umbrales de stock y vencimientos): cada hora.
 CELERY_BEAT_SCHEDULE["automatizaciones"] = {"task": "apps.custom.tasks.run_automations", "schedule": crontab(minute=15)}
+# Cola de correo (reintentos) cada minuto y recordatorios de solicitudes de compra cada 15 minutos.
+CELERY_BEAT_SCHEDULE["cola-de-correo"] = {"task": "apps.core.tasks.process_email_queue", "schedule": crontab()}
+CELERY_BEAT_SCHEDULE["recordatorios-compras"] = {"task": "apps.purchasing.tasks.purchase_reminders",
+                                                 "schedule": crontab(minute="*/15")}
+# Primer intento de envío en el mismo proceso (sin worker). En producción lo hace el worker de Celery.
+EMAIL_QUEUE_SYNC = env_bool("EMAIL_QUEUE_SYNC", False)
 if BACKUP_HOUR >= 0:
     CELERY_BEAT_SCHEDULE["respaldo-diario"] = {"task": "apps.core.tasks.scheduled_backup",
                                                "schedule": crontab(hour=BACKUP_HOUR, minute=0)}
@@ -178,4 +184,4 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
 }
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.4.0"

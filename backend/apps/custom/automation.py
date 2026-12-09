@@ -189,7 +189,8 @@ def _purchase_request(rule, action, obj, ctx, user):
     if product is None:
         return "sin producto para solicitar"
     from apps.purchasing.models import PurchaseRequest
-    if PurchaseRequest.objects.filter(status=PurchaseRequest.Status.PENDING, items__product=product).exists():
+    if PurchaseRequest.objects.filter(status__in=PurchaseRequest.AWAITING + PurchaseRequest.EDITABLE,
+                                      items__product=product).exists():
         return "ya existe una solicitud pendiente"
     section_id = getattr(obj, "section_id", None) or action.get("section")
     section = Section.objects.filter(pk=section_id).first() or Section.objects.filter(is_active=True).first()

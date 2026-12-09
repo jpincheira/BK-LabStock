@@ -20,7 +20,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 ## Pruebas
 
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-61 pruebas, 43 críticas.
+81 pruebas, 58 críticas.
 
 | ID | Área | Crítica | Descripción | Procedimiento | Resultado esperado |
 |---|---|---|---|---|---|
@@ -82,6 +82,26 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 | VAL-M20 | Marcas y proveedores | **Sí** | Eliminar con dependencias | Intente eliminar una marca o una temperatura usada por reactivos; luego una sin uso. | La usada no se elimina y se listan sus registros asociados; la sin uso se elimina. |
 | VAL-M21 | Marcas y proveedores | No | Reactivar | Reactive la opción desactivada en VAL-M19. | Vuelve a ofrecerse en el formulario del reactivo. |
 | VAL-M22 | Marcas y proveedores | **Sí** | Migración de datos | Antes de actualizar ejecute el análisis previo (docs/22). Tras actualizar abra Catálogo → Revisión de migración. | El informe muestra cada valor anterior y nuevo; los elementos marcados «Requiere revisión» se resuelven uno a uno; ningún reactivo perdió marca, proveedores ni temperatura. |
+| VAL-P02 | Solicitudes de compra | **Sí** | Borrador y edición | Guarde una solicitud como borrador, edítela y elimínela. | El borrador se edita; al eliminarlo queda constancia en la auditoría. |
+| VAL-P03 | Solicitudes de compra | **Sí** | Producto no catalogado | Con y sin el permiso «Solicitar productos que no están en el catálogo», intente pedir un producto nuevo. | Sin el permiso se rechaza; con el permiso se guarda con nombre, referencia y fabricante. |
+| VAL-P04 | Solicitudes de compra | **Sí** | Sin autorización | Con un usuario sin permiso de aprobar, intente aprobar o rechazar (pantalla y API). | Se rechaza; los botones no aparecen y la API responde 403. |
+| VAL-P05 | Solicitudes de compra | **Sí** | Sin autoaprobación | Con la autoaprobación desactivada, intente aprobar una solicitud propia. | Se rechaza con un mensaje claro. |
+| VAL-P06 | Solicitudes de compra | **Sí** | Rechazo con motivo | Rechace una solicitud sin motivo y luego con el motivo «Otro» sin observaciones y con observaciones. | Solo se acepta con motivo (y observaciones cuando el motivo las exige). El solicitante recibe el motivo. |
+| VAL-P07 | Solicitudes de compra | **Sí** | Aprobación total | Apruebe una solicitud pendiente. | Queda «Aprobada»; se avisa al solicitante y a Compras; aparece en «Solicitudes aprobadas». |
+| VAL-P08 | Solicitudes de compra | **Sí** | Aprobación parcial | Apruebe 5 de 10 unidades de un producto y 0 de otro, con motivo. | Queda «Aprobada parcialmente»; el solicitante ve la diferencia y el motivo; Compras solo puede ordenar lo autorizado. |
+| VAL-P09 | Solicitudes de compra | **Sí** | Correcciones y versiones | Solicite correcciones; como solicitante corrija y reenvíe. | La solicitud vuelve al aprobador; el detalle muestra ambas versiones. |
+| VAL-P10 | Solicitudes de compra | **Sí** | Decisión duplicada | Dos aprobadores abren la misma solicitud y deciden casi a la vez. | Solo vale la primera decisión; el segundo recibe un aviso. |
+| VAL-P11 | Solicitudes de compra | **Sí** | Sin aprobador válido | Envíe una solicitud de una sección sin reglas ni responsables. | Queda en borrador con aviso; se notifica a quienes configuran los flujos. |
+| VAL-P12 | Solicitudes de compra | **Sí** | Flujos de aprobación | Configure una regla de nivel 2 por monto y una regla con «deben aprobar todos». | Las solicitudes que coinciden pasan por ambos niveles y esperan a todos los aprobadores. |
+| VAL-P13 | Solicitudes de compra | No | Sustitutos y reasignación | Reasigne una solicitud pendiente a otro aprobador. | El nuevo aprobador recibe el aviso; el anterior ya no puede decidir; queda en el historial. |
+| VAL-P14 | Solicitudes de compra | **Sí** | Orden de compra desde solicitudes | En «Solicitudes aprobadas», genere una orden consolidando dos solicitudes; intente ordenar de nuevo la misma cantidad. | La orden queda vinculada a ambas solicitudes; no se puede ordenar dos veces lo mismo. |
+| VAL-P15 | Solicitudes de compra | **Sí** | Recepción y cierre | Marque la orden enviada, reciba parcial y luego totalmente; finalice la solicitud. | La solicitud pasa por «Orden de compra emitida», «Recepción parcial», «Recibida» y «Finalizada», con avisos al solicitante. |
+| VAL-P16 | Solicitudes de compra | **Sí** | Correo con falla | Detenga el servidor SMTP (o use una contraseña errónea) y apruebe una solicitud. | La decisión se guarda; el correo queda en la cola con el error y se reintenta; puede reintentarse a mano. |
+| VAL-P17 | Solicitudes de compra | No | Notificaciones sin duplicar | Repita una acción de envío o recordatorio. | Cada destinatario recibe un solo aviso por evento. |
+| VAL-P18 | Solicitudes de compra | No | Plantillas | Edite la plantilla «Solicitud enviada», vea la vista previa, envíe una prueba y restablezca el original. | La vista previa y la prueba reflejan los cambios; el restablecimiento vuelve al texto original. |
+| VAL-P19 | Solicitudes de compra | No | Recordatorios y escalamiento | Configure recordatorios cortos (p. ej. 1 h) y deje una solicitud sin respuesta. | Se envían los recordatorios y luego se escala; queda en el historial. |
+| VAL-P20 | Solicitudes de compra | No | Estadísticas y exportación | Abra «Estadísticas de compras» con filtros y exporte a Excel, CSV y PDF. | Los montos se muestran por moneda; los archivos se descargan con los filtros indicados. |
+| VAL-P21 | Solicitudes de compra | **Sí** | Actualización desde 1.2.0 | Actualice una copia de producción 1.2.0 con solicitudes pendientes, aprobadas y ordenadas. | No se pierden datos; las pendientes tienen aprobador; las ordenadas quedan vinculadas a su orden. |
 | VAL-X01 | Continuidad | **Sí** | Reinicio del servidor | Reinicie el servidor (o Windows) sin detener la aplicación; al volver, espere 3 minutos e ingrese desde un cliente. | La aplicación vuelve sola; el diagnóstico no informa problemas. |
 | VAL-X02 | Continuidad | **Sí** | Persistencia de datos | Tras VAL-X01, verifique los datos creados durante la validación. | Todos los datos siguen presentes. |
 | VAL-X03 | Continuidad | No | Diagnóstico | Ejecute healthcheck.sh / healthcheck.ps1. | «Diagnóstico: sin problemas.» |

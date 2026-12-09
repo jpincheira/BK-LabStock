@@ -1,5 +1,74 @@
 # Historial de cambios
 
+## 1.4.0 — 08-12-2026 (instalador gráfico y BK-LabStock Manager)
+
+**Nuevo**
+- **Instalador gráfico** con asistente de 14 etapas (detección real del equipo, requisitos clasificados,
+  tipos rápida/personalizada/servidor/local/demostración, red, laboratorio, administrador, almacenamiento,
+  respaldos, resumen, instalación con progreso real, verificación y accesos directos). Instalación
+  reanudable e idempotente; nunca sobrescribe una instalación existente.
+- **Paquetes**: `.deb`, `.rpm` y `.sh` para Linux; `Setup.exe` (Inno Setup) para Windows; paquete sin
+  conexión con las imágenes (verificado con SHA-256). En Windows instala WSL2 y Docker Desktop (con aviso
+  de licencia); en Linux, Docker Engine desde el repositorio oficial.
+- **BK-LabStock Manager**, aplicación de escritorio que funciona aunque el servidor esté detenido: estado,
+  iniciar/detener/reiniciar, diagnóstico con informe sin secretos, respaldos portables `.bklsbackup`
+  (cifrado opcional, verificación, restauración con respaldo de seguridad, programación), actualizaciones
+  desde GitHub Releases con respaldo y reversión automática, reparación, reseteos de 4 niveles con análisis
+  de dependencias, desinstalación en 3 modos, configuración de red/HTTPS/firewall/inicio automático,
+  registros y varias instancias (producción, pruebas, demostración). Modo claro y oscuro.
+- Comandos de backend `labstock_setup`, `labstock_admin_check` y `labstock_reset`.
+- Flujo de GitHub Actions que construye, prueba y publica los instaladores.
+
+**Cambios**
+- `docker-compose.yml` acepta variables para etiquetas de imagen, archivo .env, carpeta de respaldos y de
+  certificados; sus valores por defecto mantienen el comportamiento anterior.
+- Configuración del sistema: nuevos valores institución, país, formato de hora y nombre del servidor.
+
+**Compatibilidad comprobada**: Ubuntu 24.04 x86-64 (pruebas reales completas) y Windows 11 (instalación
+completa en un equipo real; el resto de las funciones del Manager aún sin comprobar en Windows). Ver
+`docs/instalador/03_REGISTRO_DE_PRUEBAS.md`.
+
+## 1.3.0 — 08-12-2026 (solicitudes y aprobación de compras)
+
+**Nuevo**
+- **Solicitudes de compra completas**: centro de costo, prioridad, fecha requerida, justificación, moneda,
+  precio estimado, proveedor sugerido, referencia y fabricante; productos no catalogados (permiso propio);
+  stock actual y mínimo al solicitar; cotizaciones adjuntas; borrador o envío inmediato; numeración
+  SC-AAAA-NNNN por año. 13 estados con colores e historial visual.
+- **Flujos de aprobación** (Administración → Flujos de aprobación de compras): reglas por sección, centro
+  de costo, categoría, prioridad, importe y rol del solicitante; aprobadores por usuario o rol, sustitutos
+  y escalamiento; varios niveles; «basta uno» o «deben aprobar todos». Sin reglas aprueban los
+  responsables de la sección. Sin aprobador válido la solicitud queda en borrador y se avisa.
+- **Aprobar, aprobar parcialmente** (por producto o cantidad, con motivo), **rechazar** (motivo de una
+  lista configurable) o **solicitar correcciones** (con versiones). Sin autoaprobación por defecto;
+  decisiones simultáneas sin conflicto; reasignación.
+- **Bandejas**: Mis solicitudes de compra, Solicitudes por aprobar (con tiempo de espera y filtros),
+  Solicitudes aprobadas (Compras) y consulta general. Contadores rojos en el menú, independientes de
+  las notificaciones leídas.
+- **Campana de notificaciones** con contador, panel desplegable, marcar leídas una o todas y
+  actualización automática. **Panel del aprobador** en el Dashboard (indicadores configurables).
+- **Correos de compras** con plantillas editables (12 eventos), variables, vista previa, prueba, logo y
+  firma; **cola de correo** con reintentos: una falla del servidor de correo nunca revierte una
+  decisión. Dirección pública del sistema y destinatarios adicionales en Configuración → Correo.
+- **Recordatorios y escalamiento** automáticos (24 h, 48 h y escalamiento a 72 h por defecto; horario
+  hábil opcional).
+- **Órdenes de compra desde lo autorizado**: consolidación de varias solicitudes y secciones, cantidades
+  parciales, sin compras duplicadas de la misma cantidad aprobada; la orden muestra qué solicitudes
+  cubre y la recepción actualiza cada solicitud.
+- **Estadísticas de compras** con filtros y exportación a Excel, CSV y PDF; montos por moneda (solo se
+  suman con tipos de cambio configurados). Informes «Solicitudes de compra» y «Estadísticas de
+  solicitudes de compra».
+- 16 permisos nuevos (grupo «Solicitudes de compra»), sin depender del nombre de los roles.
+
+**Cambios**
+- La pantalla anterior de solicitudes se reemplaza por las bandejas nuevas; «Nueva orden» ofrece solo
+  cantidades autorizadas pendientes de ordenar.
+- Marcar una orden como enviada o confirmada usa el permiso «Registrar órdenes de compra» (o «Gestionar
+  compras», como antes).
+
+**Actualización**: ver documento 23 (tutorial de 15 pasos). Las migraciones conservan todas las
+solicitudes y órdenes existentes.
+
 ## 1.2.0 — 04-12-2026 (marcas, proveedores y catálogo de reactivos)
 
 **Nuevo**

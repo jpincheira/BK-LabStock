@@ -1,6 +1,7 @@
+import { ClipboardPen, MailCheck, PackageCheck, PieChart, Stamp, Workflow } from "lucide-react";
 import { ArrowLeftRight, BadgeCheck, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
-export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string }
+export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string; badge?: "to_approve" | "purchasing" | "corrections" }
 
 /** Menú lateral. Solo aparecen módulos implementados; `perm` controla la visibilidad por rol. */
 export const NAV: { group: string; items: NavItem[] }[] = [
@@ -27,9 +28,13 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Abastecimiento", items: [
     { to: "/proveedores", label: "Proveedores", icon: Truck, perm: "suppliers.view" },
     { to: "/marcas", label: "Marcas", icon: BadgeCheck, perm: "suppliers.view" },
-    { to: "/solicitudes", label: "Solicitudes de compra", icon: ClipboardList, perm: "purchasing.view" },
+    { to: "/mis-solicitudes", label: "Mis solicitudes de compra", icon: ClipboardPen, perm: "purchasing.request|purchasing.view_own", badge: "corrections" },
+    { to: "/solicitudes-por-aprobar", label: "Solicitudes por aprobar", icon: Stamp, perm: "purchasing.approve", badge: "to_approve" },
+    { to: "/solicitudes-aprobadas", label: "Solicitudes aprobadas", icon: PackageCheck, perm: "purchasing.manage_approved", badge: "purchasing" },
+    { to: "/solicitudes", label: "Solicitudes de compra", icon: ClipboardList, perm: "purchasing.view_section|purchasing.view_all" },
     { to: "/ordenes", label: "Órdenes de compra", icon: ShoppingCart, perm: "purchasing.view" },
     { to: "/cotizaciones", label: "Cotizaciones", icon: Scale, perm: "purchasing.view+products.view_prices" },
+    { to: "/estadisticas-compras", label: "Estadísticas de compras", icon: PieChart, perm: "purchasing.history" },
   ] },
   { group: "Catálogo", items: [
     { to: "/productos", label: "Catálogo de reactivos", icon: FlaskConical, perm: "products.view" },
@@ -43,6 +48,8 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/importar", label: "Importación masiva", icon: FileUp, perm: "imports.run" },
     { to: "/auditoria", label: "Auditoría", icon: ShieldCheck, perm: "audit.view" },
     { to: "/configuracion", label: "Configuración", icon: Settings, perm: "settings.manage" },
+    { to: "/flujos-aprobacion", label: "Flujos de aprobación de compras", icon: Workflow, perm: "purchasing.configure_flows" },
+    { to: "/plantillas-notificacion", label: "Plantillas de notificación", icon: MailCheck, perm: "notifications.configure" },
     { to: "/formatos-codigos", label: "Formatos de códigos", icon: Barcode, perm: "barcodes.manage" },
     { to: "/personalizacion", label: "Personalización", icon: SlidersHorizontal, perm: "custom.manage" },
     { to: "/historial-configuracion", label: "Historial de configuración", icon: GitCompare, perm: "custom.history" },
@@ -68,7 +75,13 @@ export const CONTEXT_HELP: Record<string, string> = {
   "/notificaciones": "12_MANUAL_USUARIO#1217-alertas-y-notificaciones",
   "/estadisticas": "12_MANUAL_USUARIO#1214-consultar-estadísticas",
   "/informes": "12_MANUAL_USUARIO#1215-exportar-informes",
-  "/solicitudes": "12_MANUAL_USUARIO#1213-generar-solicitudes-de-compra",
+  "/solicitudes": "23_SOLICITUDES_Y_APROBACION_DE_COMPRAS",
+  "/mis-solicitudes": "23_SOLICITUDES_Y_APROBACION_DE_COMPRAS#2311-crear-una-solicitud-de-compra",
+  "/solicitudes-por-aprobar": "23_SOLICITUDES_Y_APROBACION_DE_COMPRAS#2312-aprobar-rechazar-o-solicitar-correcciones",
+  "/solicitudes-aprobadas": "23_SOLICITUDES_Y_APROBACION_DE_COMPRAS#2313-gestionar-una-solicitud-aprobada",
+  "/estadisticas-compras": "23_SOLICITUDES_Y_APROBACION_DE_COMPRAS#2317-estadísticas-de-compras",
+  "/flujos-aprobacion": "23_SOLICITUDES_Y_APROBACION_DE_COMPRAS#238-paso-7-configurar-los-responsables-por-sección",
+  "/plantillas-notificacion": "23_SOLICITUDES_Y_APROBACION_DE_COMPRAS#2310-paso-9-personalizar-las-plantillas-de-correo",
   "/ordenes": "12_MANUAL_USUARIO#1213-generar-solicitudes-de-compra",
   "/proveedores": "07_CONFIGURACION_INVENTARIO#74-proveedores-y-marcas",
   "/marcas": "07_CONFIGURACION_INVENTARIO#74-proveedores-y-marcas",

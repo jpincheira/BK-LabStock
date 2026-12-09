@@ -6,6 +6,7 @@ from apps.catalog.models import Supplier
 from apps.core.exceptions import BusinessError, ConfirmationRequired
 from apps.inventory import ops, services
 from apps.inventory.models import Lot
+from apps.purchasing import workflow
 from apps.purchasing import services as purchasing
 from apps.purchasing.models import PurchaseOrder, PurchaseRequest
 
@@ -101,13 +102,15 @@ def test_request_to_order_to_partial_and_full_receipt(world, supplier):
         purchasing.create_request(user=w.operator, section=w.sec_b, items=[{"product": w.product, "quantity": 1}])
     with pytest.raises(BusinessError):  # solo solicitudes aprobadas pasan a una orden
         purchasing.create_order(user=w.admin, supplier=supplier, request_items=list(req_a.items.all()))
+    assert req_a.status == req_b.status == "pending"  # se envían a aprobación con el flujo configurado
     for req in (req_a, req_b):
-        purchasing.resolve_request(request=req, user=w.supervisor, status="approved")
+        workflow.approve(req=req, user=w.admin)
     order = purchasing.create_order(user=w.admin, supplier=supplier, currency="CLP",
                                     request_items=list(req_a.items.all()) + list(req_b.items.all()))
     item = order.items.get()
     assert item.quantity == 6 and item.unit_price == Decimal("1000") and order.total == 6000  # consolidada
-    assert PurchaseRequest.objects.filter(status="ordered").count() == 2
+    assert item.allocations.count() == 2  # trazabilidad individual de cada solicitud
+    assert PurchaseRequest.objects.filter(status="in_purchasing").count() == 2  # orden en borrador
     with pytest.raises(BusinessError):  # un ítem de solicitud no se ordena dos veces
         purchasing.create_order(user=w.admin, supplier=supplier, request_items=list(req_a.items.all()))
 
@@ -123,6 +126,7 @@ def test_request_to_order_to_partial_and_full_receipt(world, supplier):
     for action in ("submit", "approve", "mark_sent", "confirm"):
         order = purchasing.transition_order(order=order, user=w.admin, action=action)
     assert order.status == "confirmed" and order.approved_by == w.admin
+    assert PurchaseRequest.objects.filter(status="ordered").count() == 2  # orden de compra emitida
     receipt, warnings = receive(4, "P1")
     order.refresh_from_db()
     assert order.status == "partially_received" and not warnings
@@ -140,6 +144,7 @@ def test_request_to_order_to_partial_and_full_receipt(world, supplier):
     receipt, warnings = receive(3, "P2", over_receipt_justification="Bonificación del proveedor")
     order.refresh_from_db()
     assert order.status == "received" and warnings and "Exceso autorizado" in warnings[0]
+    assert set(PurchaseRequest.objects.values_list("status", flat=True)) == {"received"}  # recepción completa
     assert "Bonificación del proveedor" in receipt.notes
     with pytest.raises(BusinessError):  # orden cerrada
         receive(1, "P3")
@@ -167,9 +172,9 @@ def test_purchasing_api(world, supplier):
     w.product.save()
     op, sup, adm, aud = w.client(w.operator), w.client(w.supervisor), w.client(w.admin), w.client(w.auditor)
     assert op.get("/api/purchase-suggestions/").data[0]["internal_code"] == "P-001"
-    r = op.post("/api/purchase-requests/", {"section": w.sec_a.id, "items": [{"product": w.product.id, "quantity": "10"}]},
-                format="json")
-    assert r.status_code == 201 and r.data["number"].startswith("SC-")
+    r = op.post("/api/purchase-requests/", {"section": w.sec_a.id, "justification": "Bajo stock mínimo", "submit": True,
+                                            "items": [{"product": w.product.id, "quantity": "10"}]}, format="json")
+    assert r.status_code == 201 and r.data["number"].startswith("SC-") and r.data["status"] == "pending"
     rid, item = r.data["id"], r.data["items"][0]["id"]
     assert op.post(f"/api/purchase-requests/{rid}/approve/").status_code == 403
     assert sup.post(f"/api/purchase-requests/{rid}/approve/").data["status"] == "approved"
@@ -178,7 +183,7 @@ def test_purchasing_api(world, supplier):
                  format="json")
     assert r.status_code == 201 and r.data["items"][0]["quantity"] == "10.000"
     oid = r.data["id"]
-    assert sup.get(f"/api/purchase-requests/{rid}/").data["items"][0]["order_number"] == r.data["number"]
+    assert sup.get(f"/api/purchase-requests/{rid}/").data["purchasing"][0]["order_number"] == r.data["number"]
     assert aud.post(f"/api/purchase-orders/{oid}/transition/", {"action": "submit"}).status_code == 403
     assert adm.post(f"/api/purchase-orders/{oid}/transition/", {"action": "submit"}).data["status"] == "pending_approval"
     r = sup.post(f"/api/purchase-orders/{oid}/transition/", {"action": "approve"})

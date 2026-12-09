@@ -43,10 +43,28 @@ PERMISSION_GROUPS = [
     ("Abastecimiento", [
         ("suppliers.view", "Ver proveedores"),
         ("suppliers.manage", "Administrar proveedores"),
-        ("purchasing.view", "Ver solicitudes y órdenes de compra"),
+        ("purchasing.view", "Ver órdenes de compra y cotizaciones"),
+        ("purchasing.manage", "Generar y gestionar órdenes de compra"),
+        ("purchasing.register", "Registrar compras (envío y confirmación de órdenes)"),
+    ]),
+    ("Solicitudes de compra", [
         ("purchasing.request", "Crear solicitudes de compra"),
-        ("purchasing.manage", "Crear y gestionar órdenes de compra"),
-        ("purchasing.approve", "Aprobar solicitudes y órdenes de compra"),
+        ("purchasing.request_new_product", "Solicitar productos que no están en el catálogo"),
+        ("purchasing.edit_own", "Editar solicitudes propias (borrador o con correcciones)"),
+        ("purchasing.edit_any", "Editar solicitudes de otros usuarios"),
+        ("purchasing.delete_draft", "Eliminar borradores"),
+        ("purchasing.submit", "Enviar solicitudes para aprobación"),
+        ("purchasing.view_own", "Ver solicitudes propias"),
+        ("purchasing.view_section", "Ver solicitudes de sus secciones"),
+        ("purchasing.view_all", "Ver todas las solicitudes"),
+        ("purchasing.approve", "Aprobar solicitudes (y órdenes de compra)"),
+        ("purchasing.reject", "Rechazar solicitudes"),
+        ("purchasing.request_changes", "Solicitar correcciones"),
+        ("purchasing.cancel", "Cancelar solicitudes"),
+        ("purchasing.manage_approved", "Gestionar solicitudes aprobadas (bandeja de compras)"),
+        ("purchasing.configure_flows", "Configurar flujos de aprobación y reasignar aprobaciones"),
+        ("notifications.configure", "Configurar plantillas y reglas de notificación"),
+        ("purchasing.history", "Consultar historial y auditoría de solicitudes"),
     ]),
     ("Análisis", [
         ("reports.view", "Ver informes, estadísticas y predicción; exportar"),
@@ -138,4 +156,4 @@ def must_setup_2fa(user):
 
 
 # Permisos que nunca pueden delegarse en un token de API.
-TOKEN_FORBIDDEN = {"custom.manage", "custom.history", "users.manage", "settings.manage", "api_tokens.manage", "backups.manage", "sections.manage"}
+TOKEN_FORBIDDEN = {"purchasing.configure_flows", "notifications.configure", "custom.manage", "custom.history", "users.manage", "settings.manage", "api_tokens.manage", "backups.manage", "sections.manage"}

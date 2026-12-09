@@ -534,9 +534,10 @@ def builtin_widget(kind, user, params, limit):
             for t in Transfer.objects.filter(status="requested")[:limit]:
                 items.append({"title": f"Transferencia {t.number}", "detail": "Pendiente de aprobación", "link": "/transferencias"})
         if user.has_code("purchasing.approve"):
-            from apps.purchasing.models import PurchaseRequest
-            for r in PurchaseRequest.objects.filter(status="pending")[:limit]:
-                items.append({"title": f"Solicitud {r.number}", "detail": "Pendiente de aprobación", "link": "/compras"})
+            from apps.purchasing.workflow import pending_for_user
+            for r in pending_for_user(user)[:limit]:
+                items.append({"title": f"Solicitud {r.number}", "detail": r.get_status_display(),
+                              "link": f"/solicitudes/{r.pk}"})
         for m in CustomModule.objects.filter(archived=False, is_active=True):
             if user.has_code(m.perm("approve")):
                 pending = [s["key"] for s in m.statuses or [] if s.get("kind") == "pending"]

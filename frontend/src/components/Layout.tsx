@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CircleHelp, Compass, LogOut, Menu, Moon, ShieldCheck, Sun } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { CircleHelp, Compass, LogOut, Menu, Moon, ShieldCheck, Sun } from "lucide-react";
 import { ReactNode, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { api } from "../api";
@@ -7,6 +7,7 @@ import { useAuth } from "../auth";
 import { usePersonalization } from "../custom";
 import { useNavGroups } from "../custom/nav";
 import { CONTEXT_HELP } from "../nav";
+import NotificationBell, { useCounters } from "./NotificationBell";
 
 // minimal: solo encabezado (p. ej. mientras la cuenta debe configurar la verificación en dos pasos).
 export default function Layout({ children, minimal }: { children: ReactNode; minimal?: boolean }) {
@@ -19,7 +20,8 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
     : pathname.startsWith("/ingresos/recepcion/") ? "21_RECEPCION_POR_ESCANEO" : undefined);
   const [open, setOpen] = useState(() => localStorage.getItem("labstock:sidebar") !== "closed");
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
-  const unread = useQuery({ queryKey: ["unread"], queryFn: () => api<{ count: number }>("/notifications/unread-count/"), refetchInterval: 60_000, enabled: !minimal });
+  const { can } = useAuth();
+  const counters = useCounters(!minimal && can("purchasing.request|purchasing.approve|purchasing.manage_approved|purchasing.view_own"));
   const toggleSidebar = () => { localStorage.setItem("labstock:sidebar", open ? "closed" : "open"); setOpen(!open); };
   const toggleDark = () => {
     document.documentElement.classList.toggle("dark", !dark);
@@ -44,8 +46,10 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
                 {items.map((i) => (
                   <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label}
                     className={({ isActive }) => `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm ${isActive ? "bg-primary/10 font-medium text-primary" : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>
-                    <i.icon size={17} className="shrink-0" />
+                    <span className="relative shrink-0"><i.icon size={17} />
+                      {!open && i.badge && !!counters.data?.[i.badge] && <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-red-600" aria-hidden />}</span>
                     {open && <span className="truncate">{i.label}</span>}
+                    {open && i.badge && !!counters.data?.[i.badge] && <span className="ml-auto min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] font-semibold leading-5 text-white" aria-label={`${counters.data[i.badge]} pendientes`}>{counters.data[i.badge] > 99 ? "99+" : counters.data[i.badge]}</span>}
                   </NavLink>
                 ))}
               </div>
@@ -57,10 +61,7 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
         <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-5 dark:border-slate-800 dark:bg-slate-900">
           <span className="truncate text-sm text-slate-500 dark:text-slate-400">{info.lab_name}</span>
           <div className="flex items-center gap-1">
-            {!minimal && <Link data-tour="bell" to="/notificaciones" aria-label={`Notificaciones: ${unread.data?.count ?? 0} sin leer`} title="Notificaciones" className="relative rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800">
-              <Bell size={17} />
-              {!!unread.data?.count && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread.data.count > 99 ? "99+" : unread.data.count}</span>}
-            </Link>}
+            {!minimal && <NotificationBell />}
             {!minimal && <button onClick={() => window.dispatchEvent(new Event("labstock:tour"))} aria-label="Recorrido guiado de esta pantalla" title="Recorrido guiado" className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><Compass size={17} /></button>}
             {!minimal && helpTarget && <Link data-tour="help" to={`/ayuda/${helpTarget}`} aria-label="Ayuda de esta pantalla" title="Ayuda de esta pantalla" className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><CircleHelp size={17} /></Link>}
             <button onClick={toggleDark} aria-label={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} title={dark ? "Modo claro" : "Modo oscuro"} className="rounded p-2 hover:bg-slate-100 dark:hover:bg-slate-800">{dark ? <Sun size={17} /> : <Moon size={17} />}</button>

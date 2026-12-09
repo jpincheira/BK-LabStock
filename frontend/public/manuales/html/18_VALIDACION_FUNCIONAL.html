@@ -26,7 +26,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 </ol>
 <h2 id="pruebas">Pruebas</h2>
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-<p>61 pruebas, 43 críticas.</p>
+<p>81 pruebas, 58 críticas.</p>
 <table>
 <thead>
 <tr>
@@ -504,6 +504,166 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <td>El informe muestra cada valor anterior y nuevo; los elementos marcados «Requiere revisión» se resuelven uno a uno; ningún reactivo perdió marca, proveedores ni temperatura.</td>
 </tr>
 <tr>
+<td>VAL-P02</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Borrador y edición</td>
+<td>Guarde una solicitud como borrador, edítela y elimínela.</td>
+<td>El borrador se edita; al eliminarlo queda constancia en la auditoría.</td>
+</tr>
+<tr>
+<td>VAL-P03</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Producto no catalogado</td>
+<td>Con y sin el permiso «Solicitar productos que no están en el catálogo», intente pedir un producto nuevo.</td>
+<td>Sin el permiso se rechaza; con el permiso se guarda con nombre, referencia y fabricante.</td>
+</tr>
+<tr>
+<td>VAL-P04</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Sin autorización</td>
+<td>Con un usuario sin permiso de aprobar, intente aprobar o rechazar (pantalla y API).</td>
+<td>Se rechaza; los botones no aparecen y la API responde 403.</td>
+</tr>
+<tr>
+<td>VAL-P05</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Sin autoaprobación</td>
+<td>Con la autoaprobación desactivada, intente aprobar una solicitud propia.</td>
+<td>Se rechaza con un mensaje claro.</td>
+</tr>
+<tr>
+<td>VAL-P06</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Rechazo con motivo</td>
+<td>Rechace una solicitud sin motivo y luego con el motivo «Otro» sin observaciones y con observaciones.</td>
+<td>Solo se acepta con motivo (y observaciones cuando el motivo las exige). El solicitante recibe el motivo.</td>
+</tr>
+<tr>
+<td>VAL-P07</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Aprobación total</td>
+<td>Apruebe una solicitud pendiente.</td>
+<td>Queda «Aprobada»; se avisa al solicitante y a Compras; aparece en «Solicitudes aprobadas».</td>
+</tr>
+<tr>
+<td>VAL-P08</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Aprobación parcial</td>
+<td>Apruebe 5 de 10 unidades de un producto y 0 de otro, con motivo.</td>
+<td>Queda «Aprobada parcialmente»; el solicitante ve la diferencia y el motivo; Compras solo puede ordenar lo autorizado.</td>
+</tr>
+<tr>
+<td>VAL-P09</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Correcciones y versiones</td>
+<td>Solicite correcciones; como solicitante corrija y reenvíe.</td>
+<td>La solicitud vuelve al aprobador; el detalle muestra ambas versiones.</td>
+</tr>
+<tr>
+<td>VAL-P10</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Decisión duplicada</td>
+<td>Dos aprobadores abren la misma solicitud y deciden casi a la vez.</td>
+<td>Solo vale la primera decisión; el segundo recibe un aviso.</td>
+</tr>
+<tr>
+<td>VAL-P11</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Sin aprobador válido</td>
+<td>Envíe una solicitud de una sección sin reglas ni responsables.</td>
+<td>Queda en borrador con aviso; se notifica a quienes configuran los flujos.</td>
+</tr>
+<tr>
+<td>VAL-P12</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Flujos de aprobación</td>
+<td>Configure una regla de nivel 2 por monto y una regla con «deben aprobar todos».</td>
+<td>Las solicitudes que coinciden pasan por ambos niveles y esperan a todos los aprobadores.</td>
+</tr>
+<tr>
+<td>VAL-P13</td>
+<td>Solicitudes de compra</td>
+<td>No</td>
+<td>Sustitutos y reasignación</td>
+<td>Reasigne una solicitud pendiente a otro aprobador.</td>
+<td>El nuevo aprobador recibe el aviso; el anterior ya no puede decidir; queda en el historial.</td>
+</tr>
+<tr>
+<td>VAL-P14</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Orden de compra desde solicitudes</td>
+<td>En «Solicitudes aprobadas», genere una orden consolidando dos solicitudes; intente ordenar de nuevo la misma cantidad.</td>
+<td>La orden queda vinculada a ambas solicitudes; no se puede ordenar dos veces lo mismo.</td>
+</tr>
+<tr>
+<td>VAL-P15</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Recepción y cierre</td>
+<td>Marque la orden enviada, reciba parcial y luego totalmente; finalice la solicitud.</td>
+<td>La solicitud pasa por «Orden de compra emitida», «Recepción parcial», «Recibida» y «Finalizada», con avisos al solicitante.</td>
+</tr>
+<tr>
+<td>VAL-P16</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Correo con falla</td>
+<td>Detenga el servidor SMTP (o use una contraseña errónea) y apruebe una solicitud.</td>
+<td>La decisión se guarda; el correo queda en la cola con el error y se reintenta; puede reintentarse a mano.</td>
+</tr>
+<tr>
+<td>VAL-P17</td>
+<td>Solicitudes de compra</td>
+<td>No</td>
+<td>Notificaciones sin duplicar</td>
+<td>Repita una acción de envío o recordatorio.</td>
+<td>Cada destinatario recibe un solo aviso por evento.</td>
+</tr>
+<tr>
+<td>VAL-P18</td>
+<td>Solicitudes de compra</td>
+<td>No</td>
+<td>Plantillas</td>
+<td>Edite la plantilla «Solicitud enviada», vea la vista previa, envíe una prueba y restablezca el original.</td>
+<td>La vista previa y la prueba reflejan los cambios; el restablecimiento vuelve al texto original.</td>
+</tr>
+<tr>
+<td>VAL-P19</td>
+<td>Solicitudes de compra</td>
+<td>No</td>
+<td>Recordatorios y escalamiento</td>
+<td>Configure recordatorios cortos (p. ej. 1 h) y deje una solicitud sin respuesta.</td>
+<td>Se envían los recordatorios y luego se escala; queda en el historial.</td>
+</tr>
+<tr>
+<td>VAL-P20</td>
+<td>Solicitudes de compra</td>
+<td>No</td>
+<td>Estadísticas y exportación</td>
+<td>Abra «Estadísticas de compras» con filtros y exporte a Excel, CSV y PDF.</td>
+<td>Los montos se muestran por moneda; los archivos se descargan con los filtros indicados.</td>
+</tr>
+<tr>
+<td>VAL-P21</td>
+<td>Solicitudes de compra</td>
+<td><strong>Sí</strong></td>
+<td>Actualización desde 1.2.0</td>
+<td>Actualice una copia de producción 1.2.0 con solicitudes pendientes, aprobadas y ordenadas.</td>
+<td>No se pierden datos; las pendientes tienen aprobador; las ordenadas quedan vinculadas a su orden.</td>
+</tr>
+<tr>
 <td>VAL-X01</td>
 <td>Continuidad</td>
 <td><strong>Sí</strong></td>
@@ -536,4 +696,4 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <li>100 % de las pruebas críticas aprobadas.</li>
 <li>Las no críticas rechazadas tienen un plan de corrección con fecha y responsable.</li>
 <li>Repetir las pruebas afectadas después de cada actualización mayor o cambio de servidor.</li>
-</ul><p class="pie">LabStock Manager 1.2.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>
+</ul><p class="pie">LabStock Manager 1.3.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>

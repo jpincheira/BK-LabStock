@@ -18,7 +18,7 @@ const check = (name, ok, extra = "") => { console.log(`${ok ? "PASS" : "FAIL"}  
 
 // Para probar HTTPS con un nombre interno: CHROMIUM_ARGS="--host-resolver-rules=MAP inventario.bklab.test 127.0.0.1"
 // e IGNORE_HTTPS_ERRORS=1 (la validez del certificado se comprueba aparte con scripts/healthcheck.sh).
-const browser = await chromium.launch({ args: (process.env.CHROMIUM_ARGS || "").split("||").filter(Boolean) });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: (process.env.CHROMIUM_ARGS || "").split("||").filter(Boolean) });
 // El navegador usa la zona horaria del laboratorio (la misma TZ del servidor); si no, cerca de medianoche
 // la fecha "de hoy" del navegador y la del servidor difieren y se rechazan fechas como "futuras".
 const page = await browser.newPage({ ignoreHTTPSErrors: !!process.env.IGNORE_HTTPS_ERRORS, timezoneId: process.env.BROWSER_TZ || "America/Santiago", viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
@@ -28,7 +28,7 @@ const _goto = page.goto.bind(page);
 page.goto = async (url, opts) => { const r = await _goto(url, opts); await page.waitForLoadState("networkidle").catch(() => {}); return r; };
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|403|409)/.test(m.text())) errors.push(m.text()); });
+page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|403|409)/.test(m.text())) errors.push(`${m.text()} ${m.location()?.url ?? ""}`.trim()); });
 const shot = (n) => page.screenshot({ path: `${SHOTS}/${n}.png` });
 // TOTP (RFC 6238) para simular la aplicación del teléfono.
 const totp = (secret, offset = 0) => {
@@ -429,25 +429,42 @@ const anyLot = (await (await page.request.get(`${BASE}/api/lots/?search=E2E-TARD
 const pdf = await page.request.get(`${BASE}/api/labels/?lots=${anyLot.id}&copies=2`);
 check("Etiquetas: PDF generado", pdf.status() === 200 && (await pdf.body()).subarray(0, 4).toString() === "%PDF");
 
-// 9f. Fase 4: solicitud → orden de compra → recepción contra la orden
-await page.click('a[href="/solicitudes"]');
-await page.getByRole("heading", { name: "Solicitudes de compra" }).waitFor();
+// 9f. Solicitud de compra → aprobación → orden de compra → recepción contra la orden (versión 1.3.0)
+// Regla de aprobación creada como lo haría un administrador: el propio administrador aprueba Biología Molecular
+// (con autoaprobación habilitada solo en esta regla, porque la prueba usa un único usuario).
+const apiPost = async (path, data) => page.request.post(`${BASE}/api${path}`, { data, headers: { "X-CSRFToken": await csrf(), Referer: BASE + "/" } });
+const meE2E = await (await page.request.get(`${BASE}/api/auth/me/`)).json();
+const bmSec = (await (await page.request.get(`${BASE}/api/sections/?search=Biología`)).json()).results[0];
+const ruleRes = await apiPost("/approval-rules/", { name: "E2E Biología Molecular", level: 1, mode: "any", sections: [bmSec.id], approver_users: [meE2E.id], allow_self_approval: true });
+check("Flujos de aprobación: regla creada", ruleRes.status() === 201, String(ruleRes.status()));
+await page.click('a[href="/mis-solicitudes"]');
+await page.getByRole("heading", { name: "Mis solicitudes de compra" }).waitFor();
 await page.getByRole("button", { name: "Nueva solicitud" }).click();
 await page.selectOption('select[name="section"]', { label: "Biología Molecular" });
-await page.locator('[data-line="0"] select').selectOption({ label: "DEMO-0001 · Kit PCR SARS-CoV-2 (100 rx)" });
+await page.fill('textarea[name="justification"]', "Reposición por consumo de la semana");
+await page.locator('[data-line="0"] button[aria-label="Producto"]').click();
+await page.fill('input[aria-label="Buscar opción"]', "DEMO-0001");
+await page.getByRole("listbox").getByRole("option", { name: "DEMO-0001", exact: false }).first().click();
 await page.locator('[data-line="0"] input[aria-label="Cantidad"]').fill("2");
-await page.getByRole("button", { name: "Crear solicitud" }).click();
-await page.getByText(/Solicitud SC-\d+ creada/).waitFor();
-await page.locator("tbody tr").first().locator("button.font-mono").click();
-await page.getByRole("button", { name: "Aprobar", exact: true }).click();
+await page.getByRole("button", { name: "Enviar para aprobación" }).click();
+await page.getByText(/Solicitud SC-\d{4}-\d{4} enviada a aprobación/).waitFor();
+await page.waitForURL(/\/solicitudes\/\d+/);
+await page.getByRole("heading", { name: /Solicitud de compra SC-/ }).waitFor();
+const badgeText = await page.locator('a[href="/solicitudes-por-aprobar"]').innerText();
+check("Menú: contador de solicitudes por aprobar", /1/.test(badgeText), badgeText);
+await shot("17a-solicitud-detalle");
+await page.getByRole("button", { name: "Aprobar solicitud" }).click();
+await page.getByRole("button", { name: "Confirmar aprobación" }).click();
 await page.getByText("Solicitud aprobada.").waitFor();
+await page.click('a[href="/solicitudes-aprobadas"]');
+await page.getByRole("heading", { name: "Solicitudes aprobadas" }).waitFor();
+await page.getByRole("button", { name: "Generar orden de compra" }).first().click();
+await page.getByRole("dialog").getByRole("checkbox").first().check();
+await page.selectOption('[role="dialog"] select[name="supplier"]', { label: "DemoDiag" });
+await page.getByRole("button", { name: /Crear orden con 1 producto/ }).click();
+await page.getByText(/Orden OC-\d+ creada/).waitFor();
 await page.click('a[href="/ordenes"]');
 await page.getByRole("heading", { name: "Órdenes de compra" }).waitFor();
-await page.getByRole("button", { name: "Nueva orden" }).click();
-await page.selectOption('select[name="supplier"]', { label: "DemoDiag" });
-await page.getByLabel(/SC-\d+ · Biología Molecular/).check();
-await page.getByRole("button", { name: "Crear orden" }).click();
-await page.getByText(/Orden OC-\d+ creada/).waitFor();
 await page.locator("tbody tr").first().locator("button.font-mono").click();
 await page.getByRole("button", { name: "Enviar a aprobación" }).click();
 await page.getByText("Orden enviada a aprobación.").waitFor();
