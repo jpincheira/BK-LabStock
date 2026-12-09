@@ -6,6 +6,8 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { api, fmtDate, fmtMoney, fmtQty } from "../api";
 import { useFilters, useOptions } from "../hooks";
 import { ErrorNote, PageHeader } from "../ui";
+import { useAuth } from "../auth";
+import { PriorityBadge, Wait } from "./purchasing/common";
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(2, 4)}`;
@@ -35,6 +37,7 @@ export default function Dashboard() {
 
   return (
     <div>
+      <ApproverPanel />
       <PageHeader title="Dashboard" subtitle="Indicadores calculados en tiempo real sobre el inventario registrado.">
         <select className="input w-auto" value={f.section} onChange={(e) => setF({ section: e.target.value })} aria-label="Sección">
           <option value="">Todas las secciones</option>
@@ -135,5 +138,41 @@ export default function Dashboard() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Panel del aprobador: solicitudes que esperan su decisión. Los indicadores visibles se configuran en
+ * «Flujos de aprobación de compras». */
+function ApproverPanel() {
+  const { can } = useAuth();
+  const q = useQuery({ queryKey: ["approver-dashboard"], queryFn: () => api<any>("/approver-dashboard/"), enabled: can("purchasing.approve"), refetchInterval: 60_000 });
+  const d = q.data;
+  if (!d?.enabled) return null;
+  const w = new Set<string>(d.widgets);
+  return (
+    <section className="mb-6" aria-label="Solicitudes por aprobar">
+      <div className="mb-2 flex items-center justify-between"><h2 className="font-semibold">Solicitudes por aprobar</h2><Link to="/solicitudes-por-aprobar" className="text-sm text-primary hover:underline">Ver bandeja</Link></div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {w.has("pending") && <Kpi label="Pendientes" value={d.pending} icon={<Clock size={14} />} tone={d.pending ? "blue" : "slate"} to="/solicitudes-por-aprobar" />}
+        {w.has("urgent") && <Kpi label="Urgentes" value={d.urgent} icon={<AlertTriangle size={14} />} tone={d.urgent ? "red" : "slate"} to="/solicitudes-por-aprobar?priority=urgent" />}
+        {w.has("overdue") && <Kpi label={`Más de ${d.overdue_hours} h`} value={d.overdue} icon={<XCircle size={14} />} tone={d.overdue ? "orange" : "slate"} />}
+        {w.has("amount") && <Kpi label="Monto pendiente" icon={<Wallet size={14} />} value={d.amount_by_currency.length ? <div className="space-y-0.5 text-base">{d.amount_by_currency.map((m: any) => <div key={m.currency}>{fmtMoney(m.amount, m.currency)}</div>)}</div> : "—"} />}
+        {w.has("approved_month") && <Kpi label="Aprobadas este mes" value={d.approved_month} icon={<Boxes size={14} />} tone="green" />}
+        {w.has("rejected_month") && <Kpi label="Rechazadas este mes" value={d.rejected_month} icon={<PackageX size={14} />} />}
+      </div>
+      {d.items.length > 0 && (
+        <ul className="card mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+          {d.items.map((r: any) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
+              <Link to={`/solicitudes/${r.id}`} className="font-mono text-primary hover:underline">{r.number}</Link>
+              <span>{r.section} · {r.requested_by}</span>
+              <PriorityBadge value={r.priority} label={r.priority_label} />
+              <span className="ml-auto">{fmtMoney(r.total, r.currency)}</span>
+              <Wait hours={r.waiting_hours} limit={d.overdue_hours} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

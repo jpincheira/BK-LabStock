@@ -22,9 +22,10 @@ persona depende de su rol y de sus secciones; si falta un menú, pida el permiso
 códigos ambiguos, productos no reconocidos y formatos de fabricantes, está en
 <a href="21_RECEPCION_POR_ESCANEO.html">21_RECEPCION_POR_ESCANEO.md</a>.</p>
 <ol>
-<li>En <strong>Datos de la recepción</strong>: sección de destino, ubicación predeterminada, proveedor, n.º de factura o
-   guía, orden de compra si corresponde (<strong>Cargar pendientes</strong> trae sus líneas), fecha, temperatura,
-   condiciones de transporte y embalaje.</li>
+<li>En <strong>Datos de la recepción</strong>: sección de destino, ubicación predeterminada, proveedor, <strong>motivo de
+   ingreso</strong> (opcional: Compra, Donación, Devolución, Préstamo, Ajuste), n.º de factura o guía, orden de
+   compra si corresponde (<strong>Cargar pendientes</strong> trae sus líneas), fecha, temperatura, condiciones de
+   transporte y embalaje. Si el reactivo tiene <strong>ubicación habitual</strong>, se propone para sus filas.</li>
 <li><strong>Lea cada envase</strong> con el lector en el campo de escaneo: cada lectura suma 1 unidad y se agrupa por
    producto, lote, vencimiento, presentación y ubicación. Sin lector, use <strong>Agregar producto
    manualmente</strong> (producto, lote, vencimiento, cantidad, ubicación y precio).</li>
@@ -42,7 +43,8 @@ guarda completo o no se guarda.</p>
 <h2 id="122-registrar-un-consumo">12.2 Registrar un consumo</h2>
 <p><strong>Dónde:</strong> Operación → Consumos.</p>
 <ol>
-<li>Elija sección y motivo (p. ej. <em>Consumo rutinario</em>).</li>
+<li>Elija sección y motivo (p. ej. <em>Consumo rutinario</em>). Si corresponde, indique el <strong>equipo o la
+   metodología</strong> (la lista los muestra agrupados) para los informes de consumo por equipo.</li>
 <li>Lea la etiqueta o el código del fabricante, o escríbalo y presione Enter.</li>
 <li>Si el código corresponde a varios lotes, elija uno (aparecen en orden de rotación).</li>
 </ol>
@@ -111,14 +113,21 @@ y si es <strong>ciego</strong> (sin mostrar el stock esperado).</p>
 </ol>
 <p>Los movimientos hechos durante el conteo se conservan y se consideran al ajustar.</p>
 <h2 id="1213-generar-solicitudes-de-compra">12.13 Generar solicitudes de compra</h2>
-<p><strong>Dónde:</strong> Abastecimiento → Solicitudes de compra → <strong>Crear solicitud</strong>. El sistema sugiere productos
-bajo el punto de reposición, explicando el cálculo y descontando lo pendiente de recibir. El supervisor
-aprueba o rechaza. Compras consolida solicitudes en <strong>órdenes de compra</strong> (borrador → aprobación →
-enviada → confirmada → recepción parcial o total). Al recibir, elija la orden en el ingreso.</p>
+<p><strong>Dónde:</strong> Abastecimiento → Mis solicitudes de compra → <strong>Nueva solicitud</strong>. El sistema sugiere productos
+bajo su <strong>stock mínimo</strong> (<strong>Sugerir por stock mínimo</strong>), con el proveedor preferente y su tiempo de entrega, explicando el cálculo y descontando lo pendiente de recibir. Indique la
+justificación y guarde un borrador o <strong>envíela para aprobación</strong>. El aprobador que corresponda según los
+flujos configurados recibe un aviso en la campana y por correo, y aprueba (total o parcialmente),
+rechaza con un motivo o pide correcciones desde <strong>Solicitudes por aprobar</strong>. Compras genera las
+<strong>órdenes de compra</strong> con lo autorizado desde <strong>Solicitudes aprobadas</strong> (borrador → aprobación → enviada
+→ confirmada → recepción parcial o total). Al recibir, elija la orden en el ingreso. El paso a paso está
+en el documento 23.</p>
 <h2 id="1214-consultar-estadísticas">12.14 Consultar estadísticas</h2>
 <p><strong>Dónde:</strong> Análisis → Estadísticas. Consumo diario, semanal y mensual; por sección, categoría, usuario
 y motivo; rotación, cobertura, clasificación ABC y XYZ, pérdidas, y la <strong>predicción</strong> por producto
-(consumo promedio, fecha de agotamiento, fecha y cantidad de pedido sugeridas). Cada indicador muestra
+(consumo promedio, fecha de agotamiento, fecha y cantidad de pedido sugeridas). El tiempo de reposición
+es el tiempo de entrega del <strong>proveedor preferente</strong>; si no está configurado, la columna <em>Reposición</em>
+dice «No configurado», no se calcula fecha de pedido y el reactivo «Requiere reposición» cuando está bajo
+su stock mínimo. Cada indicador muestra
 su fórmula. La predicción no genera compras por sí sola. <strong>Exportar datos</strong> descarga lo mostrado.</p>
 <h2 id="1215-exportar-informes">12.15 Exportar informes</h2>
 <p><strong>Dónde:</strong> Análisis → Informes. Elija el informe (inventario, valorizado, vencimientos, bajo mínimo,
@@ -146,4 +155,4 @@ acceso a la sección. <strong>Marcar leída</strong> cuando las haya atendido.</
   nombre para volver a ella (<a href="11_PERSONALIZACION.html#1110-vistas-guardadas-y-columnas">11.10</a>).</li>
 <li>Si el laboratorio agregó campos o módulos propios, aparecen en los formularios y en el grupo <strong>Módulos</strong>
   del menú. El botón con la brújula (arriba) repite el recorrido guiado de la pantalla.</li>
-</ul><p class="pie">LabStock Manager 1.1.0 · 12. Manual de usuario (operación diaria)</p></body></html>
+</ul><p class="pie">LabStock Manager 1.3.0 · 12. Manual de usuario (operación diaria)</p></body></html>

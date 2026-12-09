@@ -99,8 +99,9 @@ def _core_context(instance):
 
 
 CORE_VARIABLES = {
-    "product": ["internal_code", "name", "min_stock", "max_stock", "reorder_point", "lead_time_days", "reference_price",
-                "currency", "criticality", "has_expiry", "temp_min", "temp_max", "tests_per_kit", "category_id", "category.name"],
+    "product": ["internal_code", "name", "min_stock", "max_stock", "reference_price", "currency", "has_expiry",
+                "requires_quarantine", "tests_per_kit", "category_id", "category.name", "brand_id", "brand.name",
+                "storage_temperature_id", "storage_temperature.label"],
     "lot": ["lot_number", "serial_number", "internal_code", "expiry_date", "manufacture_date", "received_at", "unit_price",
             "currency", "quality_status", "product_id", "product.name", "product.internal_code"],
     "receipt": ["number", "received_at", "document_number", "purchase_order_number", "reception_temperature",

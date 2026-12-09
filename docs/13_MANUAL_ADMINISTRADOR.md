@@ -34,6 +34,7 @@ Navegadores ──HTTP/HTTPS──▶ web (Caddy) ──/api──▶ backend (D
 | Validación antes de producción | [18](18_VALIDACION_FUNCIONAL.md) |
 | API e integraciones | [19](19_DOCUMENTACION_API.md) |
 | Seguridad | [20](20_SEGURIDAD.md) |
+| Solicitudes de compra: flujos de aprobación, plantillas de correo, recordatorios | [23](23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.md) |
 
 ## 13.3 Variables de entorno (`.env`)
 
@@ -79,6 +80,7 @@ Terminal de Linux (o PowerShell en Windows), en la carpeta del programa:
 | Reiniciar un servicio | `docker compose restart backend` |
 | Consola de la base de datos (solo lectura recomendada) | `docker compose exec db sh -c 'psql -U $POSTGRES_USER $POSTGRES_DB'` |
 | Contraseña de un usuario | `docker compose exec backend python manage.py changepassword <usuario>` |
+| Análisis previo de la migración del catálogo 1.2.0 (solo lectura, genera un Excel en `backups/`) | `docker compose run --rm backend python manage.py analizar_migracion_catalogo` |
 | Ejecutar alertas ahora | `docker compose exec backend python manage.py shell -c "from apps.inventory.tasks import generate_alerts_task; generate_alerts_task()"` |
 
 Registro de los scripts: `logs/scripts.log`.

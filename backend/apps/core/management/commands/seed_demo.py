@@ -12,7 +12,7 @@ from django.db import transaction
 
 from apps.accounts.defaults import ensure_default_roles
 from apps.accounts.models import Role
-from apps.catalog.models import Category, Product, Supplier, UnitOfMeasure
+from apps.catalog.models import Brand, Category, Product, ProductSupplier, Supplier, UnitOfMeasure, normalize_name
 from apps.core.defaults import ensure_base_catalogs
 from apps.core.models import OptionItem, Section, SystemSetting
 from apps.inventory import services
@@ -64,29 +64,44 @@ class Command(BaseCommand):
         sup2 = Supplier.objects.get_or_create(legal_name="Insumos Demo Ltda.", defaults={
             "trade_name": "InsuDemo", "tax_id": "76.000.002-8", "lead_time_days": 7})[0]
 
-        def product(code, name, cat, u, **kw):
-            return Product.objects.create(internal_code=code, name=name, category=cats[cat], unit=unit[u], **kw)
+        brands = {n: Brand.objects.get_or_create(normalized_name=normalize_name(n), defaults={"name": n})[0]
+                  for n in ["DemoGen", "MicroDemo", "HemaDemo", "QuimDemo", "PlastiDemo"]}
+        sup1.brands.add(brands["DemoGen"], brands["HemaDemo"], brands["QuimDemo"], brands["PlastiDemo"])
+        sup2.brands.add(brands["MicroDemo"], brands["PlastiDemo"])
+        temps = {o.code: o for o in OptionItem.objects.filter(option_list__code="temperaturas_almacenamiento")}
+        equipos = {o.label: o for o in OptionItem.objects.filter(option_list__code__in=["equipos", "metodologias"])}
 
-        p_pcr = product("DEMO-0001", "Kit PCR SARS-CoV-2 (100 rx)", "Reactivos", "kit", manufacturer="DemoGen",
+        def product(code, name, cat, u, brand=None, suppliers=(), temp=None, equipment=(), **kw):
+            p = Product.objects.create(internal_code=code, name=name, category=cats[cat], unit=unit[u],
+                                       brand=brands.get(brand), storage_temperature=temps.get(temp), **kw)
+            for i, s in enumerate(suppliers):
+                ProductSupplier.objects.create(product=p, supplier=s, is_preferred=i == 0)
+            for label in equipment:
+                if label in equipos:
+                    (p.equipment if equipos[label].option_list.code == "equipos" else p.methodologies).add(equipos[label])
+            return p
+
+        p_pcr = product("DEMO-0001", "Kit PCR SARS-CoV-2 (100 rx)", "Reactivos", "kit", brand="DemoGen", suppliers=[sup1],
+                        temp="menos_20", equipment=["CFX96", "PCR en tiempo real"],
                         catalog_number="DG-100", manufacturer_barcode="07800000000017", tests_per_kit=100,
-                        min_stock=4, temp_min=-25, temp_max=-15, reference_price=Decimal("480000"),
-                        criticality="critical", regulatory_class="IVD", requires_quarantine=True,
+                        min_stock=4, reference_price=Decimal("480000"), regulatory_class="IVD", requires_quarantine=True,
                         stability_after_opening_days=30)
         p_ext = product("DEMO-0002", "Kit extracción de ácidos nucleicos (50 prep)", "Reactivos", "kit",
-                        manufacturer="DemoGen", catalog_number="DG-EX50", min_stock=3, temp_min=15, temp_max=25,
-                        reference_price=Decimal("310000"), criticality="high", regulatory_class="IVD")
-        p_agar = product("DEMO-0003", "Agar sangre, placa 90 mm", "Reactivos", "un", manufacturer="MicroDemo",
-                         min_stock=50, temp_min=2, temp_max=8, reference_price=Decimal("650"))
+                        brand="DemoGen", suppliers=[sup1], temp="15_a_25", equipment=["Extracción de ácidos nucleicos"],
+                        catalog_number="DG-EX50", min_stock=3, reference_price=Decimal("310000"), regulatory_class="IVD")
+        p_agar = product("DEMO-0003", "Agar sangre, placa 90 mm", "Reactivos", "un", brand="MicroDemo", suppliers=[sup2],
+                         temp="2_a_8", min_stock=50, reference_price=Decimal("650"))
         p_ctrl = product("DEMO-0004", "Control hematológico nivel normal", "Controles", "frasco",
-                         manufacturer="HemaDemo", min_stock=2, temp_min=2, temp_max=8,
+                         brand="HemaDemo", suppliers=[sup1], temp="2_a_8", min_stock=2,
                          reference_price=Decimal("85"), currency="USD", stability_after_opening_days=14)
         p_gluc = product("DEMO-0005", "Reactivo glucosa oxidasa 4x100 mL", "Reactivos", "kit",
-                         manufacturer="QuimDemo", min_stock=5, temp_min=2, temp_max=8,
-                         reference_price=Decimal("42000"))
+                         brand="QuimDemo", suppliers=[sup1], temp="2_a_8", min_stock=5, reference_price=Decimal("42000"))
         p_tips = product("DEMO-0006", "Puntas con filtro 200 µL (caja 96)", "Consumibles", "caja",
-                         manufacturer="PlastiDemo", min_stock=20, has_expiry=False, reference_price=Decimal("6500"))
+                         brand="PlastiDemo", suppliers=[sup2, sup1], temp="temperatura_ambiente", min_stock=20,
+                         has_expiry=False, reference_price=Decimal("6500"))
         p_tube = product("DEMO-0007", "Tubos EDTA 4 mL (rack 100)", "Consumibles", "caja",
-                         manufacturer="PlastiDemo", min_stock=10, reference_price=Decimal("12000"))
+                         brand="PlastiDemo", suppliers=[sup2], temp="temperatura_ambiente", min_stock=10,
+                         reference_price=Decimal("12000"))
 
         def d(days):
             return today + datetime.timedelta(days=days)

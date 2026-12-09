@@ -16,6 +16,31 @@ EXIT_REASONS = [
 ]
 
 
+REJECTION_REASONS = [
+    ("stock_suficiente", "Stock suficiente", {}),
+    ("falta_presupuesto", "Falta de presupuesto", {}),
+    ("no_justificada", "Compra no justificada", {}),
+    ("cantidad_excesiva", "Cantidad excesiva", {}),
+    ("informacion_incompleta", "Información incompleta", {}),
+    ("producto_incorrecto", "Producto incorrecto", {}),
+    ("duplicada", "Solicitud duplicada", {}),
+    ("otro", "Otro motivo", {"requires_notes": True}),
+]
+
+
+def ensure_purchase_catalogs(OptionList=OptionList, OptionItem=OptionItem, Template=None):
+    """Motivos de rechazo de solicitudes de compra y plantillas de notificación iniciales (1.3.0)."""
+    from .notification_templates import ensure_templates
+
+    lst, _ = OptionList.objects.get_or_create(
+        code="motivos_rechazo_compra", defaults={"name": "Motivos de rechazo de solicitudes de compra",
+                                                 "is_system": True})
+    for pos, (code, label, behavior) in enumerate(REJECTION_REASONS):
+        OptionItem.objects.get_or_create(option_list=lst, code=code,
+                                         defaults={"label": label, "position": pos, "behavior": behavior})
+    ensure_templates(Template)
+
+
 def ensure_base_catalogs():
     from apps.catalog.models import UnitOfMeasure
 
@@ -27,7 +52,10 @@ def ensure_base_catalogs():
             option_list=lst, code=code,
             defaults={"label": label, "position": pos, "behavior": behavior, "is_default": pos == 0},
         )
-    OptionList.objects.get_or_create(code="equipos", defaults={"name": "Equipos y metodologías", "is_system": True})
+    from apps.catalog.legacy import ensure_lists
+
+    ensure_lists(OptionList, OptionItem)  # temperaturas, equipos, metodologías y motivos de ingreso
+    ensure_purchase_catalogs()
     for code, name in [("un", "Unidad"), ("caja", "Caja"), ("kit", "Kit"), ("frasco", "Frasco"), ("ml", "Mililitro"),
                        ("ul", "Microlitro"), ("g", "Gramo"), ("rx", "Reacción"), ("det", "Determinación")]:
         UnitOfMeasure.objects.get_or_create(code=code, defaults={"name": name})

@@ -22,6 +22,11 @@ puesta en marcha.
 2. Pulse **Guardar** y luego **Enviar prueba** (a su propio correo o a la dirección que indique).
 3. Revise el resultado en el registro de correos.
 
+Campos de la versión 1.3.0 (solicitudes de compra): **Dirección pública del sistema** (base de los
+enlaces de los correos; los enlaces exigen iniciar sesión), **Destinatarios adicionales de compras** y
+**Enviar por correo las notificaciones de solicitudes de compra**. Las plantillas se editan en
+Administración → Plantillas de notificación (23.10).
+
 La contraseña se guarda **cifrada** (con una clave derivada de `SECRET_KEY`) y nunca se vuelve a mostrar
 ni aparece en los registros. Para cambiarla, escriba la nueva; para quitarla, use «Borrar contraseña».
 
@@ -38,6 +43,7 @@ ni aparece en los registros. Para cambiarla, escriba la nueva; para quitarla, us
 | Informe programado | Destinatarios de la programación (Informes → Programar) | Diario, semanal o mensual a la hora elegida |
 | Orden de compra | Correo del proveedor (editable) con el PDF adjunto | Desde la orden, botón **Enviar por correo** |
 | Automatizaciones | Roles, usuarios, responsables de sección y correos que defina la regla | Según la regla (ver 11.5) |
+| Solicitudes de compra (enviada, aprobada, rechazada, correcciones, orden emitida, recepción, recordatorios…) | Según cada plantilla: aprobadores, solicitante, Compras, responsables de sección, usuarios y roles adicionales, CC/CCO y los **destinatarios adicionales de compras** | Al ocurrir el evento, por la **cola de correo** (envío cada minuto con reintentos). Ver documento 23 |
 
 Un administrador puede fijar las preferencias de alertas de cada usuario en **Usuarios y permisos**.
 

@@ -5,6 +5,9 @@ Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y 
 
 | Documento | Para quién |
 |---|---|
+| [Instalador gráfico y BK-LabStock Manager (1.4.0)](instalador/01_MANUAL_DE_INSTALACION.md) | Quien instala y administra |
+| [Manual técnico del instalador](instalador/02_MANUAL_TECNICO.md) | Informática, desarrollo |
+| [Registro de pruebas del instalador](instalador/03_REGISTRO_DE_PRUEBAS.md) | Informática, calidad |
 | [Inicio rápido](00_INICIO_RAPIDO.md) | Quien instala por primera vez |
 | [01 Requisitos](01_REQUISITOS.md) | Informática |
 | [02 Instalación en Windows](02_INSTALACION_WINDOWS.md) | Informática |
@@ -27,6 +30,8 @@ Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y 
 | [19 API](19_DOCUMENTACION_API.md) | Integraciones |
 | [20 Seguridad](20_SEGURIDAD.md) | Informática, calidad |
 | [21 Recepción por escaneo](21_RECEPCION_POR_ESCANEO.md) | Operadores, administrador |
+| [22 Marcas, proveedores y actualización a 1.2.0](22_MARCAS_PROVEEDORES_Y_MIGRACION.md) | Administrador, informática |
+| [23 Solicitudes y aprobación de compras (1.3.0)](23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.md) | Todos, administrador, informática |
 | [Historial de cambios](CAMBIOS.md) | Todos |
 | [Estado de funcionalidades](ESTADO.md) | Todos |
 | [Arquitectura](00_ARQUITECTURA.md) | Desarrollo |

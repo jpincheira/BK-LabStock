@@ -16,6 +16,12 @@ Todos los permisos se validan en el servidor en cada operación; ocultar un bot�
 
 Los roles predeterminados pueden ajustarse, salvo el Superadministrador, que está protegido.
 
+Desde la versión 1.3.0 las solicitudes de compra tienen su propio grupo de permisos («Solicitudes de
+compra»: crear, solicitar productos no catalogados, editar, enviar, ver propias/de la sección/todas,
+aprobar, rechazar, pedir correcciones, cancelar, gestionar aprobadas, configurar flujos y plantillas,
+historial). Ningún comportamiento depende del nombre del rol: combine los permisos en roles propios. La
+actualización asignó los permisos nuevos a quien ya tenía el equivalente (detalle en 23.9).
+
 ## 6.2 Crear un usuario
 
 1. **Nuevo usuario**.

@@ -48,8 +48,8 @@ export default function Stats() {
     ...d.products.map((p: any) => [p.internal_code, p.name, p.consumption, p.daily_average, p.stock, p.turnover, p.coverage_days, p.abc, p.xyz, p.cv]),
   ]);
   const exportForecast = () => downloadCsv("prediccion-reposicion.csv", [
-    ["Código", "Producto", "Consumo diario", "Stock utilizable", "Pendiente", "Cobertura (días)", "Agotamiento", "Pedir antes de", "Cantidad recomendada", "Riesgo vencimiento", "Confiabilidad", "Explicación"],
-    ...forecast.data.items.map((p: any) => [p.internal_code, p.name, p.daily_average, p.stock, p.on_order, p.coverage_days, fmtDate(p.depletion_date), fmtDate(p.order_by_date), p.recommended_quantity, p.expiry_risk_quantity, p.reliability, p.explanation]),
+    ["Código", "Producto", "Consumo diario", "Stock utilizable", "Pendiente", "Cobertura (días)", "Agotamiento", "Proveedor preferente", "Tiempo de reposición", "Pedir antes de", "Cantidad recomendada", "Riesgo vencimiento", "Confiabilidad", "Explicación"],
+    ...forecast.data.items.map((p: any) => [p.internal_code, p.name, p.daily_average, p.stock, p.on_order, p.coverage_days, fmtDate(p.depletion_date), p.supplier ?? "", p.lead_time_label, fmtDate(p.order_by_date), p.recommended_quantity, p.expiry_risk_quantity, p.reliability, p.explanation]),
   ]);
 
   return (
@@ -133,11 +133,12 @@ export default function Stats() {
             { header: "Stock utilizable", className: "text-right", cell: (p: any) => <span>{fmtQty(p.stock)}{p.on_order > 0 && <span className="block text-xs text-slate-500">+{fmtQty(p.on_order)} por recibir</span>}</span> },
             { header: "Cobertura", className: "text-right", cell: (p: any) => (p.coverage_days === null ? "—" : `${p.coverage_days} días`) },
             { header: "Agotamiento", cell: (p: any) => fmtDate(p.depletion_date) },
+            { header: "Reposición", cell: (p: any) => <span title={p.supplier ? `Proveedor preferente: ${p.supplier}` : "Sin proveedor preferente"} className={p.lead_time_days == null ? "text-slate-500" : ""}>{p.lead_time_label}</span> },
             { header: "Pedir antes de", cell: (p: any) => (p.needs_order ? <b>{fmtDate(p.order_by_date)}</b> : fmtDate(p.order_by_date)) },
             { header: "Cant. recomendada", className: "text-right", cell: (p: any) => (p.recommended_quantity ? <b>{fmtQty(p.recommended_quantity)}</b> : "—") },
             { header: "Alertas", cell: (p: any) => (
               <div className="flex flex-col items-start gap-1">
-                {p.needs_order && <StateBadge state="low" label="Bajo punto de reposición" />}
+                {p.needs_order && <StateBadge state="low" label="Requiere reposición" />}
                 {p.expiry_risk_quantity >= 0.5 && <StateBadge state="expiring" label={`${fmtQty(p.expiry_risk_quantity)} vencerían sin uso`} />}
                 {p.overstock_risk && <StateBadge state="warning" label="Riesgo de sobrestock" />}
                 {p.reliability === "limitada" && <StateBadge state="inactive" label="Confiabilidad limitada" />}

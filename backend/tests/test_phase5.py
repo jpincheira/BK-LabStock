@@ -114,7 +114,7 @@ def test_import_templates_and_other_entities(world):
     r = c.post("/api/imports/prices/", {"file": csv_file("Código;Precio;Moneda\nP-001;99;USD\n"), "commit": "1"}, format="multipart")
     w.product.refresh_from_db()
     assert r.data["updated"] == 1 and (w.product.reference_price, w.product.currency) == (99, "USD")
-    assert [e["code"] for e in w.client(w.admin).get("/api/imports/").data][:2] == ["categories", "suppliers"]
+    assert [e["code"] for e in w.client(w.admin).get("/api/imports/").data][:2] == ["categories", "brands"]
 
 
 # ------------------------------------------------------------------ informes
@@ -206,8 +206,9 @@ def test_statistics_are_exact(world):
 
 def test_forecast_is_explainable_and_flags_limited_history(world):
     w = world
-    w.product.lead_time_days = 20
-    w.product.save()
+    from apps.catalog.models import ProductSupplier, Supplier
+    sup = Supplier.objects.create(legal_name="Proveedor Plazo", lead_time_days=20)
+    ProductSupplier.objects.create(product=w.product, supplier=sup, is_preferred=True)
     soon = w.receive("SOON", 45, expiry=20)
     w.receive("LATER", 10, expiry=300)
     for ago in range(1, 41):                                             # 1 unidad diaria durante 40 días
@@ -224,7 +225,7 @@ def test_forecast_is_explainable_and_flags_limited_history(world):
     fresh = w.receive("N1", 50, expiry=30, product=new)
     services.consume(user=w.operator, lot=fresh, location=w.loc_a, quantity=1, reason=w.reason)
     item = next(i for i in stats.forecast(w.admin, {})["items"] if i["internal_code"] == "P-NEW")
-    assert item["reliability"] == "limitada" and "valor por defecto" in item["explanation"]
+    assert item["reliability"] == "limitada" and "No configurado" in item["explanation"]
     assert item["expiry_risk_quantity"] > 15                              # 49 unidades, 30 días, 1/día
 
 

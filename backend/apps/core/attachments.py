@@ -64,7 +64,21 @@ def _record_entry(object_id):
     return (CustomRecord, rec.module.perm("view"), rec.module.perm("manage"), scope)
 
 
+def _purchase_request_access(user, object_id, manage):
+    from apps.purchasing import workflow
+    from apps.purchasing.models import PurchaseRequest
+    req = PurchaseRequest.objects.filter(pk=object_id).first()
+    if req is None or not workflow.can_view(user, req):
+        raise PermissionDenied("No tiene acceso a este registro.")
+    # Las cotizaciones se adjuntan mientras la solicitud es editable (borrador o con correcciones), o las agrega
+    # compras al gestionarla.
+    if manage and not (workflow.can_edit(user, req) or user.has_code("purchasing.manage_approved")):
+        raise PermissionDenied("La solicitud ya no admite adjuntos de su parte.")
+
+
 def check_access(user, entity, object_id, manage=False):
+    if entity == "purchase_request":
+        return _purchase_request_access(user, object_id, manage)
     reg = _record_entry(object_id) if entity == "record" else _registry().get(entity)
     if reg is None:
         raise BusinessError("Tipo de registro no válido.")

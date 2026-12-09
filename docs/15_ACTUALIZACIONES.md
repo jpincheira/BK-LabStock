@@ -12,6 +12,10 @@ de datos se aplican automáticamente al iniciar la nueva versión.
 3. **Compatibilidad:** Docker 24+ y Compose v2 siguen siendo suficientes salvo que las notas indiquen otra cosa.
 4. Elija un horario sin operación (la aplicación queda detenida unos minutos) y avise a los usuarios.
 
+> **Actualización a 1.2.0:** reorganiza marcas, proveedores y campos del catálogo y migra los datos.
+> Antes de actualizar lea [22_MARCAS_PROVEEDORES_Y_MIGRACION.md](22_MARCAS_PROVEEDORES_Y_MIGRACION.md),
+> que incluye un análisis previo sin modificar datos y los comandos exactos.
+
 ## 15.2 Actualización automática (instalación con git)
 
 Linux, en la carpeta del programa:

@@ -71,3 +71,38 @@ PHASE9_ADDITIONS = {"superadmin": ["barcodes.manage", "receipts.manage_drafts", 
 for _code, _perms in PHASE9_ADDITIONS.items():
     if _code != "superadmin":
         DEFAULT_ROLES[_code][2].extend(p for p in _perms if p not in DEFAULT_ROLES[_code][2])
+
+
+# Solicitudes y aprobación de compras (versión 1.3.0). Los permisos nuevos se derivan de los que cada rol ya
+# tenía, para que ningún rol (predeterminado o creado por la institución) pierda acceso.
+REQUESTER = ["purchasing.edit_own", "purchasing.delete_draft", "purchasing.submit", "purchasing.view_own",
+             "purchasing.cancel"]
+APPROVER = ["purchasing.reject", "purchasing.request_changes", "purchasing.view_section", "purchasing.history"]
+BUYER = ["purchasing.manage_approved", "purchasing.register", "purchasing.view_all", "purchasing.cancel",
+         "purchasing.history"]
+
+
+def phase10_additions(perms):
+    """Permisos de la 1.3.0 que corresponden a una lista de permisos anterior."""
+    perms = set(perms or [])
+    add = set()
+    if "purchasing.view" in perms:
+        add |= {"purchasing.view_own", "purchasing.view_section"}
+    if "purchasing.request" in perms:
+        add |= set(REQUESTER)
+    if "purchasing.approve" in perms:
+        add |= set(APPROVER)
+    if "purchasing.manage" in perms:
+        add |= set(BUYER)
+    if "settings.manage" in perms or "users.manage" in perms:
+        add |= {"purchasing.configure_flows", "notifications.configure", "purchasing.history", "purchasing.view_all"}
+    if "audit.view" in perms:
+        add |= {"purchasing.history", "purchasing.view_all"}
+    if "products.manage" in perms and "purchasing.request" in perms:
+        add.add("purchasing.request_new_product")
+    return sorted(add - perms)
+
+
+for _code, (_n, _d, _perms) in DEFAULT_ROLES.items():
+    if _code != "superadmin":
+        _perms.extend(p for p in phase10_additions(_perms) if p not in _perms)

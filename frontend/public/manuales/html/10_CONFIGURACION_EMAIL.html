@@ -47,6 +47,10 @@ puesta en marcha.</p>
 <li>Pulse <strong>Guardar</strong> y luego <strong>Enviar prueba</strong> (a su propio correo o a la dirección que indique).</li>
 <li>Revise el resultado en el registro de correos.</li>
 </ol>
+<p>Campos de la versión 1.3.0 (solicitudes de compra): <strong>Dirección pública del sistema</strong> (base de los
+enlaces de los correos; los enlaces exigen iniciar sesión), <strong>Destinatarios adicionales de compras</strong> y
+<strong>Enviar por correo las notificaciones de solicitudes de compra</strong>. Las plantillas se editan en
+Administración → Plantillas de notificación (23.10).</p>
 <p>La contraseña se guarda <strong>cifrada</strong> (con una clave derivada de <code>SECRET_KEY</code>) y nunca se vuelve a mostrar
 ni aparece en los registros. Para cambiarla, escriba la nueva; para quitarla, use «Borrar contraseña».</p>
 <blockquote>
@@ -97,6 +101,11 @@ ni aparece en los registros. Para cambiarla, escriba la nueva; para quitarla, us
 <td>Roles, usuarios, responsables de sección y correos que defina la regla</td>
 <td>Según la regla (ver 11.5)</td>
 </tr>
+<tr>
+<td>Solicitudes de compra (enviada, aprobada, rechazada, correcciones, orden emitida, recepción, recordatorios…)</td>
+<td>Según cada plantilla: aprobadores, solicitante, Compras, responsables de sección, usuarios y roles adicionales, CC/CCO y los <strong>destinatarios adicionales de compras</strong></td>
+<td>Al ocurrir el evento, por la <strong>cola de correo</strong> (envío cada minuto con reintentos). Ver documento 23</td>
+</tr>
 </tbody>
 </table>
 <p>Un administrador puede fijar las preferencias de alertas de cada usuario en <strong>Usuarios y permisos</strong>.</p>
@@ -126,4 +135,4 @@ ni aparece en los registros. Para cambiarla, escriba la nueva; para quitarla, us
 <td>Pida al área de TI que autorice el servidor en SPF/DKIM del dominio del remitente</td>
 </tr>
 </tbody>
-</table><p class="pie">LabStock Manager 1.1.0 · 10. Correo electrónico</p></body></html>
+</table><p class="pie">LabStock Manager 1.3.0 · 10. Correo electrónico</p></body></html>

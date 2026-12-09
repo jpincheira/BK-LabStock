@@ -89,6 +89,10 @@ blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;paddin
 <td>Seguridad</td>
 <td><a href="20_SEGURIDAD.html">20</a></td>
 </tr>
+<tr>
+<td>Solicitudes de compra: flujos de aprobación, plantillas de correo, recordatorios</td>
+<td><a href="23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.html">23</a></td>
+</tr>
 </tbody>
 </table>
 <h2 id="133-variables-de-entorno-env">13.3 Variables de entorno (<code>.env</code>)</h2>
@@ -285,6 +289,10 @@ Redis y los directorios de almacenamiento se definen en <code>docker-compose.yml
 <td><code>docker compose exec backend python manage.py changepassword &lt;usuario&gt;</code></td>
 </tr>
 <tr>
+<td>Análisis previo de la migración del catálogo 1.2.0 (solo lectura, genera un Excel en <code>backups/</code>)</td>
+<td><code>docker compose run --rm backend python manage.py analizar_migracion_catalogo</code></td>
+</tr>
+<tr>
 <td>Ejecutar alertas ahora</td>
 <td><code>docker compose exec backend python manage.py shell -c "from apps.inventory.tasks import generate_alerts_task; generate_alerts_task()"</code></td>
 </tr>
@@ -298,4 +306,4 @@ Redis y los directorios de almacenamiento se definen en <code>docker-compose.yml
 <li>Copie los respaldos fuera del servidor (regla 3-2-1, <a href="14_RESPALDOS_Y_RESTAURACION.html">14</a>).</li>
 <li>Pruebe una restauración al menos cada seis meses en una instalación de pruebas.</li>
 <li>Antes de cada actualización, lea <code>docs/CAMBIOS.md</code>.</li>
-</ul><p class="pie">LabStock Manager 1.1.0 · 13. Manual del administrador</p></body></html>
+</ul><p class="pie">LabStock Manager 1.3.0 · 13. Manual del administrador</p></body></html>

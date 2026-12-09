@@ -17,8 +17,12 @@ from .models import EmailLog, SystemSetting
 log = logging.getLogger(__name__)
 
 DEFAULTS = {"enabled": False, "host": "", "port": 587, "security": "starttls", "username": "",
-            "password_enc": "", "from_email": "", "from_name": ""}
-PUBLIC_FIELDS = ("enabled", "host", "port", "security", "username", "from_email", "from_name")
+            "password_enc": "", "from_email": "", "from_name": "",
+            # Notificaciones de flujos (solicitudes de compra): activación, copia a destinatarios adicionales y
+            # URL base con la que se arman los enlaces de los correos.
+            "notifications_enabled": True, "extra_recipients": "", "base_url": ""}
+PUBLIC_FIELDS = ("enabled", "host", "port", "security", "username", "from_email", "from_name",
+                 "notifications_enabled", "extra_recipients", "base_url")
 
 
 class MailError(Exception):
@@ -64,6 +68,12 @@ def save_config(data, user=None):
     cfg["port"] = int(cfg["port"] or 0)
     if cfg["security"] not in ("starttls", "ssl", "none"):
         raise MailError("Cifrado no válido.")
+    if cfg.get("extra_recipients"):
+        cfg["extra_recipients"] = ", ".join(parse_recipients(cfg["extra_recipients"]))
+    base = str(cfg.get("base_url") or "").strip().rstrip("/")
+    if base and not base.startswith(("http://", "https://")):
+        raise MailError("La URL base debe comenzar con http:// o https:// (p. ej. https://labstock.bklab.cl).")
+    cfg["base_url"] = base
     if cfg["enabled"]:
         if not cfg["host"] or not (0 < cfg["port"] < 65536):
             raise MailError("Indique el servidor SMTP y un puerto válido.")
@@ -106,10 +116,11 @@ def _connection(cfg):
         use_tls=cfg["security"] == "starttls", use_ssl=cfg["security"] == "ssl", timeout=20)
 
 
-def send(*, kind, to, subject, body, html=None, attachments=(), user=None, raise_errors=True):
+def send(*, kind, to, subject, body, html=None, attachments=(), user=None, raise_errors=True, cc=(), bcc=()):
     """Envía un correo y lo registra. `attachments`: [(nombre, bytes, tipo MIME)]."""
     cfg = config()
     recipients = parse_recipients(to)
+    cc, bcc = parse_recipients(cc), parse_recipients(bcc)
     if not recipients:
         raise MailError("No hay destinatarios.")
     entry = EmailLog(kind=kind, to=", ".join(recipients)[:1000], subject=subject[:250], user=user)
@@ -117,7 +128,8 @@ def send(*, kind, to, subject, body, html=None, attachments=(), user=None, raise
         if not is_enabled():
             raise MailError("El envío de correo no está configurado (Configuración → Correo electrónico).")
         sender = f'{cfg["from_name"]} <{cfg["from_email"]}>' if cfg["from_name"] else cfg["from_email"]
-        msg = EmailMultiAlternatives(subject, body, sender, recipients, connection=_connection(cfg))
+        msg = EmailMultiAlternatives(subject, body, sender, recipients, connection=_connection(cfg), cc=cc or None,
+                                     bcc=bcc or None)
         if html:
             msg.attach_alternative(html, "text/html")
         for name, content, mime in attachments:
@@ -132,3 +144,8 @@ def send(*, kind, to, subject, body, html=None, attachments=(), user=None, raise
     if entry.status == EmailLog.Status.FAILED and raise_errors:
         raise MailError(f"No se pudo enviar el correo: {entry.error}")
     return entry
+
+
+def base_url():
+    """URL pública de la aplicación para los enlaces de los correos (Configuración → Correo electrónico)."""
+    return str(config().get("base_url") or "").rstrip("/")

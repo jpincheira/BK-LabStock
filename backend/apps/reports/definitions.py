@@ -10,7 +10,6 @@ from django.utils import timezone
 from apps.core.models import AuditLog, SystemSetting
 from apps.inventory.models import (Lot, PhysicalInventoryItem, QualityEvaluation, StockBalance, StockMovement,
                                    Transfer)
-from apps.purchasing.models import PurchaseRequest
 
 REPORTS = {}
 
@@ -117,16 +116,46 @@ def below_min(user, params):
 
     balances = _scope(StockBalance.objects.all(), user, {})
     stock = {r["product_id"]: r["t"] for r in balances.values("product_id").annotate(t=Sum("quantity"))}
-    products = Product.objects.filter(is_active=True, min_stock__gt=0).select_related("unit", "category")
+    products = Product.objects.filter(is_active=True, min_stock__gt=0).select_related("unit", "category").prefetch_related(
+        "productsupplier_set__supplier")
     if params.get("category"):
-        products = products.filter(category_id=params["category"])
+        products = products.filter(Q(category_id=params["category"]) | Q(category__parent_id=params["category"]))
     rows = []
     for p in products:
         total = stock.get(p.id) or Decimal(0)
         if total < p.min_stock:
+            supplier = p.get_preferred_supplier()
+            lead = supplier.lead_time_days if supplier else None
             rows.append([p.internal_code, p.name, str(p.category or ""), total, p.min_stock, p.min_stock - total,
-                         p.unit.name])
-    return ["Código", "Producto", "Categoría", "Stock", "Mínimo", "Faltante", "Unidad"], rows
+                         p.unit.name, str(supplier) if supplier else "", f"{lead} días" if lead is not None else "No configurado"])
+    return ["Código", "Producto", "Categoría", "Stock", "Mínimo", "Faltante", "Unidad", "Proveedor preferente",
+            "Tiempo de reposición"], rows
+
+
+@report("catalog", "Catálogo de reactivos", perm="products.view", filters=("category",))
+def catalog(user, params):
+    """Exportación del catálogo con sus relaciones (marca, proveedores, temperatura, equipos y metodologías)."""
+    from apps.catalog.models import Product
+
+    products = Product.objects.select_related("unit", "category__parent", "brand", "storage_temperature",
+                                              "default_location").prefetch_related(
+        "productsupplier_set__supplier", "equipment", "methodologies", "sections").order_by("name")
+    if params.get("category"):
+        products = products.filter(Q(category_id=params["category"]) | Q(category__parent_id=params["category"]))
+    rows = []
+    for p in products:
+        links = list(p.productsupplier_set.all())
+        pref = p.get_preferred_supplier()
+        lead = pref.lead_time_days if pref else None
+        cat, sub = (p.category.parent, p.category) if p.category_id and p.category.parent_id else (p.category, None)
+        rows.append([p.internal_code, p.name, p.catalog_number, str(cat or ""), str(sub or ""),
+                     p.brand.name if p.brand_id else "", "; ".join(str(link.supplier) for link in links),
+                     str(pref) if pref else "", f"{lead} días" if lead is not None else "No configurado",
+                     p.storage_temperature.label if p.storage_temperature_id else "",
+                     "; ".join(o.label for o in p.equipment.all()), "; ".join(o.label for o in p.methodologies.all()),
+                     p.min_stock, p.max_stock if p.max_stock is not None else "", "Activo" if p.is_active else "Inactivo"])
+    return ["Código", "Nombre", "Referencia", "Categoría", "Subcategoría", "Marca", "Proveedores", "Preferente",
+            "Reposición", "Temperatura", "Equipos", "Metodologías", "Mínimo", "Máximo", "Estado"], rows
 
 
 MOVE_COLS = ["Fecha", "Tipo", "Sección", "Código", "Producto", "Lote", "Ubicación", "Cantidad", "Stock anterior",
@@ -274,16 +303,18 @@ def physical_inventory(user, params):
         for i in qs.order_by("inventory__created_at", "location__code")]
 
 
-@report("purchase_requests", "Solicitudes de compra", perm="purchasing.view", filters=("section", "date_from", "date_to"))
+@report("purchase_requests", "Solicitudes de compra", perm="purchasing.history",
+        filters=("section", "category", "user", "supplier", "date_from", "date_to"))
 def purchase_requests(user, params):
-    qs = _scope(PurchaseRequest.objects.select_related("section", "requested_by").prefetch_related("items__product"),
-                user, params, category_field=None, date_field="created_at")
-    rows = []
-    for r in qs.order_by("created_at"):
-        for i in r.items.all():
-            rows.append([r.number, dt(r.created_at), r.section.name, r.get_status_display(), i.product.internal_code,
-                         i.product.name, i.quantity, r.requested_by.username])
-    return ["N.º", "Fecha", "Sección", "Estado", "Código", "Producto", "Cantidad", "Solicitó"], rows
+    from apps.purchasing import stats
+    return stats.report_rows(user, params)
+
+
+@report("purchase_stats", "Estadísticas de solicitudes de compra", perm="purchasing.history",
+        filters=("section", "category", "user", "supplier", "date_from", "date_to"))
+def purchase_stats(user, params):
+    from apps.purchasing import stats
+    return stats.summary_rows(user, params)
 
 
 @report("user_audit", "Auditoría de usuarios", perm="audit.view", filters=("date_from", "date_to"))

@@ -168,10 +168,11 @@ class ReceiptSerializer(CustomFieldsMixin, serializers.ModelSerializer):
     section_name = serializers.CharField(source="section.name", read_only=True)
     supplier_name = serializers.CharField(source="supplier.__str__", read_only=True, default=None)
     received_by_name = serializers.CharField(source="received_by.username", read_only=True)
+    reason_label = serializers.CharField(source="reason.label", read_only=True, default=None)
 
     class Meta:
         model = Receipt
-        fields = ["custom", "id", "number", "section", "section_name", "supplier", "supplier_name", "purchase_order", "purchase_order_number",
+        fields = ["custom", "id", "number", "section", "section_name", "supplier", "supplier_name", "reason", "reason_label", "purchase_order", "purchase_order_number",
                   "document_number", "received_at", "received_by", "received_by_name", "transport_conditions",
                   "reception_temperature", "packaging_ok", "discrepancies", "notes", "created_at", "items"]
 
@@ -215,6 +216,8 @@ class ReceiptInputSerializer(serializers.Serializer):
     purchase_order = serializers.PrimaryKeyRelatedField(queryset=PurchaseOrder.objects.all(), required=False,
                                                         allow_null=True)
     purchase_order_number = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    reason = serializers.PrimaryKeyRelatedField(queryset=OptionItem.objects.select_related("option_list"), required=False,
+                                                allow_null=True, help_text="Motivo de ingreso (lista «motivos_ingreso»).")
     document_number = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     received_at = serializers.DateField(required=False)
     transport_conditions = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")

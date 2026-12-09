@@ -177,6 +177,8 @@ class ReceptionDraft(models.Model):
     default_location = models.ForeignKey("inventory.Location", null=True, blank=True, on_delete=models.PROTECT,
                                          related_name="+")
     supplier = models.ForeignKey("catalog.Supplier", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    reason = models.ForeignKey("core.OptionItem", null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+                               verbose_name="motivo de ingreso")
     purchase_order = models.ForeignKey("purchasing.PurchaseOrder", null=True, blank=True, on_delete=models.PROTECT,
                                        related_name="+")
     purchase_order_number = models.CharField(max_length=60, blank=True)

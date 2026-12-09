@@ -12,7 +12,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.models import Section, SystemSetting
 
 from . import services
-from .models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestItem
+from .models import PurchaseOrder, PurchaseOrderItem, PurchaseRequestItem
 from apps.custom.fields import CustomFieldsMixin
 
 
@@ -24,85 +24,6 @@ def money(value, currency):
     return f"{currency} {text}"
 
 
-class RequestItemSerializer(serializers.ModelSerializer):
-    product_name = serializers.CharField(source="product.name", read_only=True)
-    product_code = serializers.CharField(source="product.internal_code", read_only=True)
-    order_number = serializers.CharField(source="order_item.order.number", read_only=True, default=None)
-
-    class Meta:
-        model = PurchaseRequestItem
-        fields = ["id", "product", "product_name", "product_code", "quantity", "notes", "order_number"]
-
-
-class RequestSerializer(CustomFieldsMixin, serializers.ModelSerializer):
-    custom_entity = "purchase_request"
-    items = RequestItemSerializer(many=True, read_only=True)
-    status_label = serializers.CharField(source="get_status_display", read_only=True)
-    section_name = serializers.CharField(source="section.name", read_only=True)
-    requested_by_name = serializers.CharField(source="requested_by.username", read_only=True)
-    resolved_by_name = serializers.CharField(source="resolved_by.username", read_only=True, default=None)
-
-    class Meta:
-        model = PurchaseRequest
-        fields = ["custom", "id", "number", "section", "section_name", "status", "status_label", "notes", "resolution_notes",
-                  "requested_by_name", "resolved_by_name", "created_at", "resolved_at", "items"]
-
-
-class RequestItemInput(serializers.Serializer):
-    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.filter(is_active=True))
-    quantity = serializers.DecimalField(max_digits=14, decimal_places=3)
-    notes = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
-
-
-class RequestInput(serializers.Serializer):
-    section = serializers.PrimaryKeyRelatedField(queryset=Section.objects.filter(is_active=True))
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
-    items = RequestItemInput(many=True, allow_empty=False)
-
-
-class PurchaseRequestViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
-    serializer_class = RequestSerializer
-    perm_map = {"list": "purchasing.view", "retrieve": "purchasing.view", "create": "purchasing.request",
-                "approve": "purchasing.approve", "reject": "purchasing.approve", "cancel": "purchasing.request"}
-    filterset_fields = ["status", "section"]
-    search_fields = ["number", "items__product__name"]
-
-    def get_queryset(self):
-        qs = PurchaseRequest.objects.select_related("section", "requested_by", "resolved_by").prefetch_related(
-            "items__product", "items__order_item__order")
-        user = self.request.user
-        ids = user.section_ids()
-        # Compras y aprobadores consolidan solicitudes de todas las secciones.
-        if ids is not None and not (user.has_code("purchasing.manage") or user.has_code("purchasing.approve")):
-            qs = qs.filter(section_id__in=ids)
-        return qs.distinct()
-
-    def _done(self, obj, name, status=200):
-        audit(f"purchase_request_{name}", request=self.request, obj=obj, entity="purchaserequest")
-        return Response(self.get_serializer(self.get_queryset().get(pk=obj.pk)).data, status=status)
-
-    def create(self, request, *args, **kwargs):
-        ser = RequestInput(data=request.data)
-        ser.is_valid(raise_exception=True)
-        return self._done(services.create_request(user=request.user, **ser.validated_data), "created", 201)
-
-    def _resolve(self, status):
-        return self._done(services.resolve_request(request=self.get_object(), user=self.request.user, status=status,
-                                                   notes=str(self.request.data.get("notes", ""))), status)
-
-    @action(detail=True, methods=["post"])
-    def approve(self, request, pk=None):
-        return self._resolve("approved")
-
-    @action(detail=True, methods=["post"])
-    def reject(self, request, pk=None):
-        return self._resolve("rejected")
-
-    @action(detail=True, methods=["post"])
-    def cancel(self, request, pk=None):
-        return self._resolve("cancelled")
-
-
 class SuggestionsView(APIView):
     perm_map = {"GET": "purchasing.request"}
 
@@ -112,6 +33,7 @@ class SuggestionsView(APIView):
 
 class OrderItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
+    requests = serializers.SerializerMethodField()
     product_code = serializers.CharField(source="product.internal_code", read_only=True)
     has_expiry = serializers.BooleanField(source="product.has_expiry", read_only=True)
     pending_quantity = serializers.DecimalField(max_digits=14, decimal_places=3, read_only=True)
@@ -119,7 +41,13 @@ class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = PurchaseOrderItem
         fields = ["id", "product", "product_name", "product_code", "has_expiry", "quantity", "unit_price",
-                  "received_quantity", "pending_quantity"]
+                  "received_quantity", "pending_quantity", "requests"]
+
+    def get_requests(self, obj):
+        """Trazabilidad: qué solicitudes cubre esta línea y con qué cantidad."""
+        return [{"request": a.request_item.request_id, "number": a.request_item.request.number,
+                 "section": a.request_item.request.section.name, "quantity": a.quantity,
+                 "received": a.received_quantity} for a in obj.allocations.all()]
 
 
 class OrderSerializer(CustomFieldsMixin, serializers.ModelSerializer):
@@ -151,6 +79,12 @@ class OrderItemInput(serializers.Serializer):
     unit_price = serializers.DecimalField(max_digits=14, decimal_places=2, required=False, allow_null=True)
 
 
+class RequestLineInput(serializers.Serializer):
+    request_item = serializers.PrimaryKeyRelatedField(queryset=PurchaseRequestItem.objects.all())
+    quantity = serializers.DecimalField(max_digits=14, decimal_places=3, required=False, allow_null=True)
+    unit_price = serializers.DecimalField(max_digits=14, decimal_places=2, required=False, allow_null=True)
+
+
 class OrderInput(serializers.Serializer):
     supplier = serializers.PrimaryKeyRelatedField(queryset=Supplier.objects.all())
     section = serializers.PrimaryKeyRelatedField(queryset=Section.objects.all(), required=False, allow_null=True)
@@ -161,6 +95,7 @@ class OrderInput(serializers.Serializer):
     items = OrderItemInput(many=True, required=False, default=list)
     request_items = serializers.PrimaryKeyRelatedField(queryset=PurchaseRequestItem.objects.all(), many=True,
                                                        required=False, default=list)
+    request_lines = RequestLineInput(many=True, required=False, default=list)
 
 
 class PurchaseOrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
@@ -172,7 +107,7 @@ class PurchaseOrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSe
 
     def get_queryset(self):
         return PurchaseOrder.objects.select_related("supplier", "section", "created_by", "approved_by") \
-            .prefetch_related("items__product").distinct()
+            .prefetch_related("items__product", "items__allocations__request_item__request__section").distinct()
 
     def create(self, request, *args, **kwargs):
         ser = OrderInput(data=request.data)

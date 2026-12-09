@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>BKLAB</vendor>
+  <action id="cl.bklab.labstock.engine">
+    <description>Administrar BK-LabStock</description>
+    <message>BK-LabStock Manager necesita permisos de administrador para instalar o administrar BK-LabStock</message>
+    <icon_name>bk-labstock</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <!-- Pide la contraseña una vez y la recuerda unos minutos durante la sesión. -->
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/bk-labstock/manager/bk-labstock-engine</annotate>
+  </action>
+</policyconfig>

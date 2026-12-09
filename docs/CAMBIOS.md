@@ -1,5 +1,111 @@
 # Historial de cambios
 
+## 1.4.0 — 08-12-2026 (instalador gráfico y BK-LabStock Manager)
+
+**Nuevo**
+- **Instalador gráfico** con asistente de 14 etapas (detección real del equipo, requisitos clasificados,
+  tipos rápida/personalizada/servidor/local/demostración, red, laboratorio, administrador, almacenamiento,
+  respaldos, resumen, instalación con progreso real, verificación y accesos directos). Instalación
+  reanudable e idempotente; nunca sobrescribe una instalación existente.
+- **Paquetes**: `.deb`, `.rpm` y `.sh` para Linux; `Setup.exe` (Inno Setup) para Windows; paquete sin
+  conexión con las imágenes (verificado con SHA-256). En Windows instala WSL2 y Docker Desktop (con aviso
+  de licencia); en Linux, Docker Engine desde el repositorio oficial.
+- **BK-LabStock Manager**, aplicación de escritorio que funciona aunque el servidor esté detenido: estado,
+  iniciar/detener/reiniciar, diagnóstico con informe sin secretos, respaldos portables `.bklsbackup`
+  (cifrado opcional, verificación, restauración con respaldo de seguridad, programación), actualizaciones
+  desde GitHub Releases con respaldo y reversión automática, reparación, reseteos de 4 niveles con análisis
+  de dependencias, desinstalación en 3 modos, configuración de red/HTTPS/firewall/inicio automático,
+  registros y varias instancias (producción, pruebas, demostración). Modo claro y oscuro.
+- Comandos de backend `labstock_setup`, `labstock_admin_check` y `labstock_reset`.
+- Flujo de GitHub Actions que construye, prueba y publica los instaladores.
+
+**Cambios**
+- `docker-compose.yml` acepta variables para etiquetas de imagen, archivo .env, carpeta de respaldos y de
+  certificados; sus valores por defecto mantienen el comportamiento anterior.
+- Configuración del sistema: nuevos valores institución, país, formato de hora y nombre del servidor.
+
+**Compatibilidad comprobada**: Ubuntu 24.04 x86-64 (pruebas reales completas) y Windows 11 (instalación
+completa en un equipo real; el resto de las funciones del Manager aún sin comprobar en Windows). Ver
+`docs/instalador/03_REGISTRO_DE_PRUEBAS.md`.
+
+## 1.3.0 — 08-12-2026 (solicitudes y aprobación de compras)
+
+**Nuevo**
+- **Solicitudes de compra completas**: centro de costo, prioridad, fecha requerida, justificación, moneda,
+  precio estimado, proveedor sugerido, referencia y fabricante; productos no catalogados (permiso propio);
+  stock actual y mínimo al solicitar; cotizaciones adjuntas; borrador o envío inmediato; numeración
+  SC-AAAA-NNNN por año. 13 estados con colores e historial visual.
+- **Flujos de aprobación** (Administración → Flujos de aprobación de compras): reglas por sección, centro
+  de costo, categoría, prioridad, importe y rol del solicitante; aprobadores por usuario o rol, sustitutos
+  y escalamiento; varios niveles; «basta uno» o «deben aprobar todos». Sin reglas aprueban los
+  responsables de la sección. Sin aprobador válido la solicitud queda en borrador y se avisa.
+- **Aprobar, aprobar parcialmente** (por producto o cantidad, con motivo), **rechazar** (motivo de una
+  lista configurable) o **solicitar correcciones** (con versiones). Sin autoaprobación por defecto;
+  decisiones simultáneas sin conflicto; reasignación.
+- **Bandejas**: Mis solicitudes de compra, Solicitudes por aprobar (con tiempo de espera y filtros),
+  Solicitudes aprobadas (Compras) y consulta general. Contadores rojos en el menú, independientes de
+  las notificaciones leídas.
+- **Campana de notificaciones** con contador, panel desplegable, marcar leídas una o todas y
+  actualización automática. **Panel del aprobador** en el Dashboard (indicadores configurables).
+- **Correos de compras** con plantillas editables (12 eventos), variables, vista previa, prueba, logo y
+  firma; **cola de correo** con reintentos: una falla del servidor de correo nunca revierte una
+  decisión. Dirección pública del sistema y destinatarios adicionales en Configuración → Correo.
+- **Recordatorios y escalamiento** automáticos (24 h, 48 h y escalamiento a 72 h por defecto; horario
+  hábil opcional).
+- **Órdenes de compra desde lo autorizado**: consolidación de varias solicitudes y secciones, cantidades
+  parciales, sin compras duplicadas de la misma cantidad aprobada; la orden muestra qué solicitudes
+  cubre y la recepción actualiza cada solicitud.
+- **Estadísticas de compras** con filtros y exportación a Excel, CSV y PDF; montos por moneda (solo se
+  suman con tipos de cambio configurados). Informes «Solicitudes de compra» y «Estadísticas de
+  solicitudes de compra».
+- 16 permisos nuevos (grupo «Solicitudes de compra»), sin depender del nombre de los roles.
+
+**Cambios**
+- La pantalla anterior de solicitudes se reemplaza por las bandejas nuevas; «Nueva orden» ofrece solo
+  cantidades autorizadas pendientes de ordenar.
+- Marcar una orden como enviada o confirmada usa el permiso «Registrar órdenes de compra» (o «Gestionar
+  compras», como antes).
+
+**Actualización**: ver documento 23 (tutorial de 15 pasos). Las migraciones conservan todas las
+solicitudes y órdenes existentes.
+
+## 1.2.0 — 04-12-2026 (marcas, proveedores y catálogo de reactivos)
+
+**Nuevo**
+- **Abastecimiento → Marcas**: registro maestro de marcas (nombre único, descripción, sitio web, país,
+  observaciones) con sus proveedores. El menú queda: Proveedores, Marcas, Solicitudes, Órdenes y el resto.
+- Proveedores: **Marcas comercializadas** (columna, filtro y edición), ficha del proveedor con sus marcas
+  y reactivos. La relación proveedor–marca se edita desde el proveedor o desde la marca.
+- Reactivo: **marca** del registro maestro, **proveedores asociados** y un **proveedor preferente**. El
+  formulario filtra proveedores por marca (y marcas por proveedor), permite crear la marca o asociarla
+  al proveedor sin salir, y no guarda combinaciones incoherentes. Nuevo campo **Ubicación habitual**.
+- Listas configurables en Categorías y listas: **Temperaturas de almacenamiento** (8 iniciales, con
+  límites), **Equipos**, **Metodologías** y **Motivos de ingreso**. Todas las listas permiten agregar,
+  modificar, ordenar, buscar, desactivar, reactivar, ver registros asociados y eliminar solo sin uso.
+- Formulario del reactivo en cinco grupos; filtros múltiples y búsqueda por marca y proveedor.
+- Ingresos: **Motivo de ingreso** opcional. Consumos: equipo o metodología.
+- Informe **Catálogo de reactivos** con sus relaciones; el informe de stock bajo el mínimo y la
+  predicción muestran el proveedor preferente y su tiempo de entrega.
+- Importación de **Marcas**; proveedores con columna Marcas; productos con Marca, Proveedores,
+  Proveedor preferente, Temperatura, Equipos y Metodologías.
+- **Catálogo → Revisión de migración** y comando de análisis previo `analizar_migracion_catalogo`.
+
+**Retirado del reactivo** (sus valores quedan en el informe de migración)
+- Fabricante (texto), marca en texto, temperatura mínima y máxima, punto de reposición, tiempo de
+  reposición, criticidad y «equipos o metodología» en texto. La reposición usa el **stock mínimo** y el
+  tiempo de entrega del **proveedor preferente**; sin ese dato se muestra «No configurado» y no se
+  calcula fecha de pedido. La evaluación y liberación de lotes se mantiene («Requiere evaluación y
+  liberación de lote»).
+
+**Cambios que requieren acción**
+- Lea [22_MARCAS_PROVEEDORES_Y_MIGRACION.md](22_MARCAS_PROVEEDORES_Y_MIGRACION.md) antes de actualizar:
+  explica el análisis previo (sin modificar datos), los comandos exactos y la reversión.
+- Ejecute `update.sh` (o `update.ps1`): respalda y migra los datos en tres pasos atómicos. La versión
+  1.1.0 no puede abrir una base ya migrada: para volver atrás se restaura el respaldo previo.
+- Después de actualizar, resuelva los pendientes de **Catálogo → Revisión de migración** y revise los
+  campos personalizados, automatizaciones, informes o vistas que mencionaran los campos retirados (el
+  análisis previo los lista).
+
 ## 1.1.0 — 01-12-2026 (recepción por escaneo)
 
 **Nuevo**

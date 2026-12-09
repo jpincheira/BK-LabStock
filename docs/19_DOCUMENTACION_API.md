@@ -30,7 +30,11 @@ pantalla. Cada uso actualiza «último uso».
 | Método y ruta | Permiso | Uso |
 |---|---|---|
 | `GET /api/public-info/` | ninguno | Nombre, versión, estado del asistente |
-| `GET /api/products/` | `products.view` | Catálogo (filtros `search`, `category`, `is_active`) |
+| `GET /api/products/` | `products.view` | Catálogo. Filtros (varios valores separados por coma): `search`, `brand`, `suppliers`, `preferred_supplier`, `category` (incluye subcategorías), `subcategory`, `sections`, `storage_temperature`, `equipment`, `methodologies`, `is_active`. Escritura: `brand`, `suppliers` (lista), `preferred_supplier`, `storage_temperature`, `equipment` y `methodologies` (listas de ids), `default_location` |
+| `GET/POST /api/brands/` | lectura: autenticado; escritura: `suppliers.manage` | Marcas (`search`, `suppliers`); `suppliers` en escritura; `GET /api/brands/{id}/usage/` lista sus registros asociados; eliminar solo sin asociaciones |
+| `GET/POST /api/suppliers/` | `suppliers.view` / `suppliers.manage` | Proveedores (`search`, `brands`); `brands` en escritura; `POST /api/suppliers/{id}/add-brand/` con `{"brand": id}` |
+| `GET/POST /api/option-items/` | `catalogs.manage` para escribir | Opciones de listas (`option_list__code=temperaturas_almacenamiento`, `equipos`, `metodologias`, `motivos_ingreso`…); acciones `usage`, `reorder` (`{"ids": [...]}`) y `move` (`{"to": "metodologias"}`) |
+| `GET /api/catalog-migration/` | `products.manage` | Informe de migración 1.2.0 (`pending=true`); `PATCH` marca revisado; `summary`, `export` |
 | `GET /api/stock/` | `inventory.view` | Existencias por lote y ubicación |
 | `GET /api/lots/` | `inventory.view` | Lotes, estados de calidad y vencimientos |
 | `GET /api/movements/` | `movements.view` | Libro de movimientos |
@@ -46,6 +50,13 @@ pantalla. Cada uso actualiza «último uso».
 | `GET /api/reception-trace/?movement=` | `movements.view` | Código original escaneado de un ingreso |
 | `GET/POST /api/transfers/` | `transfers.*` | Transferencias y sus acciones |
 | `GET /api/notifications/` | autenticado | Notificaciones del usuario |
+| `GET/POST /api/purchase-requests/` | ver: según alcance; crear: `purchasing.request` | Solicitudes de compra. Filtros: `scope=mine\|approvals\|purchasing` (`history=1`), `status` (varios separados por coma), `section`, `requested_by`, `priority`, `supplier`, `date_from`, `date_to`, `min_amount`, `max_amount`, `search`. Al crear, `"submit": true` la envía a aprobación |
+| `POST /api/purchase-requests/{id}/{acción}/` | según la acción | `submit`, `review`, `approve` (`{"items": [{"id", "approved_quantity", "reason"}], "notes"}`; sin `items` aprueba todo), `reject` (`{"reason": id, "notes"}`), `request-changes`, `cancel`, `reassign` (`from_user`, `to_user`), `duplicate`, `start-management`, `link-product`, `complete`. Siempre POST: ningún GET cambia una solicitud |
+| `GET /api/purchase-requests/counters/` | autenticado | Contadores del menú: `to_approve`, `purchasing`, `corrections` |
+| `GET /api/purchase-purchasable-items/` | `purchasing.manage` | Cantidades autorizadas pendientes de ordenar; las órdenes las toman con `request_lines` en `POST /api/purchase-orders/` |
+| `GET/POST /api/approval-rules/` | `purchasing.configure_flows` | Reglas de aprobación; `GET/PUT /api/purchasing-settings/` opciones generales |
+| `GET/PUT /api/notification-templates/` | `notifications.configure` | Plantillas; acciones `preview`, `test`, `restore`, `catalog`, `branding`; `GET /api/email-queue/` y `POST /api/email-queue/{id}/retry/` |
+| `GET /api/purchase-stats/` | `purchasing.history` | Estadísticas de compras; exportación en `GET /api/reports/purchase_requests/` y `purchase_stats/` con `output=csv\|xlsx\|pdf` |
 | `GET /api/labels/?lots=1,2` | `inventory.view` | PDF de etiquetas |
 | `GET /api/dashboard/` | `dashboard.view` | Indicadores |
 

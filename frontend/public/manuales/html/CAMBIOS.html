@@ -8,6 +8,76 @@ blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;paddin
 .pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
 @media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
 </style></head><body><h1 id="historial-de-cambios">Historial de cambios</h1>
+<h2 id="130--08-12-2026-solicitudes-y-aprobación-de-compras">1.3.0 — 08-12-2026 (solicitudes y aprobación de compras)</h2>
+<p><strong>Nuevo</strong>
+- <strong>Solicitudes de compra completas</strong>: centro de costo, prioridad, fecha requerida, justificación, moneda,
+  precio estimado, proveedor sugerido, referencia y fabricante; productos no catalogados (permiso propio);
+  stock actual y mínimo al solicitar; cotizaciones adjuntas; borrador o envío inmediato; numeración
+  SC-AAAA-NNNN por año. 13 estados con colores e historial visual.
+- <strong>Flujos de aprobación</strong> (Administración → Flujos de aprobación de compras): reglas por sección, centro
+  de costo, categoría, prioridad, importe y rol del solicitante; aprobadores por usuario o rol, sustitutos
+  y escalamiento; varios niveles; «basta uno» o «deben aprobar todos». Sin reglas aprueban los
+  responsables de la sección. Sin aprobador válido la solicitud queda en borrador y se avisa.
+- <strong>Aprobar, aprobar parcialmente</strong> (por producto o cantidad, con motivo), <strong>rechazar</strong> (motivo de una
+  lista configurable) o <strong>solicitar correcciones</strong> (con versiones). Sin autoaprobación por defecto;
+  decisiones simultáneas sin conflicto; reasignación.
+- <strong>Bandejas</strong>: Mis solicitudes de compra, Solicitudes por aprobar (con tiempo de espera y filtros),
+  Solicitudes aprobadas (Compras) y consulta general. Contadores rojos en el menú, independientes de
+  las notificaciones leídas.
+- <strong>Campana de notificaciones</strong> con contador, panel desplegable, marcar leídas una o todas y
+  actualización automática. <strong>Panel del aprobador</strong> en el Dashboard (indicadores configurables).
+- <strong>Correos de compras</strong> con plantillas editables (12 eventos), variables, vista previa, prueba, logo y
+  firma; <strong>cola de correo</strong> con reintentos: una falla del servidor de correo nunca revierte una
+  decisión. Dirección pública del sistema y destinatarios adicionales en Configuración → Correo.
+- <strong>Recordatorios y escalamiento</strong> automáticos (24 h, 48 h y escalamiento a 72 h por defecto; horario
+  hábil opcional).
+- <strong>Órdenes de compra desde lo autorizado</strong>: consolidación de varias solicitudes y secciones, cantidades
+  parciales, sin compras duplicadas de la misma cantidad aprobada; la orden muestra qué solicitudes
+  cubre y la recepción actualiza cada solicitud.
+- <strong>Estadísticas de compras</strong> con filtros y exportación a Excel, CSV y PDF; montos por moneda (solo se
+  suman con tipos de cambio configurados). Informes «Solicitudes de compra» y «Estadísticas de
+  solicitudes de compra».
+- 16 permisos nuevos (grupo «Solicitudes de compra»), sin depender del nombre de los roles.</p>
+<p><strong>Cambios</strong>
+- La pantalla anterior de solicitudes se reemplaza por las bandejas nuevas; «Nueva orden» ofrece solo
+  cantidades autorizadas pendientes de ordenar.
+- Marcar una orden como enviada o confirmada usa el permiso «Registrar órdenes de compra» (o «Gestionar
+  compras», como antes).</p>
+<p><strong>Actualización</strong>: ver documento 23 (tutorial de 15 pasos). Las migraciones conservan todas las
+solicitudes y órdenes existentes.</p>
+<h2 id="120--04-12-2026-marcas-proveedores-y-catálogo-de-reactivos">1.2.0 — 04-12-2026 (marcas, proveedores y catálogo de reactivos)</h2>
+<p><strong>Nuevo</strong>
+- <strong>Abastecimiento → Marcas</strong>: registro maestro de marcas (nombre único, descripción, sitio web, país,
+  observaciones) con sus proveedores. El menú queda: Proveedores, Marcas, Solicitudes, Órdenes y el resto.
+- Proveedores: <strong>Marcas comercializadas</strong> (columna, filtro y edición), ficha del proveedor con sus marcas
+  y reactivos. La relación proveedor–marca se edita desde el proveedor o desde la marca.
+- Reactivo: <strong>marca</strong> del registro maestro, <strong>proveedores asociados</strong> y un <strong>proveedor preferente</strong>. El
+  formulario filtra proveedores por marca (y marcas por proveedor), permite crear la marca o asociarla
+  al proveedor sin salir, y no guarda combinaciones incoherentes. Nuevo campo <strong>Ubicación habitual</strong>.
+- Listas configurables en Categorías y listas: <strong>Temperaturas de almacenamiento</strong> (8 iniciales, con
+  límites), <strong>Equipos</strong>, <strong>Metodologías</strong> y <strong>Motivos de ingreso</strong>. Todas las listas permiten agregar,
+  modificar, ordenar, buscar, desactivar, reactivar, ver registros asociados y eliminar solo sin uso.
+- Formulario del reactivo en cinco grupos; filtros múltiples y búsqueda por marca y proveedor.
+- Ingresos: <strong>Motivo de ingreso</strong> opcional. Consumos: equipo o metodología.
+- Informe <strong>Catálogo de reactivos</strong> con sus relaciones; el informe de stock bajo el mínimo y la
+  predicción muestran el proveedor preferente y su tiempo de entrega.
+- Importación de <strong>Marcas</strong>; proveedores con columna Marcas; productos con Marca, Proveedores,
+  Proveedor preferente, Temperatura, Equipos y Metodologías.
+- <strong>Catálogo → Revisión de migración</strong> y comando de análisis previo <code>analizar_migracion_catalogo</code>.</p>
+<p><strong>Retirado del reactivo</strong> (sus valores quedan en el informe de migración)
+- Fabricante (texto), marca en texto, temperatura mínima y máxima, punto de reposición, tiempo de
+  reposición, criticidad y «equipos o metodología» en texto. La reposición usa el <strong>stock mínimo</strong> y el
+  tiempo de entrega del <strong>proveedor preferente</strong>; sin ese dato se muestra «No configurado» y no se
+  calcula fecha de pedido. La evaluación y liberación de lotes se mantiene («Requiere evaluación y
+  liberación de lote»).</p>
+<p><strong>Cambios que requieren acción</strong>
+- Lea <a href="22_MARCAS_PROVEEDORES_Y_MIGRACION.html">22_MARCAS_PROVEEDORES_Y_MIGRACION.md</a> antes de actualizar:
+  explica el análisis previo (sin modificar datos), los comandos exactos y la reversión.
+- Ejecute <code>update.sh</code> (o <code>update.ps1</code>): respalda y migra los datos en tres pasos atómicos. La versión
+  1.1.0 no puede abrir una base ya migrada: para volver atrás se restaura el respaldo previo.
+- Después de actualizar, resuelva los pendientes de <strong>Catálogo → Revisión de migración</strong> y revise los
+  campos personalizados, automatizaciones, informes o vistas que mencionaran los campos retirados (el
+  análisis previo los lista).</p>
 <h2 id="110--01-12-2026-recepción-por-escaneo">1.1.0 — 01-12-2026 (recepción por escaneo)</h2>
 <p><strong>Nuevo</strong>
 - Ingresos → <strong>Registrar ingreso</strong> es ahora una pantalla de recepción para lector de códigos: cada lectura
@@ -81,4 +151,4 @@ restauración, tokens de API.</p>
 <p>Transferencias, inventario físico, reactivos abiertos, alertas y notificaciones, etiquetas.</p>
 <h2 id="010--28-11-2026-fases-1-y-2">0.1.0 — 28-11-2026 (fases 1 y 2)</h2>
 <p>Núcleo: autenticación, usuarios y permisos, secciones, productos, lotes, ubicaciones, ingresos, consumos,
-inventario y auditoría.</p><p class="pie">LabStock Manager 1.1.0 · Historial de cambios</p></body></html>
+inventario y auditoría.</p><p class="pie">LabStock Manager 1.3.0 · Historial de cambios</p></body></html>
