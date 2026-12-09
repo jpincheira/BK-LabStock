@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QTextCursor
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit,
@@ -22,7 +22,9 @@ from . import core
 DOT = {core.GREEN: "#16a34a", core.YELLOW: "#eab308", core.RED: "#dc2626", core.GREY: "#94a3b8"}
 SERVER_NAME = f"bk-labstock-tray-{os.environ.get('USERNAME') or os.environ.get('USER') or 'usuario'}"
 ACTION_LABEL = {"start": "Iniciar servidor", "stop": "Detener servidor", "restart": "Reiniciar servidor",
-                "backup": "Respaldo", "healthcheck": "Diagnóstico", "update": "Actualización"}
+                "backup": "Respaldo", "healthcheck": "Verificación de servicios", "update": "Actualización",
+                "logs": "Registros del servidor"}
+MAINTENANCE = {"start", "stop", "restart", "backup", "update"}  # mientras corren, el ícono queda amarillo
 
 
 # ----------------------------------------------------------------------------------- trabajo en segundo plano
@@ -192,7 +194,10 @@ class AdminWindow(QWidget):
         t = target
         info = (f"<b>{st.label}</b> · Docker: {st.docker}"
                 + (f" · Versión {st.version}" if st.version else "")
-                + (f"<br>Proyecto <code>{t.project}</code> · {t.root} · <a href='{t.url}'>{t.url}</a>" if t else "")
+                + (f"<br>Proyecto <code>{t.project}</code> · Carpeta {t.root}" if t else "")
+                + (f"<br>Acceso local: <a href='{t.url}'>{t.url}</a>" if t else "")
+                + ("<br>Acceso desde la red: " + ", ".join(f"<a href='{u}'>{u}</a>" for u in core.network_urls(t.url))
+                   if t and core.network_urls(t.url) else "")
                 + f"<br>Último respaldo: {st.last_backup or 'sin registros'}"
                 + (f"<br><span style='color:#b45309'>{st.message}</span>" if st.message else ""))
         self.header.setText(info)
@@ -267,30 +272,42 @@ class TrayApp(QObject):
     def _build_menu(self):
         m = self.menu
         m.clear()
-        self.state_action = QAction("Estado: comprobando…")
-        self.state_action.setEnabled(False)
-        m.addAction(self.state_action)
-        m.addSeparator()
-        for label, action in (("Abrir BK-LabStock", "open"), ("Ventana de administración", "window")):
+
+        def add(label, fn):
             a = m.addAction(label)
-            a.triggered.connect(lambda _=False, x=action: self.do(x))
+            a.triggered.connect(fn)
+            return a
+
+        add("Abrir BK-LabStock Manager", lambda: self.do("open"))
+        self.state_action = add("Estado del servidor: comprobando…", self.show_window)
         m.addSeparator()
-        for label, action in (("Iniciar servidor", "start"), ("Reiniciar servidor", "restart"),
-                              ("Detener servidor…", "stop")):
-            a = m.addAction(label)
-            a.triggered.connect(lambda _=False, x=action: self.do(x))
+        add("Iniciar servidor", lambda: self.do("start"))
+        add("Detener servidor…", lambda: self.do("stop"))
+        add("Reiniciar servidor", lambda: self.do("restart"))
+        add("Verificar estado de los servicios", lambda: self.do("healthcheck"))
         m.addSeparator()
-        for label, action in (("Crear respaldo ahora", "backup"), ("Diagnóstico del servidor", "healthcheck"),
-                              ("Buscar actualizaciones", "check_updates"), ("Actualizar BK-LabStock…", "update")):
-            a = m.addAction(label)
-            a.triggered.connect(lambda _=False, x=action: self.do(x))
+        add("Realizar respaldo ahora", lambda: self.do("backup"))
+        add("Abrir carpeta de respaldos", self.open_backups)
         m.addSeparator()
-        m.addAction("Abrir carpeta de respaldos").triggered.connect(self.open_backups)
-        m.addAction("Abrir registros").triggered.connect(self.open_logs)
-        m.addAction("Configuración…").triggered.connect(self.settings)
-        m.addAction("Acerca de").triggered.connect(self.about)
+        add("Buscar actualizaciones", lambda: self.check_updates(manual=True))
+        add("Actualizar sistema…", lambda: self.do("update"))
         m.addSeparator()
-        m.addAction("Salir de la bandeja (el servidor sigue funcionando)").triggered.connect(self.quit)
+        add("Ver registros del servidor", lambda: self.do("logs"))
+        add("Abrir carpeta de instalación", lambda: self._open(self.target.root if self.target else ""))
+        add("Configuración…", self.settings)
+        self.autostart_action = add("Iniciar automáticamente con Windows", self.toggle_autostart)
+        self.autostart_action.setCheckable(True)
+        self.autostart_action.setChecked(self.cfg.autostart_tray)
+        add("Acerca de BK-LabStock Manager", self.about)
+        m.addSeparator()
+        add("Salir (el servidor sigue funcionando)", self.quit)
+
+    def toggle_autostart(self):
+        self.cfg.autostart_tray = self.autostart_action.isChecked()
+        ok = self._safe(lambda: core.set_tray_autostart(self.cfg.autostart_tray))
+        self.cfg.save()
+        self.remember("Inicio automático con Windows: " + ("activado" if self.cfg.autostart_tray else "desactivado")
+                      + ("" if ok else " (solo se guarda la preferencia: no es Windows)"))
 
     def _activated(self, reason):
         if reason == QSystemTrayIcon.DoubleClick:
@@ -309,11 +326,13 @@ class TrayApp(QObject):
         if isinstance(st, Exception):
             st = core.Status(message=str(st))
         previous = self.status.color
+        if self.busy & MAINTENANCE:
+            st.color = core.YELLOW
         self.status = st
         self.tray.setIcon(status_icon(self.base, st.color))
         self.tray.setToolTip(st.tooltip(self.target))
-        self.state_action.setText(f"Estado: {st.label}" + (f" · v{st.version}" if st.version else ""))
-        if previous == core.GREEN and st.color in (core.RED, core.GREY) and not self.busy & {"stop", "restart"}:
+        self.state_action.setText(f"Estado del servidor: {st.label}" + (f" · v{st.version}" if st.version else ""))
+        if previous == core.GREEN and st.color in (core.RED, core.GREY) and not self.busy & MAINTENANCE:
             self.notify("BK-LabStock no responde", st.message or st.label, "error")
         if self.window.isVisible():
             self.window.refresh(st, self.target)
@@ -345,6 +364,8 @@ class TrayApp(QObject):
                 "la base de datos y los volúmenes se conservan. ¿Continuar?") != QMessageBox.Yes:
             return
         self.busy.add(action)
+        if action in MAINTENANCE:
+            self.tray.setIcon(status_icon(self.base, core.YELLOW))
         self.remember(f"{ACTION_LABEL.get(action, action)}: iniciado")
         target = self.target
         self.pool.start(Job(lambda: core.execute(target, action), lambda r, a=action, q=quiet: self._done(a, r, q)))
@@ -377,8 +398,8 @@ class TrayApp(QObject):
             self.remember(f"{label}: falló ({code})")
             self.notify(f"{label}: error", tail or f"Código {code}", "error",
                         "notify_backup" if action == "backup" else "notify_errors")
-        if action == "healthcheck" and not quiet:
-            QMessageBox.information(None, "Diagnóstico de BK-LabStock", out[-4000:] or "Sin resultados.")
+        if action in ("healthcheck", "logs") and not quiet:
+            self.show_text(ACTION_LABEL[action], out or "Sin resultados.")
         self.poll()
 
     def check_updates(self, manual=False):
@@ -404,6 +425,20 @@ class TrayApp(QObject):
         self.pool.start(Job(work, done))
 
     # --- ventanas y carpetas
+    def show_text(self, title, text):
+        dlg = QDialog()
+        dlg.setWindowTitle(title)
+        dlg.resize(900, 600)
+        lay = QVBoxLayout(dlg)
+        box = QPlainTextEdit(text[-200000:])
+        box.setReadOnly(True)
+        lay.addWidget(box)
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.rejected.connect(dlg.reject)
+        lay.addWidget(buttons)
+        box.moveCursor(QTextCursor.End)
+        dlg.exec()
+
     def show_window(self):
         self.window.refresh(self.status, self.target)
         self.window.show()

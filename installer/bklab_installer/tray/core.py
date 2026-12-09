@@ -28,8 +28,10 @@ CANDIDATE_DIRS = (r"C:\BK-LabStock", r"C:\BKLab\LabStock", r"C:\BKLab\BK-LabStoc
 FOREIGN_HINTS = ("inventree",)  # nombres que nunca pueden ser el proyecto de LabStock
 
 GREEN, YELLOW, RED, GREY = "green", "yellow", "red", "grey"
-COLOR_LABEL = {GREEN: "Funcionando", YELLOW: "Con advertencias o iniciando", RED: "Detenido o con error",
-               GREY: "Docker no disponible o estado desconocido"}
+# Colores pedidos: verde = operativo; amarillo = iniciando, actualizando o en mantenimiento; rojo = error o
+# servicio no disponible; gris = servidor detenido.
+COLOR_LABEL = {GREEN: "Servidor operativo", YELLOW: "Iniciando o en mantenimiento", RED: "Error o servicio no disponible",
+               GREY: "Servidor detenido"}
 
 
 class UnsafeCommand(Exception):
@@ -236,6 +238,24 @@ class Target:
         return [*base, *args]
 
 
+def network_urls(url: str) -> list[str]:
+    """Direcciones de acceso desde la red (IP del equipo con el mismo puerto)."""
+    import socket
+    from urllib.parse import urlparse
+
+    u = urlparse(url)
+    port = f":{u.port}" if u.port else ""
+    out = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith("127.") and f"{u.scheme}://{ip}{port}" not in out:
+                out.append(f"{u.scheme}://{ip}{port}")
+    except OSError:
+        pass
+    return out
+
+
 def url_from_env(env: dict) -> str:
     port = env.get("LABSTOCK_PORT") or "8080"
     return f"http://localhost:{port}" if port != "80" else "http://localhost"
@@ -321,19 +341,23 @@ def parse_ps(output: str) -> list[dict]:
     return sorted(rows, key=lambda x: order.get(x["service"], 99))
 
 
-def compute_color(docker_ok: bool, containers: list[dict], http_ok: bool) -> str:
+def compute_color(docker_ok: bool, containers: list[dict], http_ok: bool, busy: bool = False) -> str:
+    """Considera los contenedores Y la respuesta real del backend (/api/public-info/)."""
+    if busy:
+        return YELLOW
     if not docker_ok:
-        return GREY
+        return RED  # Docker Desktop no responde: el servicio no está disponible
     by = {c["service"]: c for c in containers}
     running = [s for s in SERVICES if by.get(s, {}).get("state") == "running"]
     if not running:
-        return RED
+        return GREY  # contenedores detenidos (o aún no creados): servidor detenido
     backend = by.get("backend", {})
+    if backend.get("health") == "starting" or any(by.get(s, {}).get("state") in ("restarting", "created")
+                                                  for s in SERVICES):
+        return YELLOW
     if len(running) == len(SERVICES) and backend.get("health") in ("healthy", "") and http_ok:
         return GREEN
-    if backend.get("state") != "running" or backend.get("health") == "unhealthy" or "web" not in running:
-        return RED if not http_ok and backend.get("health") != "starting" else YELLOW
-    return YELLOW
+    return RED
 
 
 def last_backup(backups_dir: str) -> str:
@@ -365,6 +389,7 @@ def collect_status(target: Target | None) -> Status:
     if code != 0:
         st.docker = "no disponible (¿Docker Desktop iniciado?)"
         st.message = "Docker Desktop no está en ejecución."
+        st.color = RED
         st.last_backup = last_backup(target.backups_dir)
         return st
     st.docker = "en ejecución"
@@ -408,6 +433,8 @@ def operation(target: Target, action: str) -> dict:
             return {"cmd": powershell_script(target, "backup"), "env": env, "cwd": target.root}
         if action == "healthcheck":
             return {"cmd": powershell_script(target, "healthcheck"), "env": env, "cwd": target.root}
+        if action == "logs":
+            return {"docker": target.compose("logs", "--tail", "300", "--no-color"), "cwd": target.root}
         if action == "update":  # interactivo: el script pide escribir ACTUALIZAR; se abre en una consola visible
             return {"cmd": ["powershell", "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                             str(Path(target.root) / "scripts" / "update.ps1")], "env": env, "cwd": target.root,
@@ -418,6 +445,9 @@ def operation(target: Target, action: str) -> dict:
             return {"cmd": [exe or "bk-labstock-engine", action, "--instance", target.instance], "elevate": True}
         if action == "healthcheck":
             return {"cmd": [exe or "bk-labstock-engine", "verify", "--instance", target.instance], "elevate": True}
+        if action == "logs":
+            return {"cmd": [exe or "bk-labstock-engine", "logs", "--instance", target.instance, "--tail", "300"],
+                    "elevate": True}
         if action == "update":
             mgr = Path(exe).with_name("bk-labstock-manager.exe") if exe else None
             return {"cmd": [str(mgr) if mgr else "bk-labstock-manager"], "interactive": True}

@@ -117,14 +117,17 @@ def test_parse_ps_and_colors():
                      ps_line("worker"), ps_line("web")])
     rows = core.parse_ps(out)
     assert [r["service"] for r in rows] == list(core.SERVICES)
-    assert core.compute_color(True, rows, True) == core.GREEN
-    assert core.compute_color(True, rows, False) != core.GREEN
-    assert core.compute_color(False, rows, True) == core.GREY
-    assert core.compute_color(True, [], False) == core.RED
+    assert core.compute_color(True, rows, True) == core.GREEN               # verde: operativo
+    assert core.compute_color(True, rows, False) == core.RED                # contenedores arriba pero backend no responde
+    assert core.compute_color(False, rows, True) == core.RED                # Docker Desktop caído: no disponible
+    assert core.compute_color(True, [], False) == core.GREY                 # gris: detenido
+    assert core.compute_color(True, rows, True, busy=True) == core.YELLOW    # amarillo: operación en curso
     partial = core.parse_ps("\n".join([ps_line("db"), ps_line("redis"), ps_line("backend", status="Up (health: starting)")]))
-    assert core.compute_color(True, partial, False) == core.YELLOW
+    assert core.compute_color(True, partial, False) == core.YELLOW          # iniciando
     stopped = core.parse_ps("\n".join([ps_line(s, state="exited", status="Exited (0)") for s in core.SERVICES]))
-    assert core.compute_color(True, stopped, False) == core.RED
+    assert core.compute_color(True, stopped, False) == core.GREY
+    no_web = core.parse_ps("\n".join([ps_line(s, status="Up (healthy)") for s in core.SERVICES if s != "web"]))
+    assert core.compute_color(True, no_web, False) == core.RED
 
 
 def test_tooltip_is_short_and_complete():
