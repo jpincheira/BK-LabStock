@@ -1,5 +1,6 @@
 """API de personalización (sección 36)."""
 import datetime
+import re
 
 from django.conf import settings
 from django.db import transaction
@@ -675,6 +676,11 @@ def validate_personalization(key, value):
                 raise BusinessError("El logo y el ícono deben ser imágenes de menos de 300 KB.")
         if value.get("density") not in (None, "", "compact", "normal", "comfortable"):
             raise BusinessError("Densidad no válida.")
+        for color in ("secondary_color", "navy_color", "accent_color"):
+            if value.get(color) and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(value[color])):
+                raise BusinessError("Los colores deben indicarse en formato #RRGGBB.")
+        if value.get("sidebar_style") not in (None, "", "institutional", "light"):
+            raise BusinessError("Estilo de barra lateral no válido.")
     elif key == "section_overrides":
         if not isinstance(value, dict):
             raise BusinessError("Formato no válido.")

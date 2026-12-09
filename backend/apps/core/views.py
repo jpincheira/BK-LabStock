@@ -48,6 +48,9 @@ class PublicInfoView(APIView):
         data = {k: values[k] for k in SystemSetting.PUBLIC_KEYS}
         data["needs_setup"] = not get_user_model().objects.exists()
         data["version"] = settings.APP_VERSION
+        from apps.custom.branding import icon_info
+
+        data["icon"] = icon_info()
         return Response(data)
 
 
@@ -124,24 +127,36 @@ class DemoDataView(APIView):
 class SettingsView(APIView):
     perm_map = {"GET": None, "PUT": "settings.manage"}
 
+    # Claves que se administran por su propio endpoint validado (p. ej. el ícono, que se sanea al subirlo).
+    MANAGED_ELSEWHERE = ("setup_completed", "app_icon")
+
+    @staticmethod
+    def _values():
+        values = SystemSetting.all_values()
+        values.pop("app_icon", None)
+        return values
+
     def get(self, request):
-        return Response(SystemSetting.all_values())
+        return Response(self._values())
 
     def put(self, request):
         current = SystemSetting.all_values()
+        policy = request.data.get("reception_purchase_without_order")
+        if policy is not None and policy not in ("allow", "permission", "deny"):
+            raise BusinessError("Política de ingresos por compra sin orden no válida.")
         if request.data.get("require_2fa") is True and not current.get("require_2fa") and not request.user.totp_enabled:
             return Response({"detail": "Active primero la verificación en dos pasos en su propia cuenta "
                                        "(menú de usuario › Seguridad); de lo contrario quedaría sin acceso."}, status=400)
         changes = {}
         for key, value in request.data.items():
-            if key not in SystemSetting.DEFAULTS or key == "setup_completed":
+            if key not in SystemSetting.DEFAULTS or key in self.MANAGED_ELSEWHERE:
                 continue
             if current.get(key) != value:
                 changes[key] = [current.get(key), value]
                 SystemSetting.put(key, value, request.user)
         if changes:
             audit("settings_update", request=request, entity="systemsetting", changes=changes)
-        return Response(SystemSetting.all_values())
+        return Response(self._values())
 
 
 class SectionViewSet(NoDeleteModelViewSet):

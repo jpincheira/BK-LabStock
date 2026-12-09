@@ -17,7 +17,7 @@ export interface FieldDefinition {
 export interface Personalization {
   terminology: Record<string, string>;
   modules: Record<string, { enabled?: boolean; label?: string; position?: number; roles?: string[] }>;
-  theme: { logo?: string; favicon?: string; secondary_color?: string; density?: string; font_scale?: number; dark_default?: boolean };
+  theme: { logo?: string; favicon?: string; secondary_color?: string; navy_color?: string; accent_color?: string; sidebar_style?: "institutional" | "light"; density?: string; font_scale?: number; dark_default?: boolean };
   section_overrides: Record<string, Record<string, any>>;
   webhook_allowlist: string[];
   tours_enabled: boolean;
@@ -62,17 +62,23 @@ export function PersonalizationProvider({ children, enabled }: { children: React
 export const usePersonalization = () => useContext(Ctx).p;
 export const useTerm = () => useContext(Ctx).t;
 
+export function hexToRgb(hex?: string) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+  return m ? m.slice(1).map((h) => parseInt(h, 16)).join(" ") : null;
+}
+
+/** Tema institucional BK-Lab (bklab.cl). «Aplicar tema institucional» restablece estos valores. */
+export const INSTITUTIONAL_THEME = { primary_color: "#3368c6", secondary_color: "", navy_color: "", accent_color: "", sidebar_style: "institutional" as const };
+
 export function applyTheme(theme: Personalization["theme"] = {}) {
   const root = document.documentElement;
   root.classList.remove("density-compact", "density-comfortable");
   if (theme.density === "compact" || theme.density === "comfortable") root.classList.add(`density-${theme.density}`);
   root.style.fontSize = theme.font_scale ? `${Math.max(80, Math.min(130, theme.font_scale))}%` : "";
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(theme.secondary_color || "");
-  if (m) root.style.setProperty("--secondary", m.slice(1).map((h) => parseInt(h, 16)).join(" "));
-  if (theme.favicon) {
-    let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
-    if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link); }
-    link.href = theme.favicon;
+  // Tokens de marca: solo se sobrescriben si la institución eligió un color; si no, rige el tema institucional.
+  for (const [prop, value] of [["--secondary", theme.secondary_color], ["--navy", theme.navy_color], ["--accent", theme.accent_color]] as const) {
+    const rgb = hexToRgb(value);
+    if (rgb) root.style.setProperty(prop, rgb); else root.style.removeProperty(prop);
   }
   if (theme.dark_default && !localStorage.getItem("labstock:theme")) root.classList.add("dark");
 }

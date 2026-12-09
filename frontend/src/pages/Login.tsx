@@ -29,10 +29,10 @@ export default function Login() {
     } finally { setBusy(false); }
   };
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="login-bg flex min-h-screen items-center justify-center p-4">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6">
         <div>
-          <h1 className="text-xl font-semibold text-primary">{info.app_name}</h1>
+          <h1 className="flex items-center gap-2 text-xl font-semibold text-primary">{info.icon?.url && <img src={info.icon.url} alt="" className="h-8 w-8 rounded" />}{info.app_name}</h1>
           <p className="text-sm text-slate-500">{info.lab_name || "Gestión de inventario de laboratorio clínico"}</p>
         </div>
         {needCode ? (
