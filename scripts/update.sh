@@ -35,6 +35,10 @@ if [ "$MODE" = "--rollback" ]; then
   exit 0
 fi
 
+pin_compose_project
+info "Proyecto Docker: $COMPOSE_PROJECT_NAME (solo se actúa sobre este proyecto)"
+docker volume inspect "${COMPOSE_PROJECT_NAME}_db_data" >/dev/null 2>&1 \
+  || fail "no existe el volumen de datos ${COMPOSE_PROJECT_NAME}_db_data. Defina COMPOSE_PROJECT_NAME en .env con el nombre correcto antes de actualizar."
 info "Versión instalada: $(current_version)"
 if [ "$MODE" != "--local" ]; then
   [ -d .git ] || fail "esta carpeta no es un repositorio git. Copie la versión nueva sobre ella y ejecute: ./scripts/update.sh --local"
@@ -61,8 +65,12 @@ if [ "$MODE" != "--local" ]; then
 fi
 info "3/6 Construyendo imágenes…"
 docker compose build --pull
-info "4/6 Reiniciando servicios (las migraciones se aplican al iniciar el backend)…"
-docker compose up -d
+info "4/6 Aplicando migraciones y reiniciando solo los servicios de LabStock…"
+docker compose stop web worker backend
+docker compose up -d db redis
+docker compose run --rm --no-deps backend python manage.py migrate --noinput \
+  || fail "las migraciones fallaron (no se borró ningún dato). Para volver atrás: ./scripts/update.sh --rollback y ./scripts/restore.sh $BACKUP"
+docker compose up -d   # nunca «down --volumes»
 info "5/6 Esperando al backend…"
 if ! wait_backend 300; then
   warn "El backend no arrancó. Registros recientes:"

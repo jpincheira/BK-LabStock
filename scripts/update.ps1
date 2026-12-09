@@ -27,6 +27,18 @@ if ($Rollback) {
   exit 0
 }
 
+# --- 1. Estado actual e identificación del proyecto -------------------------------------------------------------
+$stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$updLog = Join-Path $Root "logs\update-$stamp.log"
+try { Start-Transcript -Path $updLog -Append | Out-Null } catch { }
+$project = Set-ComposeProjectPin
+Info "Carpeta: $Root"
+Info "Proyecto Docker: $project (solo se actúa sobre este proyecto; otras aplicaciones no se tocan)"
+if (-not (Test-DataVolume)) {
+  Fail "no existe el volumen de datos '$($project)_db_data'. Si la instalación usa otro nombre de proyecto, defínalo en .env (COMPOSE_PROJECT_NAME) antes de actualizar; así no se crea una base de datos nueva."
+}
+Ok "volumen de datos: $($project)_db_data"
+& docker compose ps
 Info "Versión instalada: $(Get-InstalledVersion)"
 if (-not $Local) {
   if (-not $hasGit) { Fail "esta carpeta no es un repositorio git. Copie la versión nueva sobre ella y ejecute: .\scripts\update.ps1 -Local" }
@@ -39,27 +51,51 @@ if (-not $Local) {
 }
 if (-not (Confirm-Word "Se respaldarán los datos y se actualizará la aplicación." "ACTUALIZAR")) { Fail "operación cancelada." }
 
-Info "1/6 Respaldo previo (verificado con SHA-256)…"
+# --- 2. Respaldo verificado ---------------------------------------------------------------------------------------
+Info "1/7 Respaldo previo (verificado con SHA-256)…"
 & "$PSScriptRoot\backup.ps1"
 $backup = Get-LatestBackup
 if (-not $backup) { Fail "no se encontró el respaldo previo; no se actualiza." }
 $expected = ((Get-Content "$($backup.FullName).sha256" -TotalCount 1) -split " ")[0].ToLower()
 if ($expected -ne (Get-FileHash -Algorithm SHA256 $backup.FullName).Hash.ToLower()) { Fail "el respaldo previo no pudo verificarse; no se actualiza." }
+if ($backup.Length -lt 1024) { Fail "el respaldo previo es demasiado pequeño ($($backup.Length) bytes); no se actualiza." }
 Ok "respaldo: backups\$($backup.Name)"
 $commit = "local"; if ($hasGit) { $commit = (& git rev-parse HEAD) }
 Set-Content -Path $state -Value @($commit, "backups\$($backup.Name)") -Encoding ASCII
 
-if (-not $Local) { Info "2/6 Descargando la versión nueva…"; & git pull --ff-only --quiet; if ($LASTEXITCODE -ne 0) { Fail "git pull falló." } }
-Info "3/6 Construyendo imágenes…"
-if (-not (Invoke-Docker @("compose", "build", "--pull"))) { Fail "la construcción falló; la versión anterior sigue funcionando. Revise el mensaje anterior." }
-Info "4/6 Reiniciando servicios (las migraciones se aplican al iniciar el backend)…"
-Invoke-Docker @("compose", "up", "-d") | Out-Null
-Info "5/6 Esperando al backend…"
+$recovery = "Recuperación: .\scripts\update.ps1 -Rollback (vuelve al código anterior) y, si la base de datos no es compatible, .\scripts\restore.ps1 backups\$($backup.Name)"
+
+# --- 3. Código nuevo ----------------------------------------------------------------------------------------------
+if (-not $Local) { Info "2/7 Descargando la versión nueva…"; & git pull --ff-only --quiet; if ($LASTEXITCODE -ne 0) { Fail "git pull falló. La versión anterior sigue funcionando." } }
+else { Info "2/7 Usando los archivos copiados en esta carpeta." }
+
+# --- 4. Construcción (la versión anterior sigue en servicio mientras tanto) ---------------------------------------
+Info "3/7 Construyendo imágenes de LabStock…"
+if (-not (Invoke-Docker @("compose", "build", "--pull"))) { Fail "la construcción falló; la versión anterior sigue funcionando. $recovery" }
+
+# --- 5. Migraciones explícitas ------------------------------------------------------------------------------------
+Info "4/7 Aplicando migraciones de base de datos…"
+Invoke-Docker @("compose", "stop", "web", "worker", "backend") | Out-Null   # solo servicios de este proyecto
+Invoke-Docker @("compose", "up", "-d", "db", "redis") | Out-Null
+if (-not (Invoke-Docker @("compose", "run", "--rm", "--no-deps", "backend", "python", "manage.py", "migrate", "--noinput"))) {
+  Warn "las migraciones fallaron. No se borró ningún dato."
+  Fail $recovery
+}
+Ok "migraciones aplicadas"
+
+# --- 6. Reinicio solo de LabStock ---------------------------------------------------------------------------------
+Info "5/7 Iniciando los servicios de LabStock…"
+# «up -d» recrea solo los contenedores de este proyecto con las imágenes nuevas. Nunca se usa «down --volumes».
+if (-not (Invoke-Docker @("compose", "up", "-d"))) { Fail "no fue posible iniciar los servicios. $recovery" }
+Info "6/7 Esperando al backend…"
 if (-not (Wait-Backend 300)) {
   & docker compose logs --tail 30 backend
-  Fail "actualización fallida. Para volver atrás: .\scripts\update.ps1 -Rollback (y si hace falta .\scripts\restore.ps1 backups\$($backup.Name))"
+  Fail "actualización fallida. $recovery"
 }
-Info "6/6 Verificación…"
-if (Invoke-Docker @("compose", "exec", "-T", "backend", "python", "manage.py", "migrate", "--check") -Quiet) { Ok "migraciones aplicadas" } else { Warn "hay migraciones pendientes" }
+
+# --- 7. Verificación ----------------------------------------------------------------------------------------------
+Info "7/7 Verificación…"
+if (Invoke-Docker @("compose", "exec", "-T", "backend", "python", "manage.py", "migrate", "--check") -Quiet) { Ok "sin migraciones pendientes" } else { Warn "hay migraciones pendientes" }
 & "$PSScriptRoot\healthcheck.ps1"
-Info "Actualización completada. Versión instalada: $(Get-InstalledVersion)"
+Info "Actualización completada. Versión instalada: $(Get-InstalledVersion). Registro: logs\update-$stamp.log"
+try { Stop-Transcript | Out-Null } catch { }
