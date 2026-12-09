@@ -336,7 +336,7 @@ def main():
         assert not nocf["ok"]
         engine("reset", "--instance", "produccion", "--level", "2", params={"credentials": CREDS, "confirmation": "RESETEAR"})
         color = manage_shell("produccion", "from apps.core.models import SystemSetting; print(SystemSetting.get('primary_color'))")
-        assert color == "#0f766e"
+        assert color == "#3368c6"  # predeterminado desde 1.5.0 (azul institucional)
         log = Path("/var/opt/bk-labstock/instances/produccion/logs/operaciones.log").read_text()
         assert "Nivel 2" in log and "Autenticación rechazada" in log
         return "Clave incorrecta y confirmación incorrecta rechazadas; preferencias restablecidas; operación registrada."
