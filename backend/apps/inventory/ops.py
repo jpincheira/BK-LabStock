@@ -6,6 +6,7 @@ import datetime
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.audit import audit
@@ -153,22 +154,55 @@ def return_transfer(*, transfer, user, notes):
 
 
 @transaction.atomic
-def start_inventory(*, user, section, location=None, category=None, blind=True, notes=""):
-    _check_section(user, section.id)
-    if location is not None and location.section_id != section.id:
+def start_inventory(*, user, section=None, location=None, category=None, blind=True, notes="", scope=None,
+                    product=None, lot=None, equipment=None):
+    """Crea el inventario y fotografía el stock teórico del alcance elegido (1.5.0: general, sección, categoría,
+    ubicación, equipo, producto o lote). El conteo nunca mueve stock: los ajustes se generan solo al aprobar."""
+    S = PhysicalInventory.Scope
+    if scope is None:
+        scope = S.LOCATION if location else S.CATEGORY if category else S.SECTION
+    if scope == S.GENERAL:
+        if user.section_ids() is not None:
+            raise Forbidden("El inventario general requiere acceso a todas las secciones.")
+        section = None
+    else:
+        if section is None and location is not None:
+            section = location.section
+        if section is None and lot is None and product is None:
+            raise BusinessError("Seleccione la sección del inventario.")
+        if section is not None:
+            _check_section(user, section.id)
+    if location is not None and section is not None and location.section_id != section.id:
         raise BusinessError("La ubicación no pertenece a la sección.")
-    balances = StockBalance.objects.filter(section=section, quantity__gt=0).select_related("lot")
+    required = {S.CATEGORY: category, S.LOCATION: location, S.EQUIPMENT: equipment, S.PRODUCT: product, S.LOT: lot}
+    if scope in required and required[scope] is None:
+        raise BusinessError(f"Indique {PhysicalInventory.Scope(scope).label.lower()} para esta modalidad.")
+    if lot is not None:
+        product = lot.product
+    balances = StockBalance.objects.filter(quantity__gt=0).select_related("lot")
+    ids = user.section_ids()
+    if section is not None:
+        balances = balances.filter(section=section)
+    elif ids is not None:
+        balances = balances.filter(section_id__in=ids)
     if location is not None:
         balances = balances.filter(location=location)
     if category is not None:
         balances = balances.filter(product__category=category)
-    inv = PhysicalInventory.objects.create(section=section, location=location, category=category, blind=blind,
+    if equipment is not None:
+        balances = balances.filter(product__equipment=equipment)
+    if product is not None:
+        balances = balances.filter(product=product)
+    if lot is not None:
+        balances = balances.filter(lot=lot)
+    inv = PhysicalInventory.objects.create(section=section, scope=scope, location=location, category=category,
+                                           product=product, lot=lot, equipment=equipment, blind=blind,
                                            notes=notes, created_by=user)
     inv.number = f"INV-{inv.pk:06d}"
     inv.save(update_fields=["number"])
     PhysicalInventoryItem.objects.bulk_create([
         PhysicalInventoryItem(inventory=inv, product_id=b.product_id, lot_id=b.lot_id, location_id=b.location_id,
-                              expected_quantity=b.quantity) for b in balances])
+                              expected_quantity=b.quantity) for b in balances.distinct()])
     return inv
 
 
@@ -179,51 +213,288 @@ def _lock_inventory(inventory, expected):
     return inventory
 
 
+def _check_inventory_access(user, inventory, location=None):
+    if inventory.section_id:
+        _check_section(user, inventory.section_id)
+    elif user.section_ids() is not None:
+        raise Forbidden("El inventario general requiere acceso a todas las secciones.")
+    if location is not None:
+        _check_section(user, location.section_id)
+        if inventory.section_id and location.section_id != inventory.section_id:
+            raise BusinessError("La ubicación no pertenece a la sección del inventario.")
+
+
 @transaction.atomic
-def add_inventory_item(*, inventory, user, lot, location):
-    """Agrega al conteo un lote encontrado físicamente que no figuraba en el stock teórico de la ubicación."""
+def add_inventory_item(*, inventory, user, lot=None, location, product=None, lot_number="", expiry_date=None,
+                       notes=""):
+    """Registra un producto encontrado físicamente que no figuraba en el stock teórico: un lote existente en esa
+    ubicación o un lote aún no registrado (se crea solo si se aprueba el ajuste)."""
     inventory = _lock_inventory(inventory, [PhysicalInventory.Status.IN_PROGRESS])
-    _check_section(user, inventory.section_id)
-    if location.section_id != inventory.section_id:
-        raise BusinessError("La ubicación no pertenece a la sección del inventario.")
-    if inventory.items.filter(lot=lot, location=location).exists():
-        raise BusinessError("Ese lote y ubicación ya forman parte del conteo.")
-    expected = StockBalance.objects.filter(lot=lot, location=location).values_list("quantity", flat=True).first() or 0
-    return PhysicalInventoryItem.objects.create(inventory=inventory, product=lot.product, lot=lot, location=location,
-                                                expected_quantity=expected)
+    _check_inventory_access(user, inventory, location)
+    if lot is None:
+        lot_number = (lot_number or "").strip()
+        if product is None or not lot_number:
+            raise BusinessError("Indique el producto y el número de lote encontrado.")
+        lot = Lot.objects.filter(product=product, lot_number=lot_number).first()
+    if lot is not None:
+        if inventory.items.filter(lot=lot, location=location).exists():
+            raise BusinessError("Ese lote y ubicación ya forman parte del conteo.")
+        expected = StockBalance.objects.filter(lot=lot, location=location).values_list("quantity", flat=True).first() or 0
+        return PhysicalInventoryItem.objects.create(inventory=inventory, product=lot.product, lot=lot, location=location,
+                                                    expected_quantity=expected, is_unexpected=True, notes=notes)
+    if inventory.items.filter(lot__isnull=True, product=product, new_lot_number=lot_number, location=location).exists():
+        raise BusinessError("Ese lote encontrado ya forma parte del conteo.")
+    if product.has_expiry and not expiry_date:
+        raise BusinessError("Indique la fecha de vencimiento del lote encontrado.")
+    return PhysicalInventoryItem.objects.create(inventory=inventory, product=product, lot=None, location=location,
+                                                new_lot_number=lot_number, new_expiry_date=expiry_date,
+                                                expected_quantity=0, is_unexpected=True, notes=notes)
 
 
 @transaction.atomic
-def record_count(*, item, user, quantity=None, recount=None, justification=None):
+def record_count(*, item, user, quantity=None, recount=None, justification=None, notes=None):
+    """Corrección manual del conteo. quantity=0 registra un CERO CONFIRMADO (distinto de «no contado»)."""
     inventory = _lock_inventory(item.inventory, [PhysicalInventory.Status.IN_PROGRESS])
-    _check_section(user, inventory.section_id)
+    _check_inventory_access(user, inventory)
     item = PhysicalInventoryItem.objects.select_for_update().get(pk=item.pk)
     for value in (quantity, recount):
         if value is not None and Decimal(value) < 0:
             raise BusinessError("La cantidad contada no puede ser negativa.")
     if quantity is not None:
-        item.counted_quantity, item.counted_by = Decimal(quantity), user
+        item.counted_quantity, item.counted_by, item.counted_at = Decimal(quantity), user, timezone.now()
     if recount is not None:
         if item.counted_quantity is None:
             raise BusinessError("Registre el primer conteo antes del segundo.")
-        item.recount_quantity, item.recounted_by = Decimal(recount), user
+        item.recount_quantity, item.recounted_by, item.counted_at = Decimal(recount), user, timezone.now()
     if justification is not None:
         item.justification = justification
+    if notes is not None:
+        item.notes = notes
     item.save()
     return item
 
 
+# ---- escaneo (1.5.0) ---------------------------------------------------------------------------------------
+
+
+def _scan_payload(status, inventory, item=None, scan=None, message="", **extra):
+    return {"status": status, "inventory": inventory, "item": item, "scan": scan, "message": message, **extra}
+
+
 @transaction.atomic
-def submit_inventory(*, inventory, user):
+def scan_count(*, inventory, user, code, client_id="", item_id=None, product_id=None, location_id=None):
+    """Suma una unidad (o la equivalencia de la presentación) al conteo físico. Reutiliza el motor de recepción.
+
+    status: counted | replay | unknown | choose_product | choose_item | unexpected
+    - Sin lote en el código y varios lotes posibles: se pide elegir (choose_item). Nunca se asigna un lote
+      por su fecha de vencimiento.
+    - Producto o lote fuera del alcance: unexpected (se ofrece registrarlo como encontrado)."""
+    from apps.catalog.models import to_base_quantity
+    from apps.receiving.services import analyze
+
+    from .models import CountScan
+
     inventory = _lock_inventory(inventory, [PhysicalInventory.Status.IN_PROGRESS])
-    _check_section(user, inventory.section_id)
+    _check_inventory_access(user, inventory)
+    code = (code or "").strip("\r\n")
+    if not code.strip() and not item_id:
+        raise BusinessError("Código vacío.")
+    if client_id:
+        prev = inventory.scans.filter(client_id=client_id).select_related("item").first()
+        if prev is not None:
+            return _scan_payload("replay", inventory, prev.item, prev, "Lectura ya registrada (reintento).")
+    seq = (inventory.scans.order_by("-seq").values_list("seq", flat=True).first() or 0) + 1
+    base = {"inventory": inventory, "seq": seq, "client_id": client_id[:64], "raw_code": code, "user": user}
+    result = analyze(code) if code.strip() else {"_products": [], "_product_code": None, "data": {}}
+    data = result.get("data") or {}
+    products = result["_products"]
+    if product_id:
+        from apps.catalog.models import Product
+
+        products = [p for p in products if p.pk == int(product_id)] or list(Product.objects.filter(pk=product_id))
+    item = inventory.items.select_related("product", "lot", "location").filter(pk=item_id).first() if item_id else None
+    if item is not None:
+        products = [item.product]
+    lot_number = (data.get("lot") or "").strip()
+    expiry = data.get("expiry_date")
+    if not products:
+        sc = CountScan.objects.create(status=CountScan.Status.UNKNOWN, message="Código no reconocido.", **base)
+        return _scan_payload("unknown", inventory, None, sc, "Código no reconocido: no corresponde a ningún producto "
+                                                             "registrado. Revise el código o regístrelo en el catálogo.")
+    if len(products) > 1:
+        sc = CountScan.objects.create(status=CountScan.Status.UNRESOLVED, message="Código de varios productos.", **base)
+        return _scan_payload("choose_product", inventory, None, sc, "El código está asociado a más de un producto: "
+                                                                   "elija el correcto.",
+                             products=[{"id": p.pk, "name": p.name, "internal_code": p.internal_code} for p in products])
+    product = products[0]
+    pcode = result.get("_product_code")
+    unit = pcode.unit if pcode is not None and pcode.product_id == product.pk else None
+    qty, _ = to_base_quantity(product, unit, Decimal(1))
+    base.update(product=product, lot_number=lot_number[:80], expiry_date=expiry or None,
+                serial_number=(data.get("serial") or "")[:80], quantity=qty)
+    if item is None:
+        candidates = inventory.items.select_related("lot", "location").filter(product=product)
+        if lot_number:
+            candidates = candidates.filter(Q(lot__lot_number=lot_number) | Q(new_lot_number=lot_number))
+        if location_id:
+            candidates = candidates.filter(location_id=location_id)
+        candidates = list(candidates)
+        if not candidates:
+            sc = CountScan.objects.create(status=CountScan.Status.UNRESOLVED, message="Fuera del stock registrado.", **base)
+            lot = Lot.objects.filter(product=product, lot_number=lot_number).first() if lot_number else None
+            return _scan_payload("unexpected", inventory, None, sc,
+                                 f"{product.name}" + (f" lote {lot_number}" if lot_number else "") + " no figura en el "
+                                 "stock registrado de este inventario. Puede registrarlo como producto encontrado.",
+                                 product={"id": product.pk, "name": product.name, "has_expiry": product.has_expiry},
+                                 lot_number=lot_number, expiry_date=expiry, existing_lot=lot.pk if lot else None)
+        if len(candidates) > 1:
+            sc = CountScan.objects.create(status=CountScan.Status.UNRESOLVED,
+                                          message="Requiere elegir lote o ubicación.", **base)
+            hide = inventory.blind and not user.has_code("counts.approve")
+            return _scan_payload("choose_item", inventory, None, sc,
+                                 ("El código no identifica el lote y hay varios lotes posibles: elija el lote."
+                                  if not lot_number else "El lote está en varias ubicaciones: elija la ubicación."),
+                                 choices=[{"item": c.pk, "lot": c.lot_label, "location": c.location.code,
+                                           "expiry_date": c.lot.expiry_date if c.lot_id else c.new_expiry_date,
+                                           **({} if hide else {"expected": c.expected_quantity})} for c in candidates])
+        item = candidates[0]
+    if lot_number and item.lot_label and lot_number != item.lot_label:
+        raise BusinessError(f"El código corresponde al lote {lot_number} y la fila elegida es del lote {item.lot_label}.")
+    item = PhysicalInventoryItem.objects.select_for_update().select_related("product", "lot", "location").get(pk=item.pk)
+    item.counted_quantity = (item.counted_quantity or Decimal(0)) + qty
+    item.counted_by, item.counted_at = user, timezone.now()
+    item.save(update_fields=["counted_quantity", "counted_by", "counted_at"])
+    sc = CountScan.objects.create(item=item, status=CountScan.Status.COUNTED, **base)
+    return _scan_payload("counted", inventory, item, sc, f"{product.name} · lote {item.lot_label} · "
+                                                         f"{item.location.code}: contado {item.counted_quantity.normalize():f}")
+
+
+def _revert_scan(sc, user, status):
+    item = PhysicalInventoryItem.objects.select_for_update().get(pk=sc.item_id) if sc.item_id else None
+    if item is not None and item.counted_quantity is not None:
+        item.counted_quantity = max(item.counted_quantity - sc.quantity, Decimal(0))
+        # Si ya no quedan lecturas ni correcciones, el ítem vuelve a «no contado» (no a cero confirmado).
+        if item.counted_quantity == 0 and not item.scans.filter(status="counted").exclude(pk=sc.pk).exists() \
+                and item.counted_by_id == sc.user_id and item.recount_quantity is None:
+            item.counted_quantity = None
+        item.save(update_fields=["counted_quantity"])
+    sc.status, sc.changed_by, sc.changed_at = status, user, timezone.now()
+    sc.save(update_fields=["status", "changed_by", "changed_at"])
+    return item
+
+
+@transaction.atomic
+def undo_last_scan(*, inventory, user):
+    inventory = _lock_inventory(inventory, [PhysicalInventory.Status.IN_PROGRESS])
+    _check_inventory_access(user, inventory)
+    sc = inventory.scans.select_for_update().filter(status="counted", user=user).order_by("-seq").first()
+    if sc is None:
+        raise BusinessError("No hay escaneos suyos para deshacer.")
+    return sc, _revert_scan(sc, user, "undone")
+
+
+@transaction.atomic
+def delete_scan(*, inventory, user, scan_id):
+    inventory = _lock_inventory(inventory, [PhysicalInventory.Status.IN_PROGRESS])
+    _check_inventory_access(user, inventory)
+    sc = inventory.scans.select_for_update().filter(pk=scan_id, status="counted").first()
+    if sc is None:
+        raise BusinessError("Escaneo no encontrado o ya revertido.")
+    return sc, _revert_scan(sc, user, "deleted")
+
+
+@transaction.atomic
+def delete_item(*, inventory, user, item_id):
+    """Elimina un registro incorrecto: solo productos agregados como encontrados (los del stock registrado se
+    corrigen con su cantidad, para no perder la diferencia)."""
+    inventory = _lock_inventory(inventory, [PhysicalInventory.Status.IN_PROGRESS])
+    _check_inventory_access(user, inventory)
+    item = inventory.items.filter(pk=item_id).first()
+    if item is None:
+        raise BusinessError("Ítem no encontrado.")
+    if not item.is_unexpected:
+        raise BusinessError("Solo se eliminan productos registrados como encontrados. Corrija la cantidad.")
+    for sc in item.scans.filter(status="counted"):
+        sc.status, sc.changed_by, sc.changed_at = "deleted", user, timezone.now()
+        sc.save(update_fields=["status", "changed_by", "changed_at"])
+    item.scans.update(item=None)
+    item.delete()
+
+
+def movements_during(item, until=None):
+    """Variación neta del lote en la ubicación desde que se fotografió el stock hasta `until` (por omisión, el
+    último conteo del ítem), sin contar los ajustes de este mismo inventario."""
+    if item.lot_id is None:
+        return Decimal(0)
+    qs = StockMovement.objects.filter(lot_id=item.lot_id, location_id=item.location_id,
+                                      created_at__gt=item.inventory.created_at)
+    if until is not None:
+        qs = qs.filter(created_at__lte=until)
+    qs = qs.exclude(inventory_item__inventory=item.inventory)
+    return sum((m.quantity for m in qs.only("quantity")), Decimal(0))
+
+
+def item_status(item, theoretical=None):
+    final = item.final_quantity
+    if final is None:
+        return "not_counted", "No contado"
+    theo = item.expected_quantity if theoretical is None else theoretical
+    if final == 0 and theo == 0:
+        return "zero", "Cero confirmado"
+    diff = final - theo
+    if diff == 0:
+        return "ok", "Conforme"
+    return ("short", "Faltante") if diff < 0 else ("over", "Sobrante")
+
+
+def summary(inventory):
+    """Comparación de existencias con control de movimientos simultáneos.
+
+    teórico al contar = stock al iniciar + movimientos del lote/ubicación entre el inicio y el último conteo del ítem.
+    diferencia = contado − teórico al contar. Así un consumo o ingreso registrado mientras se contaba no se
+    confunde con un faltante o sobrante. Los movimientos posteriores al conteo se conservan."""
+    rows = []
+    for it in inventory.items.select_related("product", "lot", "location"):
+        moved_before = movements_during(it, it.counted_at) if it.counted_at else Decimal(0)
+        moved_total = movements_during(it)
+        theo = it.expected_quantity + moved_before
+        status, label = item_status(it, theo)
+        final = it.final_quantity
+        rows.append({"item": it.pk, "product": it.product.name, "product_code": it.product.internal_code,
+                     "lot": it.lot_label, "location": it.location.code, "expected": it.expected_quantity,
+                     "moved_during_count": moved_total, "moved_before_count": moved_before,
+                     "theoretical": theo, "counted": final,
+                     "difference": None if final is None else final - theo, "status": status, "status_label": label,
+                     "justification": it.justification, "is_unexpected": it.is_unexpected,
+                     "decision": it.decision, "adjustment": it.adjustment_quantity})
+    return rows
+
+
+@transaction.atomic
+def submit_inventory(*, inventory, user, uncounted="error"):
+    """Finaliza el conteo. `uncounted`: error (exige contar todo) | zero (confirma cero lo no contado) |
+    exclude (lo no contado queda «No contado» y no genera ajuste)."""
+    inventory = _lock_inventory(inventory, [PhysicalInventory.Status.IN_PROGRESS])
+    _check_inventory_access(user, inventory)
     items = list(inventory.items.select_related("lot", "location"))
     if not items:
         raise BusinessError("El inventario no tiene ítems.")
     pending = [i for i in items if i.counted_quantity is None]
     if pending:
-        raise BusinessError(f"Faltan {len(pending)} ítem(s) por contar.")
-    unjustified = [i for i in items if i.difference != 0 and not i.justification.strip()]
+        if uncounted == "zero":
+            for i in pending:
+                i.counted_quantity, i.counted_by, i.counted_at = Decimal(0), user, timezone.now()
+                i.save(update_fields=["counted_quantity", "counted_by", "counted_at"])
+        elif uncounted == "exclude":
+            for i in pending:
+                i.decision, i.decision_by = PhysicalInventoryItem.Decision.EXCLUDED, user
+                i.save(update_fields=["decision", "decision_by"])
+        else:
+            raise BusinessError(f"Faltan {len(pending)} ítem(s) por contar. Cuéntelos, confírmelos en cero o "
+                                "exclúyalos del ajuste.")
+    rows = {r["item"]: r for r in summary(inventory)}
+    unjustified = [i for i in items if rows[i.pk]["difference"] not in (None, 0) and not i.justification.strip()
+                   and i.decision != PhysicalInventoryItem.Decision.EXCLUDED]
     if unjustified:
         raise BusinessError(f"{len(unjustified)} diferencia(s) no tienen justificación.")
     inventory.status, inventory.submitted_at = PhysicalInventory.Status.PENDING_APPROVAL, timezone.now()
@@ -234,7 +505,8 @@ def submit_inventory(*, inventory, user):
 @transaction.atomic
 def reopen_inventory(*, inventory, user):
     inventory = _lock_inventory(inventory, [PhysicalInventory.Status.PENDING_APPROVAL])
-    _check_section(user, inventory.section_id)
+    _check_inventory_access(user, inventory)
+    inventory.items.filter(decision=PhysicalInventoryItem.Decision.EXCLUDED).update(decision="", decision_by=None)
     inventory.status = PhysicalInventory.Status.IN_PROGRESS
     inventory.save(update_fields=["status"])
     return inventory
@@ -244,38 +516,87 @@ def reopen_inventory(*, inventory, user):
 def cancel_inventory(*, inventory, user):
     inventory = _lock_inventory(inventory, [PhysicalInventory.Status.IN_PROGRESS,
                                             PhysicalInventory.Status.PENDING_APPROVAL])
-    _check_section(user, inventory.section_id)
+    _check_inventory_access(user, inventory)
     inventory.status, inventory.closed_at = PhysicalInventory.Status.CANCELLED, timezone.now()
     inventory.save()
     return inventory
 
 
 @transaction.atomic
-def approve_inventory(*, inventory, user):
-    """Genera un movimiento de ajuste por cada diferencia.
+def approve_inventory(*, inventory, user, decisions=None):
+    """Genera un movimiento de ajuste por cada diferencia aprobada.
 
-    El ajuste es (contado − teórico al iniciar) y se aplica sobre el saldo actual, de modo que los
-    consumos o ingresos registrados durante el conteo se conservan y no producen diferencias artificiales.
-    """
+    El ajuste es (contado − teórico al momento del conteo) y se aplica sobre el saldo actual: los consumos o
+    ingresos registrados durante el conteo se conservan y no producen diferencias artificiales.
+    `decisions`: {id de ítem: {"decision": "approved"|"rejected", "notes": "…"}}; por omisión se aprueban todas."""
     inventory = _lock_inventory(inventory, [PhysicalInventory.Status.PENDING_APPROVAL])
-    _check_section(user, inventory.section_id)
+    _check_inventory_access(user, inventory)
+    decisions = {str(k): v for k, v in (decisions or {}).items()}
+    rows = {r["item"]: r for r in summary(inventory)}
     adjusted = 0
-    for item in inventory.items.select_related("lot__product", "location__section"):
-        diff = item.difference
-        if not diff:
+    for item in inventory.items.select_for_update(of=("self",)).select_related("lot__product", "location__section",
+                                                                               "product"):
+        row = rows[item.pk]
+        diff = row["difference"]
+        item.theoretical_at_count = row["theoretical"]
+        if item.decision == PhysicalInventoryItem.Decision.EXCLUDED or diff is None:
+            item.save(update_fields=["theoretical_at_count"])
             continue
-        try:
-            _apply(lot=item.lot, location=item.location, delta=diff, type=StockMovement.Type.ADJUSTMENT, user=user,
-                   authorized_by=user, inventory_item=item, reason_label="Ajuste por inventario físico",
-                   justification=item.justification, notes=inventory.number)
-        except services.InsufficientStock:
-            raise BusinessError(
-                f"No es posible ajustar el lote {item.lot.lot_number} en {item.location.code}: hubo egresos durante "
-                "el conteo y el saldo quedaría negativo. Reabra el inventario y vuelva a contar ese ítem.")
-        adjusted += 1
+        d = decisions.get(str(item.pk)) or {}
+        choice = d.get("decision") or "approved"
+        if choice not in ("approved", "rejected"):
+            raise BusinessError("Decisión no válida.")
+        item.decision, item.decision_by, item.decision_notes = choice, user, str(d.get("notes") or "")
+        if choice == "rejected" and not item.decision_notes.strip() and diff:
+            raise BusinessError(f"Indique por qué se rechaza el ajuste de {item.product.name} lote {item.lot_label}.")
+        if choice == "approved" and diff:
+            lot = item.lot
+            if lot is None:  # lote encontrado que no existía: se registra ahora
+                lot, created = Lot.objects.get_or_create(
+                    product=item.product, lot_number=item.new_lot_number,
+                    defaults={"expiry_date": item.new_expiry_date, "received_at": timezone.localdate(),
+                              "currency": item.product.currency,
+                              "quality_status": Lot.Quality.QUARANTINE if item.product.requires_quarantine
+                              else Lot.Quality.APPROVED})
+                if created:
+                    lot.internal_code = f"L{lot.pk:07d}"
+                    lot.save(update_fields=["internal_code"])
+                item.lot = lot
+            try:
+                _apply(lot=lot, location=item.location, delta=diff, type=StockMovement.Type.ADJUSTMENT, user=user,
+                       authorized_by=user, inventory_item=item, reason_label="Ajuste por inventario físico",
+                       justification=item.justification, notes=inventory.number)
+            except services.InsufficientStock:
+                raise BusinessError(
+                    f"No es posible ajustar el lote {item.lot_label} en {item.location.code}: hubo egresos después "
+                    "del conteo y el saldo quedaría negativo. Reabra el inventario y vuelva a contar ese ítem.")
+            item.adjustment_quantity = diff
+            adjusted += 1
+        item.save()
+        audit("inventory_item_decision", user=user, obj=inventory, entity="physicalinventory",
+              changes={"item": f"{item.product.name} · {item.lot_label} · {item.location.code}",
+                       "decision": choice, "diferencia": str(diff)}, detail=item.decision_notes)
     inventory.status, inventory.approved_by, inventory.closed_at = PhysicalInventory.Status.APPROVED, user, timezone.now()
     inventory.save()
     return inventory, adjusted
+
+
+def export_rows(inventory, show_expected=True):
+    head = ["Producto", "Código", "Lote", "Ubicación"] + (["Stock registrado", "Movimientos durante el conteo",
+                                                           "Teórico al contar"] if show_expected else []) + \
+        ["Stock físico"] + (["Diferencia"] if show_expected else []) + ["Estado", "Justificación", "Decisión"]
+    rows = []
+    for r in summary(inventory):
+        row = [r["product"], r["product_code"], r["lot"], r["location"]]
+        if show_expected:
+            row += [r["expected"], r["moved_before_count"], r["theoretical"]]
+        row += [r["counted"]]
+        if show_expected:
+            row += [r["difference"]]
+        row += [r["status_label"] + (" · encontrado" if r["is_unexpected"] else ""), r["justification"],
+                dict(PhysicalInventoryItem.Decision.choices).get(r["decision"], "")]
+        rows.append(row)
+    return head, rows
 
 
 # --------------------------------------------------------------------------- reactivos abiertos

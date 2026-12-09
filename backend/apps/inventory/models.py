@@ -172,6 +172,11 @@ class Receipt(models.Model):
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     custom = models.JSONField("campos personalizados", default=dict, blank=True)
+    # Anulación (1.5.0): revierte el stock con movimientos compensatorios y recalcula la orden y la solicitud.
+    annulled_at = models.DateTimeField("anulada el", null=True, blank=True)
+    annulled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name="+", verbose_name="anulada por")
+    annul_reason = models.TextField("motivo de la anulación", blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -320,10 +325,26 @@ class PhysicalInventory(models.Model):
         APPROVED = "approved", "Aprobado"
         CANCELLED = "cancelled", "Cancelado"
 
+    class Scope(models.TextChoices):
+        GENERAL = "general", "Inventario general"
+        SECTION = "section", "Sección del laboratorio"
+        CATEGORY = "category", "Categoría"
+        LOCATION = "location", "Ubicación de almacenamiento"
+        EQUIPMENT = "equipment", "Equipo"
+        PRODUCT = "product", "Producto"
+        LOT = "lot", "Lote"
+
     number = models.CharField(max_length=20, unique=True, null=True, blank=True)
-    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="physical_inventories")
+    # Vacía solo en el inventario general (todas las secciones; exige acceso a todas).
+    section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="physical_inventories")
+    scope = models.CharField("modalidad", max_length=12, choices=Scope.choices, default=Scope.SECTION)
     location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.PROTECT)
     category = models.ForeignKey("catalog.Category", null=True, blank=True, on_delete=models.PROTECT)
+    product = models.ForeignKey("catalog.Product", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    lot = models.ForeignKey("Lot", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    equipment = models.ForeignKey("core.OptionItem", null=True, blank=True, on_delete=models.PROTECT,
+                                  related_name="+", verbose_name="equipo")
     blind = models.BooleanField("conteo ciego", default=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.IN_PROGRESS, db_index=True)
     notes = models.TextField(blank=True)
@@ -342,10 +363,28 @@ class PhysicalInventory(models.Model):
 
 
 class PhysicalInventoryItem(models.Model):
+    class Decision(models.TextChoices):
+        APPROVED = "approved", "Ajuste aprobado"
+        REJECTED = "rejected", "Ajuste rechazado"
+        EXCLUDED = "excluded", "No contado (excluido del ajuste)"
+
     inventory = models.ForeignKey(PhysicalInventory, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT)
-    lot = models.ForeignKey(Lot, on_delete=models.PROTECT)
+    # Vacío solo para un lote encontrado físicamente que aún no existe en el sistema (se crea al aprobar).
+    lot = models.ForeignKey(Lot, null=True, blank=True, on_delete=models.PROTECT)
     location = models.ForeignKey(Location, on_delete=models.PROTECT)
+    new_lot_number = models.CharField("lote encontrado (nuevo)", max_length=80, blank=True)
+    new_expiry_date = models.DateField("vencimiento del lote encontrado", null=True, blank=True)
+    is_unexpected = models.BooleanField("encontrado fuera del stock registrado", default=False)
+    counted_at = models.DateTimeField("último conteo", null=True, blank=True)
+    notes = models.TextField("observaciones", blank=True)
+    # Resultado de la aprobación (1.5.0): teórico al momento del conteo, ajuste generado y decisión.
+    theoretical_at_count = models.DecimalField(null=True, blank=True, max_digits=14, decimal_places=3)
+    adjustment_quantity = models.DecimalField(null=True, blank=True, max_digits=14, decimal_places=3)
+    decision = models.CharField(max_length=10, choices=Decision.choices, blank=True)
+    decision_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name="+")
+    decision_notes = models.TextField(blank=True)
     expected_quantity = models.DecimalField(help_text="Stock teórico al iniciar el conteo.", **QTY)
     counted_quantity = models.DecimalField(null=True, blank=True, **QTY)
     recount_quantity = models.DecimalField("segundo conteo", null=True, blank=True, **QTY)
@@ -370,9 +409,52 @@ class PhysicalInventoryItem(models.Model):
         return self.recount_quantity if self.recount_quantity is not None else self.counted_quantity
 
     @property
+    def lot_label(self):
+        return self.lot.lot_number if self.lot_id else self.new_lot_number
+
+    @property
     def difference(self):
         final = self.final_quantity
         return None if final is None else final - self.expected_quantity
+
+
+class CountScan(models.Model):
+    """Lectura del lector durante un inventario físico (1.5.0). Nunca mueve stock y nunca se borra: se marca
+    deshecha o eliminada para conservar el historial."""
+
+    class Status(models.TextChoices):
+        COUNTED = "counted", "Contabilizado"
+        UNDONE = "undone", "Deshecho (último escaneo)"
+        DELETED = "deleted", "Eliminado"
+        UNRESOLVED = "unresolved", "Sin contabilizar (requiere elegir lote o producto)"
+        UNKNOWN = "unknown", "Código no reconocido"
+
+    inventory = models.ForeignKey(PhysicalInventory, on_delete=models.CASCADE, related_name="scans")
+    item = models.ForeignKey(PhysicalInventoryItem, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="scans")
+    seq = models.PositiveIntegerField()
+    client_id = models.CharField(max_length=64, blank=True)
+    raw_code = models.TextField(blank=True)
+    product = models.ForeignKey("catalog.Product", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    lot_number = models.CharField(max_length=80, blank=True)
+    expiry_date = models.DateField(null=True, blank=True)
+    serial_number = models.CharField(max_length=80, blank=True)
+    quantity = models.DecimalField(default=1, **QTY)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.COUNTED, db_index=True)
+    message = models.CharField(max_length=300, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    scanned_at = models.DateTimeField(auto_now_add=True)
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name="+")
+    changed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-seq"]
+        constraints = [
+            models.UniqueConstraint(fields=["inventory", "seq"], name="uniq_count_scan_seq"),
+            models.UniqueConstraint(fields=["inventory", "client_id"], condition=~models.Q(client_id=""),
+                                    name="uniq_count_scan_client_id"),
+        ]
 
 
 class OpenedReagent(models.Model):
