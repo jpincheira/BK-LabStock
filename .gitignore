@@ -11,3 +11,6 @@ e2e/screenshots/error.png
 certs/
 logs/
 backups-offsite/
+installer/build/
+installer/dist/
+*.spec.bak

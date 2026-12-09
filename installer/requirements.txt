@@ -1,0 +1,3 @@
+# BK-LabStock Manager e instalador (se empaquetan con PyInstaller; el usuario no instala Python)
+PySide6-Essentials>=6.8,<7
+cryptography>=43,<51

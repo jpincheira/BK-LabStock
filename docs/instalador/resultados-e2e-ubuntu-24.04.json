@@ -1,0 +1,198 @@
+{
+  "host": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.18.44-fc-v1362",
+    "docker": "29.9.3",
+    "compose": "5.7.1",
+    "date": "2026-12-08T18:33:34",
+    "version": "1.4.0"
+  },
+  "summary": {
+    "ejecutadas": 20,
+    "exitosas": 20,
+    "fallidas": 0,
+    "omitidas": 0
+  },
+  "results": [
+    {
+      "id": "T01",
+      "title": "Instalación limpia (tipo rápida) en Ubuntu 24.04 con Docker previamente instalado",
+      "requirement": "31: instalación limpia en Ubuntu; instalación con Docker previamente instalado; 12: verificación",
+      "status": "exitosa",
+      "detail": "13 pasos reales, 10 verificaciones correctas; .env 600 con claves aleatorias; contraseña ausente de registros; solo «web» publica puertos. URLs: ['http://localhost:8080', 'http://192.0.2.2:8080', 'http://inventario:8080']",
+      "started": "2026-12-08T18:26:15",
+      "seconds": 34
+    },
+    {
+      "id": "T02",
+      "title": "Detección de instalación existente (no sobrescribe)",
+      "requirement": "15: detección de instalaciones existentes",
+      "status": "exitosa",
+      "detail": "Rechazo: «La instancia «produccion» ya está instalada.». Detección: BK-LabStock Producción 1.4.0",
+      "started": "2026-12-08T18:26:50",
+      "seconds": 1
+    },
+    {
+      "id": "T03",
+      "title": "Detener, iniciar y reiniciar",
+      "requirement": "14 y 31: detención y reinicio",
+      "status": "exitosa",
+      "detail": "Detenido (sin respuesta HTTP), iniciado y reiniciado con verificación de salud.",
+      "started": "2026-12-08T18:26:50",
+      "seconds": 28
+    },
+    {
+      "id": "T04",
+      "title": "Respaldo verificado (normal y cifrado)",
+      "requirement": "21 y 31: respaldo",
+      "status": "exitosa",
+      "detail": "bklabstock-produccion-20261208-182719-manual.bklsbackup y bklabstock-produccion-20261208-182721-manual.bklsbackup.enc; frase incorrecta y archivo alterado rechazados; sin credenciales internas.",
+      "started": "2026-12-08T18:27:18",
+      "seconds": 7
+    },
+    {
+      "id": "T05",
+      "title": "Restauración (recupera datos eliminados)",
+      "requirement": "21 y 31: restauración",
+      "status": "exitosa",
+      "detail": "Proveedor recuperado; respaldo de seguridad previo: bklabstock-produccion-20261208-182727-antes-de-restaurar.bklsbackup",
+      "started": "2026-12-08T18:27:24",
+      "seconds": 22
+    },
+    {
+      "id": "T06",
+      "title": "Instalación en carpeta personalizada con puerto ocupado (instancia de pruebas)",
+      "requirement": "31: carpeta personalizada; puertos ocupados; 27: instancias múltiples",
+      "status": "exitosa",
+      "detail": "Puerto 8100 ocupado detectado (BKL-120, «Elija otro puerto (por ejemplo 8101) en «Configuración de red» y reintente.»); reanudado en 8101; dos instancias independientes.",
+      "started": "2026-12-08T18:27:46",
+      "seconds": 33
+    },
+    {
+      "id": "T07",
+      "title": "Instancia local no accesible desde la red",
+      "requirement": "10: acceso solo desde este computador",
+      "status": "exitosa",
+      "detail": "No responde desde 192.0.2.2 (correcto). Publicación: 443/udp, 2019/tcp, 127.0.0.1:8101->80/tcp, 127.0.0.1:8543->443/tcp",
+      "started": "2026-12-08T18:28:20",
+      "seconds": 3
+    },
+    {
+      "id": "T08",
+      "title": "Reparación (contenedor eliminado, archivo dañado, permisos de .env)",
+      "requirement": "17 y 31: reparación",
+      "status": "exitosa",
+      "detail": "Archivos del programa faltantes o dañados: contenido distinto → se restauraron desde el paquete instalado; Servicios detenidos o con fallas: worker, web → se iniciaron / recrearon",
+      "started": "2026-12-08T18:28:23",
+      "seconds": 11
+    },
+    {
+      "id": "T09",
+      "title": "Reseteo de configuración del servidor (nivel 1)",
+      "requirement": "18 y 31: reseteo de configuración",
+      "status": "exitosa",
+      "detail": "Valores técnicos restablecidos, claves conservadas, datos intactos (1 proveedores).",
+      "started": "2026-12-08T18:28:34",
+      "seconds": 3
+    },
+    {
+      "id": "T10",
+      "title": "Reseteo de preferencias (nivel 2) con autenticación y confirmación",
+      "requirement": "18, 19",
+      "status": "exitosa",
+      "detail": "Clave incorrecta y confirmación incorrecta rechazadas; preferencias restablecidas; operación registrada.",
+      "started": "2026-12-08T18:28:37",
+      "seconds": 13
+    },
+    {
+      "id": "T11",
+      "title": "Reseteo selectivo (nivel 3) con análisis de dependencias",
+      "requirement": "18 y 31: reseteo selectivo",
+      "status": "exitosa",
+      "detail": "«catalogo» bloqueado (4 dependencias); «movimientos» arrastra «inventario» y se aplica: 0 movimientos, 12 lotes y 7 productos conservados.",
+      "started": "2026-12-08T18:28:50",
+      "seconds": 20
+    },
+    {
+      "id": "T12",
+      "title": "Política administrativa que desactiva el reseteo selectivo",
+      "requirement": "19: política en producción",
+      "status": "exitosa",
+      "detail": "Reseteo selectivo rechazado por la política y vuelto a habilitar.",
+      "started": "2026-12-08T18:29:10",
+      "seconds": 5
+    },
+    {
+      "id": "T13",
+      "title": "Actualización conservando datos",
+      "requirement": "16 y 31: actualización conservando datos",
+      "status": "exitosa",
+      "detail": "1.4.0 → 1.4.1; 7 productos conservados; respaldo previo bklabstock-produccion-20261208-182917-antes-de-actualizar-1.4.1.bklsbackup",
+      "started": "2026-12-08T18:29:15",
+      "seconds": 22
+    },
+    {
+      "id": "T14",
+      "title": "Recuperación ante una actualización fallida (migración que falla)",
+      "requirement": "16 y 31: recuperación ante actualización fallida",
+      "status": "exitosa",
+      "detail": "Falló 1.4.1 → 1.4.2 y se revirtió a 1.4.1 con los datos previos (7 productos).",
+      "started": "2026-12-08T18:29:37",
+      "seconds": 31
+    },
+    {
+      "id": "T15",
+      "title": "Recuperación después de un reinicio del motor Docker (equivalente a reinicio del equipo)",
+      "requirement": "22 y 31: recuperación después de un reinicio; inicio automático",
+      "status": "exitosa",
+      "detail": "Tras detener y reiniciar dockerd, «produccion» (inicio automático activo) volvió sola y verificó OK; «pruebas» (inicio automático desactivado) quedó detenida, como corresponde, y se inició desde el Manager.",
+      "started": "2026-12-08T18:30:08",
+      "seconds": 32
+    },
+    {
+      "id": "T16",
+      "title": "Diagnóstico exportado sin secretos",
+      "requirement": "23: informe sin contraseñas ni tokens",
+      "status": "exitosa",
+      "detail": "Informe con 10 comprobaciones y 5 contenedores; sin secretos.",
+      "started": "2026-12-08T18:30:39",
+      "seconds": 6
+    },
+    {
+      "id": "T17",
+      "title": "Restablecimiento de fábrica (nivel 4)",
+      "requirement": "18, 19 y 31: restablecimiento de fábrica",
+      "status": "exitosa",
+      "detail": "Instancia «pruebas» como nueva (asistente inicial pendiente); «produccion» intacta; respaldo bklabstock-pruebas-20261208-183048-antes-de-restablecer-fabrica.bklsbackup.sha256",
+      "started": "2026-12-08T18:30:45",
+      "seconds": 37
+    },
+    {
+      "id": "T18",
+      "title": "Desinstalación conservando datos y reinstalación con recuperación",
+      "requirement": "20 y 31: desinstalación conservando datos; reinstalación y recuperación de datos",
+      "status": "exitosa",
+      "detail": "Contenedores eliminados, volúmenes y configuración conservados; reinstalado con 7 productos.",
+      "started": "2026-12-08T18:31:23",
+      "seconds": 25
+    },
+    {
+      "id": "T19",
+      "title": "Desinstalación completa con respaldo y protección de otras aplicaciones",
+      "requirement": "20 y 31: desinstalación completa; protección de otras aplicaciones",
+      "status": "exitosa",
+      "detail": "Respaldo en carpeta externa, volúmenes propios eliminados; «otra-app» y su volumen intactos; instancia «pruebas» intacta; reinstalado y recuperado (7 productos).",
+      "started": "2026-12-08T18:31:47",
+      "seconds": 66
+    },
+    {
+      "id": "T20",
+      "title": "Instalación con HTTPS interno y exportación del certificado raíz",
+      "requirement": "10: HTTPS; 12: verificación por HTTPS; certificado para los clientes",
+      "status": "exitosa",
+      "detail": "Instalado con HTTPS interno; verificación por HTTPS correcta; el certificado raíz exportado valida https://localhost:8643 y sin él la conexión se rechaza; instancia eliminada.",
+      "started": "2026-12-08T18:32:54",
+      "seconds": 41
+    }
+  ]
+}

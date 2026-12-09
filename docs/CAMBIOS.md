@@ -1,5 +1,33 @@
 # Historial de cambios
 
+## 1.4.0 — 08-12-2026 (instalador gráfico y BK-LabStock Manager)
+
+**Nuevo**
+- **Instalador gráfico** con asistente de 14 etapas (detección real del equipo, requisitos clasificados,
+  tipos rápida/personalizada/servidor/local/demostración, red, laboratorio, administrador, almacenamiento,
+  respaldos, resumen, instalación con progreso real, verificación y accesos directos). Instalación
+  reanudable e idempotente; nunca sobrescribe una instalación existente.
+- **Paquetes**: `.deb`, `.rpm` y `.sh` para Linux; `Setup.exe` (Inno Setup) para Windows; paquete sin
+  conexión con las imágenes (verificado con SHA-256). En Windows instala WSL2 y Docker Desktop (con aviso
+  de licencia); en Linux, Docker Engine desde el repositorio oficial.
+- **BK-LabStock Manager**, aplicación de escritorio que funciona aunque el servidor esté detenido: estado,
+  iniciar/detener/reiniciar, diagnóstico con informe sin secretos, respaldos portables `.bklsbackup`
+  (cifrado opcional, verificación, restauración con respaldo de seguridad, programación), actualizaciones
+  desde GitHub Releases con respaldo y reversión automática, reparación, reseteos de 4 niveles con análisis
+  de dependencias, desinstalación en 3 modos, configuración de red/HTTPS/firewall/inicio automático,
+  registros y varias instancias (producción, pruebas, demostración). Modo claro y oscuro.
+- Comandos de backend `labstock_setup`, `labstock_admin_check` y `labstock_reset`.
+- Flujo de GitHub Actions que construye, prueba y publica los instaladores.
+
+**Cambios**
+- `docker-compose.yml` acepta variables para etiquetas de imagen, archivo .env, carpeta de respaldos y de
+  certificados; sus valores por defecto mantienen el comportamiento anterior.
+- Configuración del sistema: nuevos valores institución, país, formato de hora y nombre del servidor.
+
+**Compatibilidad comprobada**: Ubuntu 24.04 x86-64 (pruebas reales completas) y Windows 11 (instalación
+completa en un equipo real; el resto de las funciones del Manager aún sin comprobar en Windows). Ver
+`docs/instalador/03_REGISTRO_DE_PRUEBAS.md`.
+
 ## 1.3.0 — 08-12-2026 (solicitudes y aprobación de compras)
 
 **Nuevo**

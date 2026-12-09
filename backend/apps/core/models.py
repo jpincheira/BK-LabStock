@@ -83,6 +83,11 @@ class SystemSetting(models.Model):
         "theme": {},  # {"logo", "favicon", "secondary_color", "density", "font_scale", "dark_default"}
         "section_overrides": {},  # {"<id de sección>": {"expiry_alert_days": 15, "duplicate_scan_seconds": 5, ...}}
         "language": "es",
+        # Datos del instalador (BK-LabStock Manager); modificables desde Configuración.
+        "institution_name": "",
+        "country": "CL",
+        "time_format": "24h",
+        "server_name": "",
         "tours_enabled": True,
         "setup_wizard_done": False,  # asistente de puesta en marcha (tras crear el administrador)
         "webhook_allowlist": [],
