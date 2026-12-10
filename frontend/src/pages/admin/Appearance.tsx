@@ -2,8 +2,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api } from "../../api";
-import { applyTheme, Personalization } from "../../custom";
+import { api, upload } from "../../api";
+import { applyTheme, INSTITUTIONAL_THEME, Personalization } from "../../custom";
 import { useOptions } from "../../hooks";
 import { LOCKED_ROUTES, NAV } from "../../nav";
 import { Button, Field, useToast } from "../../ui";
@@ -99,30 +99,147 @@ function readImage(file: File, max = 300_000): Promise<string> {
   });
 }
 
+type IconInfo = { url: string; mime: string; version: string; source: "custom" | "theme" | "default"; width?: number | null; height?: number | null; filename?: string };
+const ICON_ACCEPT = ".png,.ico,.svg,image/png,image/x-icon,image/vnd.microsoft.icon,image/svg+xml";
+const ICON_MAX = 512 * 1024;
+
+/** Ícono del sistema: favicon, aplicación instalable, accesos directos y bandeja de Windows (1.5.0). */
+export function SystemIcon() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ["branding-icon"], queryFn: () => api<IconInfo>("/branding/icon/?info=1") });
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+  const pick = (f?: File) => {
+    if (!f) return;
+    if (f.size > ICON_MAX) { toast("error", "El ícono no puede superar 512 KB."); return; }
+    if (!/\.(png|ico|svg)$/i.test(f.name)) { toast("error", "Formato no admitido. Use PNG, ICO o SVG."); return; }
+    setPreview({ file: f, url: URL.createObjectURL(f) });
+  };
+  const refresh = (info: IconInfo) => {
+    qc.setQueryData(["branding-icon"], info);
+    qc.invalidateQueries({ queryKey: ["public-info"] });
+  };
+  const saveIcon = async () => {
+    if (!preview) return;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append("file", preview.file);
+      refresh(await upload<IconInfo>("/branding/icon/", form));
+      setPreview(null);
+      toast("ok", "Ícono actualizado. Los navegadores pueden tardar unos minutos en mostrarlo en las pestañas abiertas.");
+    } catch (e) { toast("error", (e as Error).message); } finally { setBusy(false); }
+  };
+  const restore = async () => {
+    if (!window.confirm("¿Restablecer el ícono predeterminado? Se eliminará el ícono personalizado.")) return;
+    setBusy(true);
+    try { refresh(await api<IconInfo>("/branding/icon/", { method: "DELETE" })); toast("ok", "Ícono predeterminado restablecido."); }
+    catch (e) { toast("error", (e as Error).message); } finally { setBusy(false); }
+  };
+  const info = q.data;
+  const src = preview?.url ?? info?.url;
+  return (
+    <div className="card max-w-3xl space-y-3 p-4">
+      <div>
+        <h3 className="font-semibold">Ícono del sistema</h3>
+        <p className="text-sm text-slate-500">Se usa en la pestaña del navegador, al instalar la aplicación (PWA), en los accesos directos y en la bandeja de Windows. Es independiente del logo. PNG, ICO o SVG con transparencia; cuadrado, entre 16 y 1024 px (recomendado 256 × 256 o SVG) y hasta 512 KB. Los SVG se revisan y se rechazan si contienen scripts o referencias externas.</p>
+      </div>
+      <div className="flex flex-wrap items-end gap-5">
+        {src && [16, 32, 64].map((s) => (
+          <div key={s} className="text-center text-xs text-slate-500">
+            <div className="flex items-center justify-center rounded border border-dashed border-slate-300 bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:10px_10px] p-2" style={{ width: s + 18, height: s + 18 }}>
+              <img src={src} alt={`Vista previa ${s} px`} width={s} height={s} />
+            </div>{s} px
+          </div>
+        ))}
+        {src && (
+          <div className="text-xs text-slate-500">
+            <div className="flex w-56 items-center gap-2 rounded-t-md border border-b-0 border-slate-300 bg-white px-2 py-1.5 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><img src={src} alt="" width={16} height={16} /><span className="truncate">BK-LabStock</span></div>
+            Pestaña del navegador
+          </div>
+        )}
+      </div>
+      <p className="text-xs text-slate-500">
+        {preview ? <>Vista previa de <b>{preview.file.name}</b> (sin guardar).</>
+          : info?.source === "custom" ? <>Ícono personalizado{info.filename ? `: ${info.filename}` : ""}{info.width ? ` (${info.width} × ${info.height})` : ""}.</>
+          : info?.source === "theme" ? "Ícono cargado en una versión anterior (favicon del tema)."
+          : "Ícono predeterminado de BK-LabStock."}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="cursor-pointer rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+          {info?.source === "default" ? "Seleccionar ícono…" : "Reemplazar ícono…"}
+          <input type="file" className="hidden" accept={ICON_ACCEPT} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        {preview && <Button onClick={saveIcon} disabled={busy}>Guardar ícono</Button>}
+        {preview && <Button variant="ghost" onClick={() => setPreview(null)}>Descartar</Button>}
+        {!preview && info && info.source !== "default" && <Button variant="secondary" onClick={restore} disabled={busy}>Eliminar y restablecer predeterminado</Button>}
+      </div>
+    </div>
+  );
+}
+
+const DEFAULT_COLORS = { secondary_color: "#1fa0d8", navy_color: "#002e5a", accent_color: "#1fa0d8" };
+
 export function Theme() {
   const { data, save } = useSettings();
+  const qc = useQueryClient();
   const toast = useToast();
   const [theme, setTheme] = useState<Personalization["theme"]>({});
   const [tours, setTours] = useState(true);
   useEffect(() => { if (data) { setTheme(data.theme ?? {}); setTours(data.tours_enabled !== false); } }, [data]);
   const set = (k: string, v: any) => setTheme((t) => { const n = { ...t, [k]: v }; applyTheme(n); return n; });
-  const img = async (k: "logo" | "favicon", f?: File) => { if (!f) return; try { set(k, await readImage(f)); } catch (e) { toast("error", (e as Error).message); } };
+  const img = async (k: "logo", f?: File) => { if (!f) return; try { set(k, await readImage(f)); } catch (e) { toast("error", (e as Error).message); } };
+  const institutional = async () => {
+    if (!window.confirm("¿Aplicar el tema institucional? Se restablecen el color principal (azul #3368C6), el secundario, la barra lateral azul marino y el acento. El logo, el ícono, la densidad y el tamaño de letra se conservan.")) return;
+    try {
+      await api("/settings/", { method: "PUT", body: { primary_color: INSTITUTIONAL_THEME.primary_color } });
+      document.documentElement.style.setProperty("--primary", "51 104 198");
+      const { primary_color: _p, ...rest } = INSTITUTIONAL_THEME;
+      const next = { ...theme, ...rest };
+      for (const k of ["secondary_color", "navy_color", "accent_color"] as const) delete (next as any)[k];
+      setTheme(next); applyTheme(next);
+      await save({ theme: next, tours_enabled: tours }, "Aplicar tema institucional");
+      ["settings", "public-info"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    } catch (e) { toast("error", (e as Error).message); }
+  };
+  const color = (k: keyof typeof DEFAULT_COLORS, label: string, hint?: string) => (
+    <Field label={label} hint={hint}>
+      <div className="flex items-center gap-2">
+        <input type="color" className="h-10 w-20" value={(theme as any)[k] || DEFAULT_COLORS[k]} onChange={(e) => set(k, e.target.value)} />
+        {(theme as any)[k] && <button type="button" className="text-xs text-slate-500 underline" onClick={() => set(k, "")}>Usar el institucional</button>}
+      </div>
+    </Field>
+  );
   return (
-    <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
-      <Field label="Logo institucional" hint="PNG, SVG o JPG de hasta 300 KB. Se muestra en el menú y en la pantalla de acceso.">
-        <div className="flex items-center gap-3">{theme.logo && <img src={theme.logo} alt="Logo" className="max-h-12 max-w-[160px] object-contain" />}<input type="file" accept="image/*" onChange={(e) => img("logo", e.target.files?.[0])} />{theme.logo && <button className="text-xs text-red-600" onClick={() => set("logo", "")}>Quitar</button>}</div>
-      </Field>
-      <Field label="Ícono del navegador">
-        <div className="flex items-center gap-3">{theme.favicon && <img src={theme.favicon} alt="Ícono" className="h-6 w-6" />}<input type="file" accept="image/*" onChange={(e) => img("favicon", e.target.files?.[0])} /></div>
-      </Field>
-      <Field label="Color secundario" hint="El color principal se define en Configuración."><input type="color" className="h-10 w-20" value={theme.secondary_color || "#f47230"} onChange={(e) => set("secondary_color", e.target.value)} /></Field>
-      <Field label="Densidad de tablas y formularios">
-        <select className="input" value={theme.density ?? "normal"} onChange={(e) => set("density", e.target.value)}><option value="compact">Compacta</option><option value="normal">Normal</option><option value="comfortable">Amplia</option></select>
-      </Field>
-      <Field label={`Tamaño de letra: ${theme.font_scale ?? 100} %`}><input type="range" min={85} max={125} step={5} value={theme.font_scale ?? 100} onChange={(e) => set("font_scale", Number(e.target.value))} className="w-full" /></Field>
-      <label className="flex items-center gap-2 self-end py-2 text-sm"><input type="checkbox" checked={!!theme.dark_default} onChange={(e) => set("dark_default", e.target.checked)} />Modo oscuro por defecto</label>
-      <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={tours} onChange={(e) => setTours(e.target.checked)} />Ofrecer recorridos guiados a los usuarios nuevos</label>
-      <div className="sm:col-span-2"><Button onClick={() => save({ theme, tours_enabled: tours })}>Guardar apariencia</Button></div>
+    <div className="space-y-4">
+      <SystemIcon />
+      <div className="card flex max-w-3xl flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex overflow-hidden rounded border border-slate-200" aria-hidden>{["#002e5a", "#3368c6", "#1fa0d8", "#f4f8ff"].map((c) => <span key={c} className="h-8 w-6" style={{ background: c }} />)}</div>
+          <div><div className="font-medium">Tema institucional BK-Lab</div><p className="text-xs text-slate-500">Azules de bklab.cl. Los colores de estado (verde, ámbar, rojo) no cambian.</p></div>
+        </div>
+        <Button variant="secondary" onClick={institutional}>Aplicar tema institucional</Button>
+      </div>
+      <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Logo institucional" hint="PNG, SVG o JPG de hasta 300 KB. Se muestra en el menú y en la pantalla de acceso.">
+          <div className="flex items-center gap-3">{theme.logo && <img src={theme.logo} alt="Logo" className="max-h-12 max-w-[160px] object-contain" />}<input type="file" accept="image/*" onChange={(e) => img("logo", e.target.files?.[0])} />{theme.logo && <button className="text-xs text-red-600" onClick={() => set("logo", "")}>Quitar</button>}</div>
+        </Field>
+        <Field label="Barra lateral">
+          <select className="input" value={theme.sidebar_style ?? "institutional"} onChange={(e) => set("sidebar_style", e.target.value)}><option value="institutional">Institucional (azul marino)</option><option value="light">Clara</option></select>
+        </Field>
+        {color("secondary_color", "Color secundario", "El color principal se define en Configuración.")}
+        {color("navy_color", "Azul de la barra lateral")}
+        {color("accent_color", "Color de acento", "Marca la opción activa del menú.")}
+        <Field label="Densidad de tablas y formularios">
+          <select className="input" value={theme.density ?? "normal"} onChange={(e) => set("density", e.target.value)}><option value="compact">Compacta</option><option value="normal">Normal</option><option value="comfortable">Amplia</option></select>
+        </Field>
+        <Field label={`Tamaño de letra: ${theme.font_scale ?? 100} %`}><input type="range" min={85} max={125} step={5} value={theme.font_scale ?? 100} onChange={(e) => set("font_scale", Number(e.target.value))} className="w-full" /></Field>
+        <label className="flex items-center gap-2 self-end py-2 text-sm"><input type="checkbox" checked={!!theme.dark_default} onChange={(e) => set("dark_default", e.target.checked)} />Modo oscuro por defecto</label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={tours} onChange={(e) => setTours(e.target.checked)} />Ofrecer recorridos guiados a los usuarios nuevos</label>
+        <div className="sm:col-span-2"><Button onClick={() => save({ theme, tours_enabled: tours })}>Guardar apariencia</Button></div>
+      </div>
     </div>
   );
 }

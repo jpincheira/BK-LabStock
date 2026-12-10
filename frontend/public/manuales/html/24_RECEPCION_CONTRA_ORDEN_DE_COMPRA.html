@@ -1,0 +1,154 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>24. Órdenes de compra y recepción contra la orden (versión 1.5.0) — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="24-órdenes-de-compra-y-recepción-contra-la-orden-versión-150">24. Órdenes de compra y recepción contra la orden (versión 1.5.0)</h1>
+<p>Este capítulo describe el circuito completo <strong>solicitud aprobada → orden de compra → recepción → cierre</strong>.
+Complementa <a href="21_RECEPCION_POR_ESCANEO.html">21_RECEPCION_POR_ESCANEO.md</a> (lectura de códigos) y
+<a href="23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.html">23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.md</a> (aprobación).</p>
+<h2 id="241-estados-de-la-orden-de-compra">24.1 Estados de la orden de compra</h2>
+<table>
+<thead>
+<tr>
+<th>Estado</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Borrador</strong></td>
+<td>En preparación; puede editarse libremente.</td>
+</tr>
+<tr>
+<td><strong>Pendiente de autorización</strong></td>
+<td>Necesita autorización (orden directa o que excede lo aprobado).</td>
+</tr>
+<tr>
+<td><strong>Emitida</strong></td>
+<td>Aprobada para comprar; aún no enviada al proveedor.</td>
+</tr>
+<tr>
+<td><strong>Enviada al proveedor</strong></td>
+<td>Se envió (por correo desde el sistema o por otro medio y se marcó como enviada).</td>
+</tr>
+<tr>
+<td><strong>Recepción parcial</strong></td>
+<td>Se recibió parte de lo pedido.</td>
+</tr>
+<tr>
+<td><strong>Recepción completa</strong></td>
+<td>Se recibió todo lo pendiente (o el resto se canceló formalmente).</td>
+</tr>
+<tr>
+<td><strong>Cancelada</strong></td>
+<td>Anulada antes de recibir; las solicitudes vuelven a «En gestión de compras».</td>
+</tr>
+</tbody>
+</table>
+<h2 id="242-sin-segunda-aprobación">24.2 Sin segunda aprobación</h2>
+<p>Una orden generada desde <strong>solicitudes aprobadas</strong> queda <strong>Emitida</strong> de inmediato: la solicitud ya fue
+aprobada y no se vuelve a pedir aprobación. Se registra quién la emitió y cuándo, y la trazabilidad
+solicitud ↔ orden (cada línea muestra la solicitud de origen).</p>
+<p>La orden vuelve a <strong>Pendiente de autorización</strong> si:</p>
+<ul>
+<li>pide <strong>más unidades</strong> que las aprobadas en las solicitudes, o</li>
+<li>el <strong>precio</strong> supera el estimado de la solicitud más la tolerancia configurada.</li>
+</ul>
+<p>Los motivos se muestran en la orden. Autoriza quien tenga el permiso <strong>«Autorizar órdenes de compra»</strong>
+(<code>purchasing.authorize_orders</code>) o «Aprobar compras».</p>
+<h3 id="órdenes-directas-sin-solicitud">Órdenes directas (sin solicitud)</h3>
+<p>En <strong>Administración → Flujos de aprobación de compras → Órdenes directas</strong> se elige:</p>
+<ul>
+<li><strong>Siempre requieren autorización</strong> (predeterminado, conserva el comportamiento anterior);</li>
+<li><strong>Solo sobre un importe</strong> (indique el monto); o</li>
+<li><strong>Nunca</strong> (emisión directa).</li>
+</ul>
+<h2 id="243-recepción-integrada-con-la-orden">24.3 Recepción integrada con la orden</h2>
+<p>En <strong>Ingresos</strong> (recepción por escaneo):</p>
+<ol>
+<li>Elija el <strong>motivo «Compra»</strong>. Solo con este motivo se habilita el selector de <strong>orden de compra</strong>
+   (búsqueda por número, proveedor, fecha o producto; primero las parcialmente recibidas). Si cambia el
+   motivo con productos ya registrados, el sistema pide confirmación y quita la orden.</li>
+<li>Al elegir la orden se completan el proveedor y la tabla de <strong>productos esperados</strong>: pedido, cancelado,
+   recibido antes, esta recepción, pendiente y estado (Pendiente, Parcial, Completo, Excede lo solicitado,
+   Con discrepancias, No incluido en la orden). La tabla se actualiza con cada lectura.</li>
+<li><strong>Escanee</strong> los productos. Escanear no modifica existencias: el stock cambia solo al <strong>confirmar</strong>.</li>
+<li>Discrepancias detectadas:
+   - <strong>Producto que no está en la orden</strong> (o de otra marca o referencia): la fila queda bloqueada. Un
+     usuario con <strong>«Autorizar excepciones de recepción»</strong> puede autorizarla con una justificación; ese
+     producto se ingresa en un comprobante aparte, sin asociarlo a la orden.
+   - <strong>Cantidad superior a la pedida</strong>: se advierte en la fila. Al confirmar se exige la autorización de un
+     usuario que pueda aprobar compras y una <strong>justificación del exceso</strong>.</li>
+<li><strong>Recepciones parciales:</strong> confirme lo recibido; la orden queda en «Recepción parcial» y la siguiente
+   recepción muestra lo recibido antes y lo pendiente. Se admiten varias entregas.</li>
+</ol>
+<h3 id="compras-sin-orden">Compras sin orden</h3>
+<p><strong>Configuración → Recepción → Ingresos por compra sin orden</strong>: <em>permitir</em>, <em>solo con permiso</em>
+(<code>receipts.without_order</code>, predeterminado) o <em>no permitir</em>. Los demás motivos no se ven afectados.</p>
+<h2 id="244-notificar-productos-pendientes-al-proveedor">24.4 Notificar productos pendientes al proveedor</h2>
+<p>Botón <strong>«Notificar productos pendientes al proveedor»</strong> (en la orden y en la recepción). Muestra un
+borrador editable con destinatarios (contactos del proveedor), asunto, texto y la tabla de pendientes; la
+persona lo revisa y lo envía. Opcionalmente adjunta el PDF de la orden. Cada envío queda en el historial
+de comunicaciones de la orden y en la auditoría. Si el mismo aviso se envió hace poco, el sistema pide
+confirmar antes de repetirlo. Requiere el permiso <strong>«Notificar a proveedores»</strong>.</p>
+<p>Los contactos se administran en <strong>Maestros → Proveedores → Contactos</strong> (nombre, cargo, correo, teléfono y
+si recibe los avisos por defecto). La plantilla del correo es editable en <strong>Plantillas de notificación</strong>.</p>
+<h2 id="245-cancelar-pendientes-y-cierre-de-la-solicitud">24.5 Cancelar pendientes y cierre de la solicitud</h2>
+<ul>
+<li><strong>Cancelar pendientes</strong> (en la orden): da de baja formalmente las unidades que no llegarán, con motivo.</li>
+<li><strong>Finalización automática:</strong> cuando se recibe la última unidad aprobada, considerando todas las órdenes
+  (de uno o varios proveedores), la solicitud pasa a <strong>Finalizada</strong> por el sistema y se avisa al solicitante.</li>
+<li><strong>Cierre administrativo:</strong> si no se recibirá todo, un usuario con <strong>«Cerrar solicitudes»</strong> la cierra con
+  justificación. Antes debe cancelar formalmente lo pendiente en las órdenes. Queda registrado qué no se
+  recibió.</li>
+<li><strong>Reapertura:</strong> si se <strong>anula una recepción</strong> de una solicitud finalizada automáticamente, la solicitud
+  se reabre con el estado que corresponde.</li>
+</ul>
+<h2 id="246-permisos-nuevos">24.6 Permisos nuevos</h2>
+<table>
+<thead>
+<tr>
+<th>Permiso</th>
+<th>Para qué</th>
+<th>Roles que lo reciben al actualizar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>purchasing.authorize_orders</code></td>
+<td>Autorizar órdenes que lo requieren</td>
+<td>Quienes ya podían aprobar compras</td>
+</tr>
+<tr>
+<td><code>purchasing.notify_suppliers</code></td>
+<td>Enviar avisos de pendientes</td>
+<td>Quienes gestionaban órdenes</td>
+</tr>
+<tr>
+<td><code>purchasing.close_requests</code></td>
+<td>Cierre administrativo de solicitudes</td>
+<td>Quienes gestionaban solicitudes aprobadas</td>
+</tr>
+<tr>
+<td><code>receipts.authorize_exceptions</code></td>
+<td>Autorizar productos fuera de la orden</td>
+<td>Aprobadores de compras y de series</td>
+</tr>
+<tr>
+<td><code>receipts.without_order</code></td>
+<td>Ingresar compras sin orden</td>
+<td>Quienes ya registraban ingresos</td>
+</tr>
+<tr>
+<td><code>receipts.annul</code></td>
+<td>Anular recepciones</td>
+<td>Quienes registraban ingresos y revertían movimientos</td>
+</tr>
+</tbody>
+</table>
+<p>Nadie pierde acceso al actualizar: los permisos nuevos se derivan de los que cada rol ya tenía.</p><p class="pie">LabStock Manager 1.5.0 · 24. Órdenes de compra y recepción contra la orden (versión 1.5.0)</p></body></html>

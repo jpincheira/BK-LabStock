@@ -139,6 +139,16 @@ function FlowSettings() {
         <Field label="Considerar atrasada después de (horas)"><input type="number" min="1" className="input" value={v.dashboard.overdue_hours} onChange={(e) => setV({ ...v, dashboard: { ...v.dashboard, overdue_hours: Number(e.target.value) } })} /></Field>
       </div>
       <div>
+        <h3 className="mb-1 text-sm font-semibold">Órdenes de compra</h3>
+        <p className="mb-2 text-xs text-slate-500">Las órdenes generadas desde solicitudes aprobadas se emiten sin segunda aprobación. Solo requieren autorización las órdenes directas (según esta opción) y las que superan lo aprobado o el precio estimado.</p>
+        <div className="grid gap-3 text-sm sm:grid-cols-3">
+          <Field label="Órdenes directas (sin solicitud)"><select className="input" value={v.direct_order_authorization ?? "always"} onChange={(e) => setV({ ...v, direct_order_authorization: e.target.value })}><option value="always">Siempre requieren autorización</option><option value="above_amount">Requieren autorización sobre un monto</option><option value="never">No requieren autorización</option></select></Field>
+          {v.direct_order_authorization === "above_amount" && <Field label="Monto desde el que se autoriza"><input type="number" min="0" step="any" className="input" value={v.direct_order_amount ?? ""} onChange={(e) => setV({ ...v, direct_order_amount: e.target.value })} /></Field>}
+          <Field label="Tolerancia de precio sobre lo estimado (%)"><input type="number" min="0" step="any" className="input" value={v.price_tolerance_pct ?? 10} onChange={(e) => setV({ ...v, price_tolerance_pct: e.target.value })} /></Field>
+        </div>
+      </div>
+      <ReceptionPolicy />
+      <div>
         <h3 className="mb-1 text-sm font-semibold">Panel del aprobador en el inicio</h3>
         <div className="flex flex-wrap gap-3 text-sm">{Object.entries(WIDGETS).map(([k, label]) => (
           <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={v.dashboard.widgets.includes(k)} onChange={(e) => setV({ ...v, dashboard: { ...v.dashboard, widgets: e.target.checked ? [...v.dashboard.widgets, k] : v.dashboard.widgets.filter((w: string) => w !== k) } })} />{label}</label>
@@ -168,5 +178,24 @@ function FlowSettings() {
       <ErrorNote>{error}</ErrorNote>
       <div className="flex justify-end"><Button onClick={save}><Save size={15} />Guardar opciones</Button></div>
     </section>
+  );
+}
+
+/** Política de ingresos por compra sin orden de compra (recepción por escaneo, 1.5.0). */
+function ReceptionPolicy() {
+  const toast = useToast();
+  const q = useQuery({ queryKey: ["settings"], queryFn: () => api<any>("/settings/") });
+  const value = q.data?.reception_purchase_without_order ?? "permission";
+  const change = async (policy: string) => {
+    try { await api("/settings/", { method: "PUT", body: { reception_purchase_without_order: policy } }); q.refetch(); toast("ok", "Política de recepción guardada."); }
+    catch (e) { toast("error", (e as Error).message); }
+  };
+  return (
+    <div className="text-sm">
+      <h3 className="mb-1 font-semibold">Recepción de compras</h3>
+      <Field label="Ingreso con motivo «Compra» sin orden de compra" hint="Se aplica al confirmar la recepción; el uso queda en la auditoría.">
+        <select className="input max-w-md" value={value} onChange={(e) => change(e.target.value)}><option value="permission">Solo usuarios con permiso «Recibir compras sin orden de compra»</option><option value="allow">Permitido para todos los que reciben</option><option value="deny">No permitido: la OC es obligatoria</option></select>
+      </Field>
+    </div>
   );
 }

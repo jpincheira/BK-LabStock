@@ -1,5 +1,52 @@
 # Historial de cambios
 
+## 1.5.0 — 09-12-2026 (recepción contra órdenes de compra, inventario por escaneo y bandeja de Windows)
+
+**Nuevo**
+- **Órdenes de compra sin segunda aprobación:** la orden generada desde solicitudes aprobadas queda
+  «Emitida» de inmediato. Vuelve a «Pendiente de autorización» si excede las cantidades o el precio
+  aprobados. Las órdenes directas siguen una autorización configurable (siempre, sobre un importe o nunca).
+  Estados: Borrador, Emitida, Enviada al proveedor, Recepción parcial, Recepción completa, Cancelada.
+- **Recepción integrada con la orden:** selector de OC solo con el motivo «Compra» (búsqueda por número,
+  proveedor, fecha o producto); tabla de productos esperados que se actualiza con cada lectura;
+  discrepancias (fuera de la orden, otra marca o referencia, exceso, orden ya recibida); excepciones
+  autorizadas con justificación; recepciones parciales y en varias entregas; política configurable para
+  compras sin orden.
+- **«Notificar productos pendientes al proveedor»:** borrador editable con la tabla de pendientes,
+  contactos del proveedor, PDF adjunto opcional, historial de comunicaciones, plantilla configurable y
+  control de envíos duplicados.
+- **Cierre de solicitudes:** finalización automática al recibir la última unidad aprobada (considerando
+  todas las órdenes), cierre administrativo con registro de lo no recibido, cancelación formal de
+  pendientes y reapertura automática al anular una recepción.
+- **Inventario físico por escaneo:** alcances (general, sección, categoría, ubicación, equipo, producto o
+  lote), conteo ciego, lectura por lote sin asignación por vencimiento, hallazgos, deshacer e historial de
+  lecturas, «no contado» distinto de «cero», control de movimientos simultáneos, justificación y
+  aprobación o rechazo por ítem, exportación a Excel y PDF.
+- **Icono del sistema** independiente del logo (PNG, ICO o SVG saneado) para pestañas, accesos directos,
+  PWA y la bandeja.
+- **Tema institucional azul** con variables CSS (principal, secundario, menú, acento, superficie) y botón
+  «Aplicar tema institucional».
+- **BK-LabStock Manager — Server Tray** (`BK-LabStock-Manager.exe`, opcional): estado por colores,
+  menú de operación, ventana de administración, respaldos, actualizaciones y registros; administra solo el
+  proyecto Docker de BK-LabStock.
+- Permisos nuevos: `purchasing.authorize_orders`, `purchasing.notify_suppliers`,
+  `purchasing.close_requests`, `receipts.authorize_exceptions`, `receipts.without_order`, `receipts.annul`
+  (asignados automáticamente según los permisos que cada rol ya tenía).
+
+**Cambios**
+- Color principal predeterminado: azul `#3368c6` (antes verde). Las instalaciones con un color propio lo
+  conservan.
+- `scripts/update.ps1` y `update.sh`: detectan y fijan el proyecto Docker, verifican el volumen de datos y
+  el respaldo (SHA-256), aplican las migraciones en un paso explícito y registran todo en
+  `logs/update-*.log`. Nunca usan `down --volumes`.
+- Las solicitudes en estado «Recibida» pasan a «Finalizada» al actualizar.
+
+**Cambios que requieren acción:** ninguno obligatorio. Revise la política de compras sin orden
+(Configuración → Recepción) y la autorización de órdenes directas. Guía: `docs/27_ACTUALIZACION_A_1.5.0.md`.
+
+**Compatibilidad comprobada:** pruebas automatizadas en Linux (backend, frontend y lógica de la bandeja).
+La bandeja y la actualización en Windows 11 están **pendientes de validación manual** (VAL-23 a VAL-29).
+
 ## 1.4.0 — 08-12-2026 (instalador gráfico y BK-LabStock Manager)
 
 **Nuevo**

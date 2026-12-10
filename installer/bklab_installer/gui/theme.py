@@ -1,4 +1,4 @@
-"""Apariencia coherente con BK-LabStock (color institucional #0f766e), modo claro y oscuro."""
+"""Apariencia coherente con BK-LabStock (color institucional azul #3368c6, tema 1.5.0), modo claro y oscuro."""
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, Qt
@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
-PRIMARY = "#0f766e"
+PRIMARY = "#3368c6"
 LOGO = Path(__file__).with_name("logo.svg")
 
 STATUS_COLORS = {
@@ -18,7 +18,7 @@ STATUS_COLORS = {
 LIGHT = {"bg": "#f8fafc", "panel": "#ffffff", "text": "#0f172a", "muted": "#475569", "border": "#e2e8f0",
          "side": "#f1f5f9", "accent": PRIMARY}
 DARK = {"bg": "#0b1220", "panel": "#111827", "text": "#e5e7eb", "muted": "#9ca3af", "border": "#1f2937",
-        "side": "#0f172a", "accent": "#14b8a6"}
+        "side": "#0f172a", "accent": "#5b8ee6"}
 
 _current = {"mode": "light"}
 

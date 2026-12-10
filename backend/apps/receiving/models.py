@@ -246,6 +246,13 @@ class ReceptionLine(models.Model):
     pending_identification = models.BooleanField(default=False)
     serial_authorized_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                              related_name="+", help_text="Autorizó contar un número de serie repetido.")
+    # Excepción autorizada (1.5.0): producto que no está en la orden de compra seleccionada. Se ingresa en una
+    # recepción aparte, sin asociarlo a la orden, y queda registro de quién lo autorizó y por qué.
+    exception_kind = models.CharField(max_length=20, blank=True, choices=[("not_in_order", "Producto fuera de la orden")])
+    exception_reason = models.TextField("justificación de la excepción", blank=True)
+    exception_authorized_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                                on_delete=models.PROTECT, related_name="+")
+    exception_authorized_at = models.DateTimeField(null=True, blank=True)
     state = models.CharField(max_length=20, choices=State.choices, default=State.OK)
     messages = models.JSONField(default=list, blank=True)
     group_key = models.CharField(max_length=255, blank=True, db_index=True)

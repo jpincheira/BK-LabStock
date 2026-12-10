@@ -6,6 +6,7 @@ import { api, ApiError, fmtDate, fmtDateTime, fmtQty } from "../api";
 import { useAuth } from "../auth";
 import { useOptions } from "../hooks";
 import { Button, ErrorNote, Field, Modal, PageHeader, StateBadge, useConfirm, useToast } from "../ui";
+import { NotifyPending } from "./Purchasing";
 
 const GS = "\x1d";
 const today = () => new Date().toLocaleDateString("sv-SE");
@@ -182,6 +183,11 @@ export default function Reception() {
     await act(`lines/${line.id}/adjust/`, { delta }); refocus();
   };
   const removeLine = async (line: any) => { if (!(await ask(`¿Eliminar la fila ${line.line_no} (${fmtQty(line.quantity)} unidad(es))?`))) return; await act(`lines/${line.id}/`, undefined, "DELETE"); refocus(); };
+  const authorizeException = async (line: any) => {
+    const reason = window.prompt(`${line.product_name} no forma parte de la orden ${draft.purchase_order_number}. Si corresponde ingresarlo igualmente (fuera de la orden), indique la justificación:`);
+    if (!reason?.trim()) { refocus(); return; }
+    await act(`lines/${line.id}/authorize-exception/`, { reason }); notify({ kind: "warning", text: `Excepción autorizada: ${line.product_name} se ingresará fuera de la orden.` }); refocus();
+  };
   const clearAll = async () => { if (!(await ask("¿Limpiar toda la lista de recepción? Los escaneos quedan registrados en el historial."))) return; await act("clear/"); refocus(); };
   const discard = async () => { if (!(await ask("¿Descartar este borrador? No se registrará ningún ingreso."))) return; await act("discard/"); toast("ok", "Borrador descartado."); navigate("/ingresos"); };
 
@@ -223,6 +229,7 @@ export default function Reception() {
         <div className="flex items-center justify-end gap-0.5 whitespace-nowrap">
           {l.interpretation?.ambiguous && l.candidate_index === null && <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => setModal({ kind: "resolve", line: l })}>Elegir lectura</Button>}
           {!l.product && l.source === "scan" && <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => setModal({ kind: "unknown", line: l })}>Identificar</Button>}
+          {draft.purchase?.can_authorize_exceptions && (l.messages ?? []).some((m: any) => m.code === "not_in_order") && <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => authorizeException(l)}>Autorizar excepción</Button>}
           <IconBtn label="Aumentar cantidad" onClick={() => adjust(l, 1)}><Plus size={15} /></IconBtn>
           <IconBtn label="Disminuir cantidad" onClick={() => adjust(l, -1)}><Minus size={15} /></IconBtn>
           <IconBtn label="Editar" onClick={() => setModal({ kind: "edit", line: l })}><Pencil size={15} /></IconBtn>
@@ -248,6 +255,12 @@ export default function Reception() {
       {draft.status === "discarded" && <ErrorNote>Este borrador fue descartado. No se registró ningún ingreso.</ErrorNote>}
 
       <Header draft={draft} editable={open} onSaved={setDraft} />
+      <ExpectedTable draft={draft} onNotify={can("purchasing.notify_suppliers") ? () => setModal({ kind: "notify" }) : undefined} />
+      {open && draft.purchase?.is_purchase_reason && !draft.purchase_order && (
+        <p className={`mt-2 rounded px-3 py-2 text-sm ${draft.purchase.can_without_order ? "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200" : "bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200"}`}>
+          {draft.purchase.can_without_order ? "Compra sin orden de compra: quedará registrada como tal en la auditoría." : "Para confirmar un ingreso por compra debe seleccionar la orden de compra (política de la institución)."}
+        </p>
+      )}
 
       <section className="mt-4">
         <h2 className="mb-2 text-sm font-semibold">Productos recibidos</h2>
@@ -331,6 +344,7 @@ export default function Reception() {
         </div>
       </section>
 
+      {modal?.kind === "notify" && <NotifyPending order={{ id: draft.purchase_order, number: draft.purchase_order_number }} onClose={() => { setModal(null); refocus(); }} onSent={() => undefined} />}
       {modal?.kind === "edit" && <LineEditor draft={draft} line={modal.line} onClose={() => setModal(null)} onSaved={setDraft} canPrices={can("products.view_prices")} />}
       {modal?.kind === "manual" && <LineEditor draft={draft} onClose={() => setModal(null)} onSaved={setDraft} canPrices={can("products.view_prices")} />}
       {modal?.kind === "resolve" && <ResolveDialog draft={draft} line={modal.line} canRemember={can("products.manage")} onClose={() => setModal(null)} onSaved={setDraft} onManual={(l) => setModal({ kind: "edit", line: l })} />}
@@ -354,7 +368,6 @@ function Header({ draft, editable, onSaved }: { draft: any; editable: boolean; o
   const suppliers = useOptions("suppliers", { is_active: true });
   const entryReasons = useOptions("option-items", { option_list__code: "motivos_ingreso" });
   const locations = useOptions("locations", { is_active: true, section: draft.section ?? "" }, !!draft.section);
-  const orders = useQuery({ queryKey: ["purchase-orders", "receivable"], queryFn: () => api<any[]>("/purchase-orders/receivable/").catch(() => []) });
   const [v, setV] = useState<any>(draft);
   const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
   const [error, setError] = useState("");
@@ -365,12 +378,21 @@ function Header({ draft, editable, onSaved }: { draft: any; editable: boolean; o
     try { onSaved(await api(`/reception-drafts/${draft.id}/`, { method: "PATCH", body: patch })); setState("saved"); }
     catch (e) { setState("error"); setError((e as Error).message); }
   };
+  const isPurchase = (rid: number | null) => { const x = entryReasons.find((r: any) => r.id === rid); return !!x && (!!x.behavior?.purchase || x.code === "compra"); };
+  const purchase = isPurchase(v.reason ?? null) || !!draft.purchase?.is_purchase_reason && v.reason === draft.reason;
+  const changeReason = async (rid: number | null) => {
+    if (draft.purchase_order && !isPurchase(rid)) {
+      const n = draft.lines?.length ?? 0;
+      if (!window.confirm(`El motivo seleccionado no es «Compra»: se quitará la orden de compra ${draft.purchase_order_number}${n ? ` y se volverán a validar las ${n} fila(s) ya escaneadas (no se borran)` : ""}. ¿Continuar?`)) { setV({ ...v }); return; }
+    }
+    save({ reason: rid });
+  };
   const text = (name: string) => ({ value: v[name] ?? "", disabled: !editable, onChange: (e: any) => setV({ ...v, [name]: e.target.value }), onBlur: (e: any) => e.target.value !== (draft[name] ?? "") && save({ [name]: e.target.value }) });
   const loadOrder = async () => {
-    const o = (orders.data ?? []).find((x: any) => x.id === draft.purchase_order);
-    if (!o) return;
-    for (const i of o.items.filter((i: any) => Number(i.pending_quantity) > 0)) {
-      try { onSaved((await api(`/reception-drafts/${draft.id}/lines/`, { method: "POST", body: { product: i.product, quantity: String(Number(i.pending_quantity)), unit_price: i.unit_price ?? null } })).draft); }
+    const rows = (draft.expected ?? []).filter((r: any) => r.order_item && Number(r.pending) > 0);
+    if (!rows.length || !window.confirm(`¿Agregar ${rows.length} producto(s) pendiente(s) como filas manuales? Deberá completar el lote y el vencimiento de cada una.`)) return;
+    for (const r of rows) {
+      try { onSaved((await api(`/reception-drafts/${draft.id}/lines/`, { method: "POST", body: { product: r.product, quantity: String(Number(r.pending)) } })).draft); }
       catch (e) { setError((e as Error).message); }
     }
   };
@@ -398,17 +420,13 @@ function Header({ draft, editable, onSaved }: { draft: any; editable: boolean; o
             </select>
           </Field>
           <Field label="Motivo de ingreso">
-            <select className="input" name="reason" disabled={!editable} value={v.reason ?? ""} onChange={(e) => save({ reason: e.target.value ? Number(e.target.value) : null })}>
+            <select className="input" name="reason" disabled={!editable} value={v.reason ?? ""} onChange={(e) => changeReason(e.target.value ? Number(e.target.value) : null)}>
               <option value="">— Sin indicar —</option>{entryReasons.filter((x: any) => x.is_active || x.id === v.reason).map((x: any) => <option key={x.id} value={x.id}>{x.label}</option>)}
             </select>
           </Field>
-          <Field label="Orden de compra">
-            <div className="flex gap-2">
-              <select className="input" name="purchase_order" disabled={!editable} value={v.purchase_order ?? ""} onChange={(e) => save({ purchase_order: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">— Sin orden —</option>{(orders.data ?? []).map((o: any) => <option key={o.id} value={o.id}>{o.number} · {o.supplier_name}</option>)}
-              </select>
-              {editable && draft.purchase_order && <Button variant="secondary" className="whitespace-nowrap" onClick={loadOrder} title="Agrega como filas manuales los productos pendientes de la orden">Cargar pendientes</Button>}
-            </div>
+          <Field label="Orden de compra" hint={!purchase ? "Disponible solo con el motivo «Compra»." : draft.purchase_order ? undefined : draft.purchase?.can_without_order ? "Puede registrar la compra sin orden." : "Seleccione la orden de compra que se recibe."}>
+            <OrderPicker draft={draft} disabled={!editable || !purchase} onPick={(po) => save({ purchase_order: po })} />
+            {editable && draft.purchase_order && <button type="button" className="mt-1 text-xs text-primary underline" onClick={loadOrder} title="Agrega como filas manuales los productos pendientes de la orden (sin lote: debe completarlo)">Agregar pendientes como filas manuales</button>}
           </Field>
           <Field label="N.º de factura o guía"><input className="input" name="document_number" {...text("document_number")} /></Field>
           <Field label="Fecha de recepción" required><input type="date" className="input" disabled={!editable} value={v.received_at ?? today()} onChange={(e) => save({ received_at: e.target.value })} /></Field>
@@ -738,5 +756,87 @@ function ConfirmDialog({ draft, onClose, onDone, onSaved, settings }: { draft: a
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Selector de orden de compra con búsqueda (número, proveedor, fecha o producto). Primero las parciales. */
+function OrderPicker({ draft, disabled, onPick }: { draft: any; disabled: boolean; onPick: (id: number | null) => void }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [debounced, setDebounced] = useState("");
+  useEffect(() => { const t = setTimeout(() => setDebounced(q), 250); return () => clearTimeout(t); }, [q]);
+  const list = useQuery({ queryKey: ["purchase-orders", "receivable", debounced], queryFn: () => api<any[]>(`/purchase-orders/receivable/?q=${encodeURIComponent(debounced)}`), enabled: open && !disabled });
+  if (draft.purchase_order) return (
+    <div className="flex items-center gap-2">
+      <span className="input flex items-center bg-slate-50 dark:bg-slate-800"><b className="font-mono">{draft.purchase_order_number}</b><span className="ml-2 truncate text-slate-500">{draft.supplier_name}</span></span>
+      {!disabled && <Button variant="ghost" onClick={() => { if (window.confirm(`¿Quitar la orden ${draft.purchase_order_number} de esta recepción?`)) onPick(null); }}>Quitar</Button>}
+    </div>
+  );
+  return (
+    <div className="relative">
+      <input className="input" name="purchase_order_search" disabled={disabled} placeholder={disabled ? "Requiere el motivo «Compra»" : "Buscar OC por número, proveedor, fecha o producto"} value={q}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 200)} aria-label="Buscar orden de compra" />
+      {open && !disabled && (
+        <ul className="card absolute z-30 mt-1 max-h-72 w-[32rem] max-w-[90vw] overflow-auto p-1 text-sm shadow-lg" role="listbox">
+          {list.isLoading && <li className="px-2 py-1 text-slate-500">Buscando…</li>}
+          {list.data?.map((o: any) => (
+            <li key={o.id}><button type="button" className="w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" onMouseDown={(e) => e.preventDefault()} onClick={() => { onPick(o.id); setOpen(false); setQ(""); }}>
+              <div className="flex items-center gap-2"><b className="font-mono">{o.number}</b><span>{o.supplier_name}</span><span className="ml-auto"><StateBadge state={o.status === "partially_received" ? "expiring" : "pending"} label={o.status === "partially_received" ? "Recepción parcial" : "Pendiente"} /></span></div>
+              <div className="truncate text-xs text-slate-500">{fmtDate(o.issued_at ?? o.created_at)} · {o.items.filter((i: any) => Number(i.pending_quantity) > 0).map((i: any) => `${i.product_name} (${fmtQty(i.pending_quantity)})`).join(", ")}</div>
+            </button></li>
+          ))}
+          {list.data && !list.data.length && <li className="px-2 py-1 text-slate-500">No hay órdenes pendientes de recepción que coincidan.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const EXPECTED_STATE: Record<string, [string, string]> = {
+  pending: ["inactive", "Pendiente"], partial: ["expiring", "Parcial"], complete: ["available", "Completo"],
+  over: ["expired", "Excede lo solicitado"], discrepancy: ["warning", "Con discrepancia"], not_in_order: ["expired", "No está en la OC"],
+};
+
+/** Productos esperados de la OC, actualizados con cada escaneo (lo recibido antes + lo de esta sesión). */
+export function ExpectedTable({ draft, onNotify }: { draft: any; onNotify?: () => void }) {
+  const rows: any[] = draft.expected ?? [];
+  if (!draft.purchase_order || !rows.length) return null;
+  const ordered = rows.reduce((a, r) => a + Number(r.ordered ?? 0) - Number(r.cancelled ?? 0), 0);
+  const total = rows.filter((r) => r.order_item).reduce((a, r) => a + Math.min(Number(r.total), Number(r.ordered) - Number(r.cancelled ?? 0)), 0);
+  const pct = ordered ? Math.round((total / ordered) * 100) : 0;
+  const pending = rows.some((r) => r.order_item && Number(r.pending) > 0);
+  return (
+    <section className="card mt-4 p-4" data-testid="expected-table">
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <h2 className="text-sm font-semibold">Productos esperados · OC {draft.purchase_order_number}</h2>
+        <div className="h-2 w-40 rounded bg-slate-200 dark:bg-slate-800" aria-label={`Avance ${pct} %`}><div className={`h-2 rounded ${pct >= 100 ? "bg-green-600" : "bg-primary"}`} style={{ width: `${Math.min(pct, 100)}%` }} /></div>
+        <span className="text-xs text-slate-500">{pct} % recibido (incluida esta sesión)</span>
+        <span className="flex-1" />
+        {onNotify && pending && <Button variant="secondary" onClick={onNotify}>Notificar productos pendientes al proveedor</Button>}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-sm">
+          <thead><tr>{["Código", "Producto", "Marca", "Referencia", "Solicitado", "Recibido antes", "Esta sesión", "Total", "Pendiente", "Estado"].map((h, i) => <th key={h} className={`th ${i >= 4 && i <= 8 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {rows.map((r, i) => {
+              const st = EXPECTED_STATE[r.state] ?? ["inactive", r.state_label];
+              const tone = r.state === "complete" ? "bg-green-50/70 dark:bg-green-950/30" : r.state === "partial" ? "bg-amber-50/60 dark:bg-amber-950/20" : ["over", "not_in_order", "discrepancy"].includes(r.state) ? "bg-red-50/70 dark:bg-red-950/30" : "";
+              return (
+                <tr key={r.order_item ?? `x${i}`} className={tone}>
+                  <td className="td font-mono text-xs">{r.internal_code}</td>
+                  <td className="td">{r.name}</td><td className="td">{r.brand || "—"}</td><td className="td">{r.reference || "—"}</td>
+                  <td className="td text-right tabular-nums">{r.order_item ? fmtQty(r.ordered) : "—"}{Number(r.cancelled) > 0 && <span className="block text-xs text-slate-500">cancelado {fmtQty(r.cancelled)}</span>}</td>
+                  <td className="td text-right tabular-nums">{r.order_item ? fmtQty(r.previously_received) : "—"}</td>
+                  <td className="td text-right font-semibold tabular-nums">{fmtQty(r.current)}</td>
+                  <td className="td text-right tabular-nums">{fmtQty(r.total)}</td>
+                  <td className="td text-right tabular-nums">{r.order_item ? fmtQty(r.pending) : "—"}</td>
+                  <td className="td"><StateBadge state={st[0]} label={r.state_label || st[1]} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

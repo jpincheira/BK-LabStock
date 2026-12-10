@@ -46,7 +46,7 @@ jobs:
       - name: Pruebas unitarias del motor
         run: |
           pip install -r installer/requirements-dev.txt
-          python -m pytest -q installer/tests/test_engine_unit.py
+          python -m pytest -q installer/tests/test_engine_unit.py installer/tests/test_tray_core.py
 
   linux:
     name: Linux (paquetes + pruebas reales en Ubuntu 24.04)
@@ -127,6 +127,8 @@ jobs:
           "VERSION=$v" | Out-File -Append $env:GITHUB_ENV
           python tools/build_payload.py --out dist/payload
           pyinstaller --noconfirm --distpath dist --workpath build packaging/bk-labstock-manager.spec
+          pyinstaller --noconfirm --distpath dist --workpath build packaging/bk-labstock-tray.spec
+          if (-not (Test-Path dist/tray/BK-LabStock-Manager.exe)) { Write-Error "No se generó la aplicación de bandeja"; exit 1 }
       - name: Firmar ejecutables (si hay certificado)
         if: env.WINDOWS_CERT_PFX != ''
         shell: pwsh
@@ -134,7 +136,8 @@ jobs:
           [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\cert.pfx", [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
           $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1).FullName
           & $signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 `
-            installer\dist\manager\bk-labstock-manager.exe installer\dist\manager\bk-labstock-engine.exe
+            installer\dist\manager\bk-labstock-manager.exe installer\dist\manager\bk-labstock-engine.exe `
+            installer\dist\tray\BK-LabStock-Manager.exe
       - name: Compilar Setup.exe (Inno Setup 6)
         shell: pwsh
         working-directory: installer/packaging/windows
@@ -157,6 +160,7 @@ jobs:
           Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:RUNNER_TEMP\setup.log" -Wait
           if (-not (Test-Path "C:\BKLab\BK-LabStock\manager\bk-labstock-engine.exe")) { Get-Content "$env:RUNNER_TEMP\setup.log"; exit 1 }
           if (-not (Test-Path "C:\BKLab\BK-LabStock\payload\docker-compose.yml")) { exit 1 }
+          if (-not (Test-Path "C:\BKLab\BK-LabStock\tray\BK-LabStock-Manager.exe")) { Write-Error "Falta la aplicación de bandeja"; exit 1 }
           & "C:\BKLab\BK-LabStock\manager\bk-labstock-engine.exe" --json detect | Tee-Object "$env:RUNNER_TEMP\detect.json"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $p = Start-Process "C:\BKLab\BK-LabStock\manager\bk-labstock-manager.exe" -PassThru

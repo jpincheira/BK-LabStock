@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import branding, views
 
 router = DefaultRouter()
 router.register("custom-fields", views.FieldDefinitionViewSet, basename="custom-field")
@@ -17,6 +17,8 @@ router.register("config-versions", views.ConfigVersionViewSet, basename="config-
 
 urlpatterns = [
     path("personalization/", views.PersonalizationView.as_view()),
+    path("branding/icon/", branding.IconView.as_view()),
+    path("branding/manifest.webmanifest", branding.ManifestView.as_view()),
     path("ui-preferences/<str:key>/", views.UserPreferenceView.as_view()),
     path("config/export/", views.ConfigExportView.as_view()),
     path("config/import/", views.ConfigImportView.as_view()),

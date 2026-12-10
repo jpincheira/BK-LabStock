@@ -157,8 +157,18 @@ algunos roles. Un tablero puede marcarse como predeterminado.
   columnas y etiquetas de los formularios, respetando mayúscula inicial y plurales simples.
 - **Menú:** activar o desactivar módulos, renombrarlos, cambiar su orden y limitar qué roles los ven
   (además de los permisos). Configuración, Personalización y Ayuda no pueden desactivarse.
-- **Apariencia:** logotipo e ícono del navegador (imágenes de hasta 300 KB), color secundario,
-  densidad de tablas y formularios, tamaño de letra, modo oscuro por defecto y recorridos guiados.
+- **Apariencia:** logotipo (hasta 300 KB), color secundario, densidad de tablas y formularios, tamaño de
+  letra, modo oscuro por defecto y recorridos guiados.
+- **Icono del sistema (1.5.0):** Administración → Apariencia → *Icono del sistema*. PNG, ICO o SVG (el SVG
+  se sanea: sin scripts, eventos ni enlaces externos), de 16 a 1024 px, aproximadamente cuadrado y de
+  hasta 512 KB; se admite fondo transparente. Vista previa a 16, 32 y 64 px y en una pestaña simulada
+  antes de guardar. Se usa en las pestañas del navegador, accesos directos, la aplicación instalable (PWA)
+  y la bandeja de Windows. Es independiente del logotipo. *Restaurar predeterminado* vuelve al icono azul.
+- **Tema institucional (1.5.0):** colores centralizados en variables (principal, secundario, menú lateral,
+  acento y superficie). *Aplicar tema institucional* fija la paleta azul de Laboratorio Barnafi Krause;
+  cada color puede ajustarse después. El menú lateral puede ser institucional (azul oscuro) o claro. Los
+  colores de estado (verde éxito, ámbar advertencia, rojo error) no cambian. Al actualizar se conservan
+  los colores elegidos por la institución.
 - **Ajustes por sección:** ventana anti-duplicados, descuento automático al leer, anticipación de
   vencimiento y estrategia de rotación propios de cada sección; vacío = valor institucional.
 

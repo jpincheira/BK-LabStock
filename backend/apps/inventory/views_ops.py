@@ -5,7 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.catalog.models import Category
+from apps.catalog.models import Category, Product
 from apps.core import pdf
 from apps.core.audit import audit
 from apps.core.exceptions import BusinessError
@@ -13,7 +13,7 @@ from apps.core.models import Notification, OptionItem, Section
 
 from . import labels, ops
 from .alerts import generate_alerts
-from .models import (Location, Lot, OpenedReagent, QualityEvaluation, StockBalance, OpenedReagentUsage, PhysicalInventory, PhysicalInventoryItem,
+from .models import (CountScan, Location, Lot, OpenedReagent, QualityEvaluation, StockBalance, OpenedReagentUsage, PhysicalInventory, PhysicalInventoryItem,
                      Transfer, TransferItem)
 from .views import scoped
 from django.db.models import Q
@@ -135,40 +135,83 @@ class TransferViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
 class InventoryItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
     product_code = serializers.CharField(source="product.internal_code", read_only=True)
-    lot_number = serializers.CharField(source="lot.lot_number", read_only=True)
-    lot_code = serializers.CharField(source="lot.internal_code", read_only=True)
+    lot_number = serializers.CharField(source="lot_label", read_only=True)
+    lot_code = serializers.CharField(source="lot.internal_code", read_only=True, default=None)
+    expiry_date = serializers.SerializerMethodField()
     location_code = serializers.CharField(source="location.code", read_only=True)
     difference = serializers.DecimalField(max_digits=14, decimal_places=3, read_only=True)
     final_quantity = serializers.DecimalField(max_digits=14, decimal_places=3, read_only=True)
+    counted_by_name = serializers.CharField(source="counted_by.username", read_only=True, default=None)
+    status = serializers.SerializerMethodField()
+    status_label = serializers.SerializerMethodField()
+    scan_count = serializers.SerializerMethodField()
 
     class Meta:
         model = PhysicalInventoryItem
-        fields = ["id", "product", "product_name", "product_code", "lot", "lot_number", "lot_code", "location",
-                  "location_code", "expected_quantity", "counted_quantity", "recount_quantity", "final_quantity",
-                  "difference", "justification"]
+        fields = ["id", "product", "product_name", "product_code", "lot", "lot_number", "lot_code", "expiry_date",
+                  "location", "location_code", "expected_quantity", "counted_quantity", "recount_quantity",
+                  "final_quantity", "difference", "justification", "notes", "is_unexpected", "counted_at",
+                  "counted_by_name", "theoretical_at_count", "adjustment_quantity", "decision", "decision_notes",
+                  "status", "status_label", "scan_count"]
+
+    def get_expiry_date(self, obj):
+        return obj.lot.expiry_date if obj.lot_id else obj.new_expiry_date
+
+    def get_status(self, obj):
+        return ops.item_status(obj)[0]
+
+    def get_status_label(self, obj):
+        return ops.item_status(obj)[1]
+
+    def get_scan_count(self, obj):
+        return sum(1 for s in obj.scans.all() if s.status == "counted")
+
+
+class CountScanSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source="user.username", read_only=True)
+    product_name = serializers.CharField(source="product.name", read_only=True, default=None)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    location_code = serializers.CharField(source="item.location.code", read_only=True, default=None)
+    lot = serializers.CharField(source="item.lot_label", read_only=True, default=None)
+
+    class Meta:
+        model = CountScan
+        fields = ["id", "seq", "item", "raw_code", "product", "product_name", "lot", "lot_number", "expiry_date",
+                  "serial_number", "location_code", "quantity", "status", "status_label", "message", "username",
+                  "scanned_at"]
 
 
 class InventorySerializer(CustomFieldsMixin, serializers.ModelSerializer):
     custom_entity = "inventory"
     status_label = serializers.CharField(source="get_status_display", read_only=True)
-    section_name = serializers.CharField(source="section.name", read_only=True)
+    scope_label = serializers.CharField(source="get_scope_display", read_only=True)
+    section_name = serializers.CharField(source="section.name", read_only=True, default="Todas las secciones")
     location_code = serializers.CharField(source="location.code", read_only=True, default=None)
     category_name = serializers.CharField(source="category.name", read_only=True, default=None)
+    product_name = serializers.CharField(source="product.name", read_only=True, default=None)
+    lot_number = serializers.CharField(source="lot.lot_number", read_only=True, default=None)
+    equipment_name = serializers.CharField(source="equipment.label", read_only=True, default=None)
     created_by_name = serializers.CharField(source="created_by.username", read_only=True)
     approved_by_name = serializers.CharField(source="approved_by.username", read_only=True, default=None)
     item_count = serializers.IntegerField(source="items.count", read_only=True)
 
     class Meta:
         model = PhysicalInventory
-        fields = ["custom", "id", "number", "section", "section_name", "location", "location_code", "category",
-                  "category_name", "blind", "status", "status_label", "notes", "created_by_name", "approved_by_name",
-                  "created_at", "submitted_at", "closed_at", "item_count"]
+        fields = ["custom", "id", "number", "scope", "scope_label", "section", "section_name", "location",
+                  "location_code", "category", "category_name", "product", "product_name", "lot", "lot_number",
+                  "equipment", "equipment_name", "blind", "status", "status_label", "notes", "created_by_name",
+                  "approved_by_name", "created_at", "submitted_at", "closed_at", "item_count"]
 
 
 class InventoryInput(serializers.Serializer):
-    section = serializers.PrimaryKeyRelatedField(queryset=Section.objects.filter(is_active=True))
+    scope = serializers.ChoiceField(choices=PhysicalInventory.Scope.choices, required=False)
+    section = serializers.PrimaryKeyRelatedField(queryset=Section.objects.filter(is_active=True), required=False,
+                                                 allow_null=True)
     location = serializers.PrimaryKeyRelatedField(queryset=Location.objects.all(), required=False, allow_null=True)
     category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all(), required=False, allow_null=True)
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all(), required=False, allow_null=True)
+    lot = serializers.PrimaryKeyRelatedField(queryset=Lot.objects.all(), required=False, allow_null=True)
+    equipment = serializers.PrimaryKeyRelatedField(queryset=OptionItem.objects.all(), required=False, allow_null=True)
     blind = serializers.BooleanField(required=False, default=True)
     notes = serializers.CharField(required=False, allow_blank=True, default="")
 
@@ -177,25 +220,42 @@ class PhysicalInventoryViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelVi
     serializer_class = InventorySerializer
     perm_map = {"list": "counts.view", "retrieve": "counts.view", "create": "counts.count", "count": "counts.count",
                 "add_item": "counts.count", "submit": "counts.count", "cancel": "counts.count",
+                "scan": "counts.count", "undo": "counts.count", "delete_scan": "counts.count",
+                "delete_item": "counts.count", "scans": "counts.view", "summary": "counts.view",
+                "export": "counts.view", "notes": "counts.count",
                 "reopen": "counts.approve", "approve": "counts.approve"}
-    filterset_fields = ["status", "section"]
+    filterset_fields = ["status", "section", "scope"]
 
     def get_queryset(self):
-        return scoped(PhysicalInventory.objects.select_related("section", "location", "category", "created_by",
-                                                               "approved_by"), self.request.user)
+        qs = PhysicalInventory.objects.select_related("section", "location", "category", "product", "lot",
+                                                      "equipment", "created_by", "approved_by")
+        ids = self.request.user.section_ids()
+        return qs if ids is None else qs.filter(section_id__in=ids)
 
-    def _detail(self, inventory, status=200):
+    def _hide(self, inventory):
+        # Conteo ciego: mientras se cuenta, el stock teórico solo lo ve quien puede aprobar.
+        return (inventory.blind and inventory.status == PhysicalInventory.Status.IN_PROGRESS
+                and not self.request.user.has_code("counts.approve"))
+
+    def _detail(self, inventory, status=200, extra=None):
         inventory = self.get_queryset().get(pk=inventory.pk)
         data = self.get_serializer(inventory).data
-        items = InventoryItemSerializer(inventory.items.select_related("product", "lot", "location"), many=True).data
-        # Conteo ciego: mientras se cuenta, el stock teórico solo lo ve quien puede aprobar.
-        hide = (inventory.blind and inventory.status == PhysicalInventory.Status.IN_PROGRESS
-                and not self.request.user.has_code("counts.approve"))
+        items = InventoryItemSerializer(inventory.items.select_related("product", "lot", "location", "counted_by")
+                                        .prefetch_related("scans"), many=True).data
+        hide = self._hide(inventory)
         if hide:
             for item in items:
-                item.pop("expected_quantity")
-                item.pop("difference")
-        data["items"], data["expected_hidden"] = items, hide
+                for k in ("expected_quantity", "difference", "status", "status_label", "theoretical_at_count"):
+                    item.pop(k, None)
+                if item["final_quantity"] is None:
+                    item["status"], item["status_label"] = "not_counted", "No contado"
+                else:
+                    item["status"], item["status_label"] = "counted", "Contado"
+        counted = sum(1 for i in items if i["final_quantity"] is not None)
+        data.update(items=items, expected_hidden=hide,
+                    progress={"total": len(items), "counted": counted, "pending": len(items) - counted})
+        if extra:
+            data.update(extra)
         return Response(data, status=status)
 
     def retrieve(self, request, *args, **kwargs):
@@ -205,7 +265,8 @@ class PhysicalInventoryViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelVi
         ser = InventoryInput(data=request.data)
         ser.is_valid(raise_exception=True)
         inv = ops.start_inventory(user=request.user, **ser.validated_data)
-        audit("inventory_started", request=request, obj=inv, entity="physicalinventory")
+        audit("inventory_started", request=request, obj=inv, entity="physicalinventory",
+              changes={"alcance": inv.get_scope_display()})
         return self._detail(inv, 201)
 
     @action(detail=True, methods=["post"])
@@ -217,22 +278,119 @@ class PhysicalInventoryViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelVi
         d = request.data
         blank = lambda k: None if d.get(k) in (None, "") else d.get(k)  # noqa: E731
         ops.record_count(item=item, user=request.user, quantity=blank("quantity"), recount=blank("recount"),
-                         justification=d.get("justification"))
-        return self._detail(inv)
-
-    @action(detail=True, methods=["post"], url_path="add-item")
-    def add_item(self, request, pk=None):
-        lot = Lot.objects.filter(pk=request.data.get("lot")).select_related("product").first()
-        location = Location.objects.filter(pk=request.data.get("location")).first()
-        if lot is None or location is None:
-            raise BusinessError("Indique un lote y una ubicación válidos.")
-        inv = self.get_object()
-        ops.add_inventory_item(inventory=inv, user=request.user, lot=lot, location=location)
+                         justification=d.get("justification"), notes=d.get("notes"))
+        if blank("quantity") is not None or blank("recount") is not None:
+            audit("inventory_count_corrected", request=request, obj=inv, entity="physicalinventory",
+                  changes={"item": f"{item.product.name} · {item.lot_label} · {item.location.code}",
+                           "cantidad": d.get("quantity"), "reconteo": d.get("recount")})
         return self._detail(inv)
 
     @action(detail=True, methods=["post"])
+    def scan(self, request, pk=None):
+        d = request.data
+        res = ops.scan_count(inventory=self.get_object(), user=request.user, code=str(d.get("code") or ""),
+                             client_id=str(d.get("client_id") or ""), item_id=d.get("item") or None,
+                             product_id=d.get("product") or None, location_id=d.get("location") or None)
+        inv = res.pop("inventory")
+        item, scan = res.pop("item"), res.pop("scan")
+        res["item"] = item.pk if item else None
+        res["scan"] = CountScanSerializer(scan).data if scan else None
+        if self._hide(inv):
+            for c in res.get("choices", []):
+                c.pop("expected", None)
+        return self._detail(inv, extra={"scan_result": res})
+
+    @action(detail=True, methods=["post"])
+    def undo(self, request, pk=None):
+        inv = self.get_object()
+        sc, _ = ops.undo_last_scan(inventory=inv, user=request.user)
+        return self._detail(inv, extra={"message": f"Se deshizo la lectura #{sc.seq}."})
+
+    @action(detail=True, methods=["post"], url_path=r"scans/(?P<scan_id>\d+)/delete")
+    def delete_scan(self, request, pk=None, scan_id=None):
+        inv = self.get_object()
+        sc, _ = ops.delete_scan(inventory=inv, user=request.user, scan_id=scan_id)
+        audit("inventory_scan_deleted", request=request, obj=inv, entity="physicalinventory",
+              changes={"lectura": sc.seq, "codigo": sc.raw_code})
+        return self._detail(inv)
+
+    @action(detail=True, methods=["post"], url_path=r"items/(?P<item_id>\d+)/delete")
+    def delete_item(self, request, pk=None, item_id=None):
+        inv = self.get_object()
+        ops.delete_item(inventory=inv, user=request.user, item_id=item_id)
+        return self._detail(inv)
+
+    @action(detail=True, methods=["get"])
+    def scans(self, request, pk=None):
+        inv = self.get_object()
+        qs = inv.scans.select_related("user", "product", "item__location", "item__lot").order_by("-seq")[:500]
+        return Response(CountScanSerializer(qs, many=True).data)
+
+    @action(detail=True, methods=["post"], url_path="add-item")
+    def add_item(self, request, pk=None):
+        d = request.data
+        lot = Lot.objects.filter(pk=d.get("lot")).select_related("product").first() if d.get("lot") else None
+        product = Product.objects.filter(pk=d.get("product")).first() if d.get("product") else None
+        location = Location.objects.filter(pk=d.get("location")).first()
+        if location is None or (lot is None and product is None):
+            raise BusinessError("Indique el producto o lote y una ubicación válida.")
+        inv = self.get_object()
+        item = ops.add_inventory_item(inventory=inv, user=request.user, lot=lot, location=location, product=product,
+                                      lot_number=d.get("lot_number") or "", expiry_date=d.get("expiry_date") or None,
+                                      notes=d.get("notes") or "")
+        if d.get("quantity") not in (None, ""):
+            ops.record_count(item=item, user=request.user, quantity=d.get("quantity"))
+        audit("inventory_unexpected_item", request=request, obj=inv, entity="physicalinventory",
+              changes={"item": f"{item.product.name} · {item.lot_label} · {location.code}"})
+        return self._detail(inv)
+
+    @action(detail=True, methods=["post"])
+    def notes(self, request, pk=None):
+        inv = self.get_object()
+        if inv.status != PhysicalInventory.Status.IN_PROGRESS:
+            raise BusinessError("El inventario ya no está en curso.")
+        inv.notes = str(request.data.get("notes") or "")
+        inv.save(update_fields=["notes"])
+        return self._detail(inv)
+
+    @action(detail=True, methods=["get"])
+    def summary(self, request, pk=None):
+        inv = self.get_object()
+        if self._hide(inv):
+            raise BusinessError("Conteo ciego: el resumen con diferencias se habilita al finalizar el conteo.")
+        rows = ops.summary(inv)
+        tally = {}
+        for r in rows:
+            tally[r["status"]] = tally.get(r["status"], 0) + 1
+        return Response({"rows": rows, "tally": tally,
+                         "concurrent": sum(1 for r in rows if r["moved_during_count"])})
+
+    @action(detail=True, methods=["get"])
+    def export(self, request, pk=None):
+        from apps.reports import export as rexport
+
+        inv = self.get_object()
+        head, rows = ops.export_rows(inv, show_expected=not self._hide(inv))
+        meta = [("Inventario", inv.number), ("Alcance", inv.get_scope_display()),
+                ("Sección", inv.section.name if inv.section_id else "Todas"), ("Estado", inv.get_status_display()),
+                ("Creado por", inv.created_by.username), ("Fecha", timezone.localtime(inv.created_at).strftime("%d-%m-%Y %H:%M"))]
+        title = f"Inventario físico {inv.number}"
+        if request.query_params.get("format_type", request.query_params.get("type")) == "pdf":
+            data, ctype, ext = rexport.to_pdf(title, head, rows, meta, user=request.user, signatures=True), \
+                "application/pdf", "pdf"
+        else:
+            data, ctype, ext = rexport.to_xlsx(title, head, rows, meta), \
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"
+        resp = HttpResponse(data, content_type=ctype)
+        resp["Content-Disposition"] = f'attachment; filename="{inv.number}.{ext}"'
+        return resp
+
+    @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
-        return self._detail(ops.submit_inventory(inventory=self.get_object(), user=request.user))
+        inv = ops.submit_inventory(inventory=self.get_object(), user=request.user,
+                                   uncounted=request.data.get("uncounted") or "error")
+        audit("inventory_submitted", request=request, obj=inv, entity="physicalinventory")
+        return self._detail(inv)
 
     @action(detail=True, methods=["post"])
     def reopen(self, request, pk=None):
@@ -246,7 +404,8 @@ class PhysicalInventoryViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelVi
 
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
-        inv, adjusted = ops.approve_inventory(inventory=self.get_object(), user=request.user)
+        inv, adjusted = ops.approve_inventory(inventory=self.get_object(), user=request.user,
+                                              decisions=request.data.get("decisions") or None)
         audit("inventory_approved", request=request, obj=inv, entity="physicalinventory",
               detail=f"{adjusted} ajuste(s) generado(s)")
         return self._detail(inv)

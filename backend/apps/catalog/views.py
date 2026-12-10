@@ -15,6 +15,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.views import NoDeleteModelViewSet, crud_perms
 
 from .models import (Brand, CatalogMigrationRecord, Category, ExchangeRate, Product, Supplier, SupplierBrand,
+                     SupplierContact,
                      UnitOfMeasure)
 from .serializers import (BrandSerializer, CatalogMigrationRecordSerializer, CategorySerializer, ProductSerializer,
                           SupplierSerializer, UnitSerializer)
@@ -101,6 +102,22 @@ class SupplierViewSet(NoDeleteModelViewSet):
             audit("update", request=request, obj=supplier, changes={"brands": ["", f"+ {brand.name}"]},
                   detail=f"Marca {brand.name} asociada al proveedor.")
         return Response({"ok": True, "created": created})
+
+
+class SupplierContactSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SupplierContact
+        fields = ["id", "supplier", "name", "role", "email", "phone", "receives_orders", "is_active", "notes"]
+
+
+class SupplierContactViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
+    """Contactos de proveedores (1.5.0). Se desactivan en lugar de eliminarse si ya se usaron."""
+
+    serializer_class = SupplierContactSerializer
+    perm_map = {"list": "suppliers.view", "retrieve": "suppliers.view", "create": "suppliers.manage",
+                "update": "suppliers.manage", "partial_update": "suppliers.manage", "destroy": "suppliers.manage"}
+    filterset_fields = ["supplier", "is_active"]
+    queryset = SupplierContact.objects.select_related("supplier")
 
 
 class ProductFilter(django_filters.FilterSet):

@@ -36,6 +36,68 @@ function Assert-Docker {
   if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Fail "Docker no está instalado. Instale Docker Desktop (vea docs\02_INSTALACION_WINDOWS.md)." }
   if (-not (Invoke-Docker @("compose", "version") -Quiet)) { Fail "falta Docker Compose v2 (viene incluido en Docker Desktop)." }
   if (-not (Invoke-Docker @("info") -Quiet)) { Fail "Docker Desktop no está en ejecución. Ábralo, espere a que indique 'Engine running' y reintente." }
+  Use-ComposeProject | Out-Null
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Proyecto de Docker Compose (1.5.0). Todos los comandos «docker compose» de estos scripts actúan SOLO sobre el
+# proyecto de esta carpeta. Se detecta el nombre que ya usa la instalación para no crear una segunda instancia ni
+# una base de datos nueva, y nunca se tocan contenedores, volúmenes o redes de otras aplicaciones (p. ej. InvenTree).
+function ConvertTo-ProjectName([string]$name) {
+  $n = ($name.ToLower() -replace "[^a-z0-9_-]", "")
+  return $n.TrimStart("_", "-")
+}
+
+function Find-ComposeProject {
+  # 1) Variable de entorno o .env  2) contenedores existentes creados desde ESTA carpeta  3) nombre de la carpeta
+  if ($env:COMPOSE_PROJECT_NAME) { return @{ Name = $env:COMPOSE_PROJECT_NAME; Source = "variable de entorno" } }
+  $fromEnv = Get-EnvValue "COMPOSE_PROJECT_NAME"
+  if ($fromEnv) { return @{ Name = $fromEnv.Trim(); Source = ".env" } }
+  $rootNorm = [System.IO.Path]::GetFullPath($Root).TrimEnd("\").ToLower()
+  $rows = & docker ps -a --filter "label=com.docker.compose.service=backend" --format '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.project.working_dir"}}' 2>$null
+  foreach ($r in $rows) {
+    $parts = "$r" -split "\|", 2
+    if ($parts.Count -eq 2 -and $parts[1]) {
+      try { $wd = [System.IO.Path]::GetFullPath($parts[1]).TrimEnd("\").ToLower() } catch { $wd = $parts[1].ToLower() }
+      if ($wd -eq $rootNorm) { return @{ Name = $parts[0]; Source = "contenedores existentes de esta carpeta" } }
+    }
+  }
+  return @{ Name = (ConvertTo-ProjectName (Split-Path -Leaf $Root)); Source = "nombre de la carpeta" }
+}
+
+function Use-ComposeProject {
+  if ($script:ComposeProject) { return $script:ComposeProject }
+  $p = Find-ComposeProject
+  if (-not $p.Name) { Fail "no fue posible determinar el nombre del proyecto Docker de LabStock." }
+  $env:COMPOSE_PROJECT_NAME = $p.Name
+  $script:ComposeProject = $p.Name
+  Write-Log "Proyecto Docker Compose: $($p.Name) (origen: $($p.Source))"
+  # Si otra carpeta ya usa este nombre de proyecto, se detiene: actuar mezclaría dos instalaciones.
+  $rootNorm = [System.IO.Path]::GetFullPath($Root).TrimEnd("\").ToLower()
+  $dirs = & docker ps -a --filter "label=com.docker.compose.project=$($p.Name)" --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>$null | Sort-Object -Unique
+  foreach ($d in $dirs) {
+    if (-not $d) { continue }
+    try { $dn = [System.IO.Path]::GetFullPath($d).TrimEnd("\").ToLower() } catch { $dn = "$d".ToLower() }
+    if ($dn -ne $rootNorm) { Fail "el proyecto Docker '$($p.Name)' pertenece a otra carpeta ($d). Defina COMPOSE_PROJECT_NAME en .env con el nombre correcto." }
+  }
+  return $p.Name
+}
+
+# Fija el nombre detectado en .env (solo agrega la línea si no existe; no cambia el comportamiento actual).
+function Set-ComposeProjectPin {
+  $name = Use-ComposeProject
+  $envFile = Join-Path $Root ".env"
+  if ((Test-Path $envFile) -and -not (Get-EnvValue "COMPOSE_PROJECT_NAME")) {
+    Add-Content -Path $envFile -Value "`r`n# Proyecto Docker de esta instalación (detectado por los scripts 1.5.0; no lo cambie)`r`nCOMPOSE_PROJECT_NAME=$name" -Encoding UTF8
+    Write-Log "COMPOSE_PROJECT_NAME=$name fijado en .env"
+  }
+  return $name
+}
+
+function Test-DataVolume {
+  $name = Use-ComposeProject
+  & docker volume inspect "$($name)_db_data" *> $null
+  return ($LASTEXITCODE -eq 0)
 }
 
 function Assert-EnvFile {

@@ -123,9 +123,11 @@ def test_request_to_order_to_partial_and_full_receipt(world, supplier):
         receive(1, "X")
     with pytest.raises(services.Forbidden):  # el operador no aprueba órdenes
         purchasing.transition_order(order=order, user=w.operator, action="approve")
-    for action in ("submit", "approve", "mark_sent", "confirm"):
+    # 1.5.0: la orden generada desde solicitudes aprobadas se emite sin segunda aprobación
+    for action in ("issue", "mark_sent"):
         order = purchasing.transition_order(order=order, user=w.admin, action=action)
-    assert order.status == "confirmed" and order.approved_by == w.admin
+    assert order.status == "sent" and order.issued_by == w.admin and order.sent_by == w.admin
+    assert order.approved_by is None
     assert PurchaseRequest.objects.filter(status="ordered").count() == 2  # orden de compra emitida
     receipt, warnings = receive(4, "P1")
     order.refresh_from_db()
@@ -144,7 +146,9 @@ def test_request_to_order_to_partial_and_full_receipt(world, supplier):
     receipt, warnings = receive(3, "P2", over_receipt_justification="Bonificación del proveedor")
     order.refresh_from_db()
     assert order.status == "received" and warnings and "Exceso autorizado" in warnings[0]
-    assert set(PurchaseRequest.objects.values_list("status", flat=True)) == {"received"}  # recepción completa
+    # recepción completa: las solicitudes se finalizan automáticamente (1.5.0)
+    assert set(PurchaseRequest.objects.values_list("status", flat=True)) == {"completed"}
+    assert all(PurchaseRequest.objects.values_list("completed_automatically", flat=True))
     assert "Bonificación del proveedor" in receipt.notes
     with pytest.raises(BusinessError):  # orden cerrada
         receive(1, "P3")
@@ -184,10 +188,11 @@ def test_purchasing_api(world, supplier):
     assert r.status_code == 201 and r.data["items"][0]["quantity"] == "10.000"
     oid = r.data["id"]
     assert sup.get(f"/api/purchase-requests/{rid}/").data["purchasing"][0]["order_number"] == r.data["number"]
-    assert aud.post(f"/api/purchase-orders/{oid}/transition/", {"action": "submit"}).status_code == 403
-    assert adm.post(f"/api/purchase-orders/{oid}/transition/", {"action": "submit"}).data["status"] == "pending_approval"
-    r = sup.post(f"/api/purchase-orders/{oid}/transition/", {"action": "approve"})
-    assert r.data["status"] == "approved" and r.data["is_late"] is True
+    # 1.5.0: desde una solicitud aprobada la OC queda «Emitida» al generarla, sin segunda aprobación
+    r = adm.get(f"/api/purchase-orders/{oid}/")
+    assert r.data["status"] == "approved" and r.data["status_label"] == "Emitida" and r.data["is_late"] is True
+    assert r.data["origin"] == "request" and r.data["issued_by_name"] == "admin"
+    assert aud.post(f"/api/purchase-orders/{oid}/transition/", {"action": "mark_sent"}).status_code == 403
     assert [o["id"] for o in sup.get("/api/purchase-orders/receivable/").data] == [oid]
     body = {"section": w.sec_a.id, "purchase_order": oid, "items": [
         {"product": w.product.id, "location": w.loc_a.id, "lot_number": "PO-1", "expiry_date": str(days(50)), "quantity": "10"}]}

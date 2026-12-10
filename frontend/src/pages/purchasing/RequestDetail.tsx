@@ -97,7 +97,7 @@ export default function RequestDetail() {
         {A.has("submit") && <Button onClick={() => act("submit", {}, "Solicitud enviada a aprobación.")} disabled={busy}><Send size={15} />{r.status === "changes_requested" ? "Reenviar para aprobación" : "Enviar para aprobación"}</Button>}
         {A.has("start_management") && <Button variant="secondary" onClick={() => act("start-management", {}, "Solicitud en gestión de compras.")}><ClipboardCheck size={15} />Tomar en gestión</Button>}
         {A.has("start_management") || ["in_purchasing", "partially_approved", "approved"].includes(r.status) ? (can("purchasing.manage") && <Link to={`/solicitudes-aprobadas?orden=${r.id}`} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700">Generar orden de compra</Link>) : null}
-        {A.has("complete") && <Button variant="secondary" onClick={() => open("complete")}><ClipboardCheck size={15} />Finalizar</Button>}
+        {A.has("complete") && <Button variant="secondary" onClick={() => open("complete")}><ClipboardCheck size={15} />{r.status === "received" ? "Finalizar" : "Cerrar con productos no recibidos"}</Button>}
         {A.has("reassign") && <Button variant="secondary" onClick={() => open("reassign")}><UserCog size={15} />Reasignar aprobador</Button>}
         {A.has("duplicate") && <Button variant="secondary" onClick={duplicate}><Copy size={15} />Crear nueva a partir de esta</Button>}
         {A.has("cancel") && <Button variant="secondary" onClick={() => open("cancel")}><Ban size={15} />Cancelar solicitud</Button>}
@@ -130,6 +130,29 @@ export default function RequestDetail() {
             ...(r.items.some((i: any) => i.unit_price !== null) ? [{ header: "Precio est.", className: "text-right", cell: (i: any) => fmtMoney(i.unit_price, r.currency) }, { header: "Subtotal", className: "text-right", cell: (i: any) => fmtMoney(i.unit_price !== null ? Number(i.unit_price) * Number(decided ? i.authorized_quantity : i.quantity) : null, r.currency) }] : []),
             ...(r.purchasing.length ? [{ header: "Compra", cell: (i: any) => orders(i).map((o: any) => <div key={o.order} className="text-xs"><span className="font-mono">{o.order_number}</span> · {fmtQty(o.quantity)} · recibido {fmtQty(o.received)} · {o.order_status_label}</div>) }] : []),
           ]} />
+
+          {r.closure && (
+            <section className={`card p-4 text-sm ${r.closure.kind === "admin" ? "border-amber-300 bg-amber-50/60 dark:bg-amber-950/30" : "border-green-300 bg-green-50/60 dark:bg-green-950/30"}`}>
+              <h3 className="font-semibold">{r.closure.label}</h3>
+              <p className="text-slate-600 dark:text-slate-300">{fmtDateTime(r.closure.at)} · {r.closure.by ?? "Sistema (automático)"}</p>
+              {r.closure.notes && <p className="mt-1 whitespace-pre-wrap">Justificación: {r.closure.notes}</p>}
+              {r.closure.unreceived?.length > 0 && <ul className="mt-1 ml-5 list-disc">{r.closure.unreceived.map((u: any, k: number) => <li key={k}>{u.producto}: {fmtQty(u.no_recibido)} no recibido(s) de {fmtQty(u.autorizado)} autorizado(s)</li>)}</ul>}
+            </section>
+          )}
+          {r.reception_progress?.length > 0 && r.purchasing.length > 0 && (
+            <section className="card p-4 text-sm">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Avance de recepción (todas las órdenes de compra)</h3>
+              {r.reception_progress.map((p: any) => {
+                const pct = Number(p.authorized) ? Math.min(100, (Number(p.received) / Number(p.authorized)) * 100) : 0;
+                return (
+                  <div key={p.item} className="mb-2">
+                    <div className="flex justify-between text-xs"><span>{p.product}</span><span>{fmtQty(p.received)} de {fmtQty(p.authorized)} recibido(s){Number(p.pending) > 0 && <b className="ml-1 text-amber-700">· pendiente {fmtQty(p.pending)}</b>}</span></div>
+                    <div className="mt-1 h-2 rounded bg-slate-200 dark:bg-slate-800"><div className={`h-2 rounded ${pct >= 100 ? "bg-green-600" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
 
           <Attachments entity="purchase_request" id={r.id} canManage={A.has("edit") || can("purchasing.manage_approved")} kinds={["quote", "datasheet", "other"]} title="Cotizaciones y documentos" />
 
@@ -232,12 +255,15 @@ export default function RequestDetail() {
         </Modal>
       )}
       {dialog === "complete" && (
-        <Modal title={`Finalizar ${r.number}`} onClose={() => setDialog(null)}>
+        <Modal title={r.status === "received" ? `Finalizar ${r.number}` : `Cerrar ${r.number} con productos no recibidos`} onClose={() => setDialog(null)}>
           <div className="space-y-3 text-sm">
-            {r.status !== "received" && <p className="text-orange-700">La recepción no está completa. Indique por qué se finaliza igualmente.</p>}
-            <Field label="Observaciones"><textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+            {r.status !== "received" && <>
+              <p className="text-orange-700">Cierre administrativo: la solicitud quedará como «Cerrada con productos no recibidos», distinta de una recepción completa. Antes cancele en cada orden de compra las cantidades que el proveedor no entregará.</p>
+              {r.reception_progress?.some((p: any) => Number(p.pending) > 0) && <ul className="ml-5 list-disc">{r.reception_progress.filter((p: any) => Number(p.pending) > 0).map((p: any) => <li key={p.item}>{p.product}: {fmtQty(p.pending)} sin recibir</li>)}</ul>}
+            </>}
+            <Field label={r.status === "received" ? "Observaciones" : "Justificación"} required={r.status !== "received"}><textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
             <ErrorNote>{error}</ErrorNote>
-            <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDialog(null)}>Volver</Button><Button disabled={busy} onClick={() => act("complete", { notes }, "Solicitud finalizada.")}>Finalizar</Button></div>
+            <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDialog(null)}>Volver</Button><Button disabled={busy || (r.status !== "received" && !notes.trim())} onClick={() => act("complete", { notes }, r.status === "received" ? "Solicitud finalizada." : "Solicitud cerrada con productos no recibidos.")}>{r.status === "received" ? "Finalizar" : "Cerrar solicitud"}</Button></div>
           </div>
         </Modal>
       )}

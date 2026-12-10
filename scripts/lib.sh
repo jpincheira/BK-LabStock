@@ -20,6 +20,30 @@ require_docker() {
   command -v docker >/dev/null || fail "Docker no está instalado. Vea docs/03_INSTALACION_LINUX.md."
   docker compose version >/dev/null 2>&1 || fail "falta el complemento Docker Compose v2."
   docker info >/dev/null 2>&1 || fail "el servicio Docker no está en ejecución o su usuario no tiene permiso para usarlo (pruebe con sudo)."
+  use_compose_project
+}
+
+# Proyecto de Docker Compose (1.5.0): se detecta el nombre que ya usa la instalación y todos los comandos
+# «docker compose» actúan solo sobre él (nunca sobre otras aplicaciones).
+use_compose_project() {
+  [ -n "${COMPOSE_PROJECT_NAME:-}" ] && { export COMPOSE_PROJECT_NAME; return; }
+  local p; p="$(env_get COMPOSE_PROJECT_NAME)"
+  if [ -z "$p" ]; then
+    local here; here="$(pwd -P)"
+    p="$(docker ps -a --filter label=com.docker.compose.service=backend \
+          --format '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null \
+          | awk -F'|' -v d="$here" '$2==d {print $1; exit}')"
+  fi
+  [ -n "$p" ] || p="$(basename "$(pwd -P)" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
+  export COMPOSE_PROJECT_NAME="$p"
+  log "Proyecto Docker Compose: $p"
+}
+
+pin_compose_project() {
+  if [ -f .env ] && [ -z "$(env_get COMPOSE_PROJECT_NAME)" ]; then
+    printf '\n# Proyecto Docker de esta instalación (detectado por los scripts 1.5.0; no lo cambie)\nCOMPOSE_PROJECT_NAME=%s\n' "$COMPOSE_PROJECT_NAME" >> .env
+    log "COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME fijado en .env"
+  fi
 }
 
 require_env() {

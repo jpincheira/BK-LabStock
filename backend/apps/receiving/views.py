@@ -25,7 +25,8 @@ class ReceptionDraftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, vi
 
     perm_map = {a: R for a in ("list", "retrieve", "create", "partial_update", "scan", "undo", "clear", "discard",
                                "confirm", "summary", "lines", "line", "adjust", "resolve", "reinterpret", "identify",
-                               "pending", "delete_scan", "scans", "log", "voucher")}
+                               "pending", "delete_scan", "scans", "log", "voucher", "expected",
+                               "authorize_exception")}
     filterset_fields = ["status"]
 
     def get_queryset(self):
@@ -113,6 +114,17 @@ class ReceptionDraftViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, vi
         out = self._detail(draft.pk)
         out["replay"] = replay
         return Response(out, status=200 if replay else 201)
+
+    @action(detail=True, methods=["get"])
+    def expected(self, request, pk=None):
+        """Productos esperados de la orden de compra con su avance en esta recepción (1.5.0)."""
+        return Response(services.expected_products(self.get_object()))
+
+    @action(detail=True, methods=["post"], url_path=r"lines/(?P<line_id>\d+)/authorize-exception")
+    def authorize_exception(self, request, pk=None, line_id=None):
+        self.get_object()
+        services.authorize_exception(pk, line_id, request.user, str(request.data.get("reason", "")))
+        return Response(self._detail(pk))
 
     @action(detail=True, methods=["post"])
     def lines(self, request, pk=None):

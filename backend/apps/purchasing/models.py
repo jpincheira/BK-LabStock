@@ -34,6 +34,8 @@ class PurchaseRequest(models.Model):
         PARTIALLY_RECEIVED = "partially_received", "Recepción parcial"
         RECEIVED = "received", "Recepción completa"
         COMPLETED = "completed", "Finalizada"
+        # 1.5.0: cierre autorizado con cantidades que no se recibirán (canceladas o que el proveedor no entregará).
+        ADMIN_CLOSED = "admin_closed", "Cerrada con productos no recibidos"
         CANCELLED = "cancelled", "Cancelada"
 
     AWAITING = (Status.PENDING, Status.IN_REVIEW)
@@ -41,7 +43,7 @@ class PurchaseRequest(models.Model):
     PURCHASABLE = (Status.APPROVED, Status.PARTIALLY_APPROVED, Status.IN_PURCHASING, Status.ORDERED,
                    Status.PARTIALLY_RECEIVED)
     EDITABLE = (Status.DRAFT, Status.CHANGES_REQUESTED)
-    CLOSED = (Status.REJECTED, Status.RECEIVED, Status.COMPLETED, Status.CANCELLED)
+    CLOSED = (Status.REJECTED, Status.RECEIVED, Status.COMPLETED, Status.ADMIN_CLOSED, Status.CANCELLED)
 
     number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="purchase_requests")
@@ -72,6 +74,15 @@ class PurchaseRequest(models.Model):
     # Sin aprobador válido al enviar: queda registrado para avisar y no dejarla pendiente sin responsable.
     approver_missing = models.BooleanField(default=False)
     last_reminder_step = models.PositiveIntegerField(default=0)
+    # Cierre (1.5.0). Finalización automática: completed_automatically=True y closed_by vacío (el sistema).
+    # Cierre administrativo: closed_by, closure_notes y unreceived ([{item, producto, autorizado, recibido,
+    # no_recibido}]) registran lo que no se recibirá.
+    closed_at = models.DateTimeField("cerrada el", null=True, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                  related_name="+", verbose_name="cerrada por")
+    completed_automatically = models.BooleanField("finalizada automáticamente", default=False)
+    closure_notes = models.TextField("justificación del cierre", blank=True)
+    unreceived = models.JSONField("cantidades no recibidas", default=list, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -260,16 +271,21 @@ class PurchaseOrder(models.Model):
     custom = models.JSONField("campos personalizados", default=dict, blank=True)
     class Status(models.TextChoices):
         DRAFT = "draft", "Borrador"
-        PENDING_APPROVAL = "pending_approval", "Pendiente de aprobación"
-        APPROVED = "approved", "Aprobada"
-        SENT = "sent", "Enviada"
-        CONFIRMED = "confirmed", "Confirmada"
-        PARTIALLY_RECEIVED = "partially_received", "Parcialmente recibida"
-        RECEIVED = "received", "Recibida"
+        # Solo para órdenes directas (sin solicitud aprobada) o que exceden lo aprobado (1.5.0).
+        PENDING_APPROVAL = "pending_approval", "Pendiente de autorización"
+        # El valor «approved» se conserva para no alterar los registros históricos: desde 1.5.0 significa
+        # «Emitida» (lista para enviar al proveedor), con o sin autorización previa.
+        ISSUED = "approved", "Emitida"
+        SENT = "sent", "Enviada al proveedor"
+        # Estado heredado (hasta 1.4.0). Equivale a «Enviada al proveedor» y ya no se asigna a órdenes nuevas.
+        CONFIRMED = "confirmed", "Enviada al proveedor (confirmada)"
+        PARTIALLY_RECEIVED = "partially_received", "Recepción parcial"
+        RECEIVED = "received", "Recepción completa"
         CANCELLED = "cancelled", "Cancelada"
 
-    RECEIVABLE = (Status.APPROVED, Status.SENT, Status.CONFIRMED, Status.PARTIALLY_RECEIVED)
+    RECEIVABLE = (Status.ISSUED, Status.SENT, Status.CONFIRMED, Status.PARTIALLY_RECEIVED)
     OPEN = (Status.DRAFT, Status.PENDING_APPROVAL) + RECEIVABLE
+    EDITABLE = (Status.DRAFT, Status.PENDING_APPROVAL, Status.ISSUED)
 
     number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     supplier = models.ForeignKey("catalog.Supplier", on_delete=models.PROTECT, related_name="purchase_orders")
@@ -281,12 +297,22 @@ class PurchaseOrder(models.Model):
     quotation_reference = models.CharField("cotización", max_length=80, blank=True)
     notes = models.TextField(blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    # Autorización (órdenes directas o que exceden lo aprobado en la solicitud). En órdenes anteriores a 1.5.0
+    # registra la aprobación que entonces era obligatoria.
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                     related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     approved_at = models.DateTimeField(null=True, blank=True)
     sent_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                  related_name="+", verbose_name="emitida por")
+    issued_at = models.DateTimeField("emitida el", null=True, blank=True)
+    sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="+", verbose_name="enviada por")
+    # Motivos por los que la orden requiere autorización (se recalculan al emitir y al modificar).
+    authorization_reasons = models.JSONField("motivos de autorización", default=list, blank=True)
+    cancel_reason = models.TextField("motivo de cancelación", blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -298,6 +324,10 @@ class PurchaseOrder(models.Model):
     def total(self):
         return sum((i.quantity * (i.unit_price or 0) for i in self.items.all()), 0)
 
+    @property
+    def has_pending(self):
+        return any(i.pending_quantity > 0 for i in self.items.all())
+
 
 class PurchaseOrderItem(models.Model):
     order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name="items")
@@ -305,6 +335,12 @@ class PurchaseOrderItem(models.Model):
     quantity = models.DecimalField(**QTY)
     unit_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     received_quantity = models.DecimalField(default=0, **QTY)
+    # Cantidad pendiente cancelada formalmente (el proveedor no la entregará). Deja de esperarse en la recepción.
+    cancelled_quantity = models.DecimalField(default=0, **QTY)
+    cancel_reason = models.CharField("motivo de la cancelación", max_length=300, blank=True)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                     related_name="+")
+    cancelled_at = models.DateTimeField(null=True, blank=True)
     # Enlace heredado (hasta 1.2.0). Desde 1.3.0 la trazabilidad está en PurchaseOrderAllocation.
     request_item = models.OneToOneField(PurchaseRequestItem, null=True, blank=True, on_delete=models.PROTECT,
                                         related_name="order_item")
@@ -313,12 +349,13 @@ class PurchaseOrderItem(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(quantity__gt=0), name="order_item_quantity_gt_0"),
             models.CheckConstraint(condition=models.Q(received_quantity__gte=0), name="order_item_received_gte_0"),
+            models.CheckConstraint(condition=models.Q(cancelled_quantity__gte=0), name="order_item_cancelled_gte_0"),
             models.UniqueConstraint(fields=["order", "product"], name="uniq_product_per_order"),
         ]
 
     @property
     def pending_quantity(self):
-        return max(self.quantity - self.received_quantity, 0)
+        return max(self.quantity - self.received_quantity - self.cancelled_quantity, 0)
 
 
 class PurchaseOrderAllocation(models.Model):
@@ -329,6 +366,8 @@ class PurchaseOrderAllocation(models.Model):
     request_item = models.ForeignKey(PurchaseRequestItem, on_delete=models.PROTECT, related_name="allocations")
     quantity = models.DecimalField(**QTY)
     received_quantity = models.DecimalField(default=0, **QTY)
+    # Parte de esta asignación cancelada en la orden (1.5.0): vuelve a quedar disponible para ordenarse.
+    cancelled_quantity = models.DecimalField(default=0, **QTY)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -396,3 +435,35 @@ class SupplierEvaluation(models.Model):
     @property
     def average(self):
         return round((self.delivery_score + self.quality_score + self.documentation_score + self.service_score) / 4, 2)
+
+
+class SupplierCommunication(models.Model):
+    """Historial de comunicaciones con el proveedor sobre una orden (1.5.0): notificación de productos pendientes,
+    envío de la orden y otros. Guarda lo enviado tal cual, quién lo envió y el resultado."""
+
+    class Kind(models.TextChoices):
+        PENDING_ITEMS = "pending_items", "Productos pendientes de entrega"
+        ORDER = "order", "Envío de la orden de compra"
+
+    class Status(models.TextChoices):
+        SENT = "sent", "Enviado"
+        FAILED = "failed", "Fallido"
+
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="communications")
+    supplier = models.ForeignKey("catalog.Supplier", on_delete=models.PROTECT, related_name="communications")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SENT)
+    to = models.CharField("para", max_length=1000)
+    cc = models.CharField("copia", max_length=1000, blank=True)
+    subject = models.CharField("asunto", max_length=250)
+    body = models.TextField("contenido")
+    attached_pdf = models.BooleanField("orden adjunta en PDF", default=False)
+    # Huella del contenido: evita reenvíos accidentales idénticos en pocos minutos.
+    fingerprint = models.CharField(max_length=64, db_index=True)
+    error = models.CharField(max_length=500, blank=True)
+    snapshot = models.JSONField("productos informados", default=list, blank=True)
+    sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    sent_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-sent_at", "-id"]

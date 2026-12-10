@@ -24,7 +24,7 @@ export default function Setup() {
     } finally { setBusy(false); }
   };
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="login-bg flex min-h-screen items-center justify-center p-4">
       <form onSubmit={submit} className="card w-full max-w-xl space-y-4 p-6">
         <div>
           <h1 className="text-xl font-semibold text-primary">Configuración inicial</h1>
