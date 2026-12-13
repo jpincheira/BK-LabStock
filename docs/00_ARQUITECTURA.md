@@ -15,7 +15,8 @@ Django 5.2 LTS + Django REST Framework (Gunicorn)
    ├── apps.core       secciones, configuración, listas de opciones, auditoría
    ├── apps.accounts   usuarios, roles, catálogo de permisos, acceso
    ├── apps.catalog    categorías, unidades, proveedores, productos
-   └── apps.inventory  ubicaciones, lotes, saldos, movimientos, ingresos, consumo
+   ├── apps.inventory  ubicaciones, lotes, saldos, movimientos, ingresos, consumo
+   └── apps.samples    almacenamiento de muestras: equipos, racks, posiciones, escaneo, trazabilidad (1.6.0)
         ▼                         ▼
 PostgreSQL 16 (datos)       Redis 7 (caché, bloqueo de accesos; cola de Celery en fases siguientes)
 ```
@@ -28,6 +29,12 @@ PostgreSQL 16 (datos)       Redis 7 (caché, bloqueo de accesos; cola de Celery 
   llama a ese mismo servicio dentro de una sola transacción. El intérprete de códigos
   (`apps/receiving/barcode/`: GS1, GTIN y reglas propietarias) es Python puro y no accede a la base de datos.
   Los módulos futuros (transferencias, conteos, módulos personalizados) deben usarlo; no escriben saldos.
+- El almacenamiento de muestras (`apps/samples`, 1.6.0) es independiente del inventario: las muestras no son
+  productos ni lotes y no mueven saldos. Sus reglas están en `apps/samples/services.py` (asignación de
+  posiciones, sesiones de escaneo con bloqueo del rack, traslados, retiros, conservación y descarte); la
+  geometría de racks (`apps/samples/geometry.py`) es Python puro. La ubicación de una muestra se deriva de
+  su posición → rack → compartimento → equipo → niveles, por lo que trasladar un rack actualiza todas sus
+  muestras. Detalle en el capítulo 28.
 
 ## 2. Modelo de base de datos
 

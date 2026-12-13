@@ -58,6 +58,12 @@ compra»: crear, solicitar productos no catalogados, editar, enviar, ver propias
 aprobar, rechazar, pedir correcciones, cancelar, gestionar aprobadas, configurar flujos y plantillas,
 historial). Ningún comportamiento depende del nombre del rol: combine los permisos en roles propios. La
 actualización asignó los permisos nuevos a quien ya tenía el equivalente (detalle en 23.9).</p>
+<p>Desde la versión 1.6.0 existe el grupo «Almacenamiento de muestras» (18 permisos <code>samples.*</code>: ver,
+buscar, ubicaciones, registrar, almacenar, crear racks, plantillas, equipos, administrar ubicaciones,
+trasladar muestras y racks, retirar, devolver, descartar, conservación, exportar, historial y configurar).
+La actualización los asignó a los roles predeterminados (operador, supervisor, administrador de
+inventario y auditor; detalle en 28.10). Los roles personalizados no reciben permisos nuevos: asígnelos
+desde <strong>Usuarios y permisos → Roles</strong>.</p>
 <h2 id="62-crear-un-usuario">6.2 Crear un usuario</h2>
 <ol>
 <li><strong>Nuevo usuario</strong>.</li>
@@ -155,4 +161,4 @@ borrarse, ni siquiera por SQL.</p>
 <p>Para restablecer además su verificación en dos pasos:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>backend<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>shell<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from apps.accounts.models import User; from apps.accounts.views import disable_2fa; disable_2fa(User.objects.get(username='&lt;usuario&gt;'))"</span>
 </code></pre></div>
-<p>Quien puede ejecutar comandos en el servidor tiene control total del sistema: proteja el acceso al servidor.</p><p class="pie">LabStock Manager 1.5.0 · 06. Usuarios, roles y permisos</p></body></html>
+<p>Quien puede ejecutar comandos en el servidor tiene control total del sistema: proteja el acceso al servidor.</p><p class="pie">LabStock Manager 1.6.0 · 06. Usuarios, roles y permisos</p></body></html>

@@ -49,6 +49,18 @@ import Help from "./pages/Help";
 import Security from "./pages/Security";
 import Setup from "./pages/Setup";
 import UsersPage from "./pages/Users";
+import SamplesDashboard from "./pages/samples/Dashboard";
+import StoreSamples from "./pages/samples/Store";
+import SearchSamples from "./pages/samples/Search";
+import SamplesExplorer from "./pages/samples/Explorer";
+import SampleRacks from "./pages/samples/Racks";
+import RackDesigner from "./pages/samples/Designer";
+import RackTemplates from "./pages/samples/Templates";
+import SampleMovements from "./pages/samples/Movements";
+import SampleWithdrawals from "./pages/samples/Withdrawals";
+import SampleDisposal from "./pages/samples/Disposal";
+import SamplesReports from "./pages/samples/Reports";
+import SamplesSettings from "./pages/samples/Settings";
 
 const PAGES: Record<string, React.ComponentType> = {
   "/": Dashboard, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
@@ -58,6 +70,9 @@ const PAGES: Record<string, React.ComponentType> = {
   "/estadisticas": Stats, "/informes": Reports, "/importar": ImportPage, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
   "/personalizacion": Personalization, "/historial-configuracion": ConfigHistory, "/tareas": Tasks, "/tableros": Dashboards,
   "/disenar-informes": ReportBuilder, "/formatos-codigos": BarcodeFormats, "/marcas": Brands, "/revision-migracion": MigrationReview,
+  "/muestras": SamplesDashboard, "/muestras/almacenar": StoreSamples, "/muestras/buscar": SearchSamples, "/muestras/ubicaciones": SamplesExplorer,
+  "/muestras/racks": SampleRacks, "/muestras/disenador": RackDesigner, "/muestras/plantillas": RackTemplates, "/muestras/movimientos": SampleMovements,
+  "/muestras/retiros": SampleWithdrawals, "/muestras/descarte": SampleDisposal, "/muestras/informes": SamplesReports, "/muestras/configuracion": SamplesSettings,
 };
 
 export default function App() {

@@ -1,4 +1,5 @@
 import { ClipboardPen, MailCheck, PackageCheck, PieChart, Stamp, Workflow } from "lucide-react";
+import { Archive, FileText, Grid3x3, LayoutGrid, Search, Snowflake, TestTubes, Trash2, Undo2 } from "lucide-react";
 import { ArrowLeftRight, BadgeCheck, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string; badge?: "to_approve" | "purchasing" | "corrections" }
@@ -19,6 +20,20 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/calidad", label: "Control de calidad", icon: Microscope, perm: "inventory.view" },
     { to: "/movimientos", label: "Movimientos", icon: History, perm: "movements.view" },
     { to: "/notificaciones", label: "Notificaciones", icon: Bell, perm: "" },
+  ] },
+  { group: "Almacenamiento de muestras", items: [
+    { to: "/muestras", label: "Panel de muestras", icon: TestTubes, perm: "samples.view" },
+    { to: "/muestras/almacenar", label: "Almacenar muestras", icon: ScanBarcode, perm: "samples.store" },
+    { to: "/muestras/buscar", label: "Buscar muestras", icon: Search, perm: "samples.search" },
+    { to: "/muestras/ubicaciones", label: "Equipos y ubicaciones", icon: Snowflake, perm: "samples.locations_view" },
+    { to: "/muestras/racks", label: "Racks", icon: Grid3x3, perm: "samples.locations_view" },
+    { to: "/muestras/disenador", label: "Diseñador de racks", icon: PencilRuler, perm: "samples.templates_manage" },
+    { to: "/muestras/plantillas", label: "Plantillas de racks", icon: LayoutGrid, perm: "samples.locations_view" },
+    { to: "/muestras/movimientos", label: "Movimientos de muestras", icon: ArrowLeftRight, perm: "samples.move|samples.audit" },
+    { to: "/muestras/retiros", label: "Retiros y devoluciones", icon: Undo2, perm: "samples.withdraw|samples.return|samples.search" },
+    { to: "/muestras/descarte", label: "Conservación y descarte", icon: Trash2, perm: "samples.search" },
+    { to: "/muestras/informes", label: "Informes y etiquetas", icon: FileText, perm: "samples.export" },
+    { to: "/muestras/configuracion", label: "Configuración de muestras", icon: Archive, perm: "samples.configure|samples.retention_manage" },
   ] },
   { group: "Análisis", items: [
     { to: "/estadisticas", label: "Estadísticas", icon: BarChart3, perm: "reports.view" },
@@ -73,6 +88,18 @@ export const CONTEXT_HELP: Record<string, string> = {
   "/calidad": "12_MANUAL_USUARIO#128-control-de-calidad-de-un-lote",
   "/movimientos": "12_MANUAL_USUARIO#1211-corregir-un-movimiento-incorrecto",
   "/notificaciones": "12_MANUAL_USUARIO#1217-alertas-y-notificaciones",
+  "/muestras": "28_ALMACENAMIENTO_DE_MUESTRAS",
+  "/muestras/almacenar": "28_ALMACENAMIENTO_DE_MUESTRAS#285-almacenar-muestras-por-escaneo",
+  "/muestras/buscar": "28_ALMACENAMIENTO_DE_MUESTRAS#286-buscar-y-localizar-una-muestra",
+  "/muestras/ubicaciones": "28_ALMACENAMIENTO_DE_MUESTRAS#282-equipos-y-ubicaciones",
+  "/muestras/racks": "28_ALMACENAMIENTO_DE_MUESTRAS#284-racks",
+  "/muestras/disenador": "28_ALMACENAMIENTO_DE_MUESTRAS#283-plantillas-y-diseñador-de-racks",
+  "/muestras/plantillas": "28_ALMACENAMIENTO_DE_MUESTRAS#283-plantillas-y-diseñador-de-racks",
+  "/muestras/movimientos": "28_ALMACENAMIENTO_DE_MUESTRAS#287-traslados-retiros-y-devoluciones",
+  "/muestras/retiros": "28_ALMACENAMIENTO_DE_MUESTRAS#287-traslados-retiros-y-devoluciones",
+  "/muestras/descarte": "28_ALMACENAMIENTO_DE_MUESTRAS#288-conservación-y-descarte",
+  "/muestras/informes": "28_ALMACENAMIENTO_DE_MUESTRAS#289-informes-etiquetas-e-importación",
+  "/muestras/configuracion": "28_ALMACENAMIENTO_DE_MUESTRAS#281-configuración-inicial",
   "/estadisticas": "12_MANUAL_USUARIO#1214-consultar-estadísticas",
   "/informes": "12_MANUAL_USUARIO#1215-exportar-informes",
   "/solicitudes": "23_SOLICITUDES_Y_APROBACION_DE_COMPRAS",

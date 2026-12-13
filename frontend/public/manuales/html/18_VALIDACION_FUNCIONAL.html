@@ -26,7 +26,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 </ol>
 <h2 id="pruebas">Pruebas</h2>
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-<p>113 pruebas, 66 críticas.</p>
+<p>128 pruebas, 79 críticas.</p>
 <table>
 <thead>
 <tr>
@@ -943,6 +943,126 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <td>Automatizada (backend/tests/test_v150.py) y verificación manual: Revise las migraciones 1.5.0 y los registros históricos después de actualizar.</td>
 <td>Ninguna migración elimina tablas ni columnas; los registros anteriores no cambian.</td>
 </tr>
+<tr>
+<td>VAL-M01</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Rack con identificador permanente</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Cree dos racks de la misma sección el mismo día y uno de otra sección.</td>
+<td>Identificadores «FECHA SECCIÓN 001» y «002» en la misma sección y «001» en la otra; fecha según la zona horaria configurada; códigos de barras distintos.</td>
+</tr>
+<tr>
+<td>VAL-M02</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Almacenamiento secuencial por escaneo</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: En un rack 8 × 12 nuevo, escanee 24 muestras.</td>
+<td>Se asignan A1 a B12 en orden; la siguiente posición propuesta es C1.</td>
+</tr>
+<tr>
+<td>VAL-M03</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Continuar un rack parcialmente ocupado</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Al día siguiente, inicie otra sesión en el mismo rack y escanee 5 muestras.</td>
+<td>Se asignan C1 a C5, sin volver a posiciones anteriores.</td>
+</tr>
+<tr>
+<td>VAL-M04</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Lecturas duplicadas e inválidas</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Escanee de nuevo una muestra ya almacenada, un código demasiado corto y el código del propio rack.</td>
+<td>Ninguna lectura avanza la posición; la muestra duplicada muestra su ubicación actual con acciones; la siguiente muestra válida queda en la posición esperada.</td>
+</tr>
+<tr>
+<td>VAL-M05</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Conexión interrumpida durante el escaneo</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Desconecte la red del equipo cliente, escanee 2 muestras y vuelva a conectar.</td>
+<td>Las lecturas aparecen como «pendiente de confirmación» y no como registradas; al reconectar se registran una sola vez, en orden.</td>
+</tr>
+<tr>
+<td>VAL-M06</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Un rack, una sesión</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Con un rack en almacenamiento por el usuario A, intente almacenar en el mismo rack con el usuario B.</td>
+<td>B recibe el aviso de rack en uso; tras el tiempo de inactividad configurado puede tomarlo y la toma queda auditada.</td>
+</tr>
+<tr>
+<td>VAL-M07</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Ubicación exacta por código</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: En «Buscar muestras» escanee el código de una muestra almacenada y pulse «Ver ubicación».</td>
+<td>Se muestran equipo, temperatura, compartimento, rack y posición; la cuadrícula resalta la posición correcta.</td>
+</tr>
+<tr>
+<td>VAL-M08</td>
+<td>Muestras</td>
+<td>No</td>
+<td>Lista de recuperación</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Pegue 10 códigos de distintos racks y uno inexistente en la búsqueda múltiple; exporte a PDF.</td>
+<td>Lista agrupada por equipo, compartimento y rack; el código inexistente se informa aparte; PDF descargable.</td>
+</tr>
+<tr>
+<td>VAL-M09</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Traslado de rack</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Traslade un rack con muestras a otro equipo.</td>
+<td>Todas las muestras del rack muestran la nueva ubicación y registran el traslado en su historial.</td>
+</tr>
+<tr>
+<td>VAL-M10</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Retiro con reserva y devolución</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Retire una muestra reservando su posición, intente almacenar otra en esa posición y devuelva la primera.</td>
+<td>La posición reservada no se ocupa; la muestra vuelve a su posición original.</td>
+</tr>
+<tr>
+<td>VAL-M11</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Conservación y descarte</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Configure una política de 1 día, espere su vencimiento, retenga una muestra e intente descartarla; libere la retención y descarte.</td>
+<td>Nada se elimina automáticamente; la muestra retenida no se puede descartar; el descarte exige motivo y permiso y libera la posición.</td>
+</tr>
+<tr>
+<td>VAL-M12</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Historial inmutable</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Intente modificar o eliminar un registro del historial de muestras directamente en la base de datos.</td>
+<td>PostgreSQL rechaza la operación.</td>
+</tr>
+<tr>
+<td>VAL-M13</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Permisos y secciones del módulo</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Con un operador de Hematología, intente ver racks de Bioquímica y descartar una muestra.</td>
+<td>No ve racks de otras secciones; el descarte responde «sin permiso» (validado en el servidor).</td>
+</tr>
+<tr>
+<td>VAL-M14</td>
+<td>Muestras</td>
+<td>No</td>
+<td>Módulo desactivable</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Desactive el módulo en «Configuración de muestras».</td>
+<td>El menú del módulo se oculta (salvo su configuración) y la API responde 403; al reactivarlo los datos siguen intactos.</td>
+</tr>
+<tr>
+<td>VAL-M15</td>
+<td>Muestras</td>
+<td><strong>Sí</strong></td>
+<td>Actualización desde 1.5.0</td>
+<td>Automatizada (backend/tests/test_samples.py y e2e/samples.mjs) y verificación manual: Actualice una instalación 1.5.0 con datos y abra el módulo.</td>
+<td>Migraciones aplicadas sin errores; inventario, compras y usuarios sin cambios; los roles predeterminados tienen los permisos de muestras.</td>
+</tr>
 </tbody>
 </table>
 <!-- PRUEBAS:FIN -->
@@ -952,4 +1072,4 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <li>100 % de las pruebas críticas aprobadas.</li>
 <li>Las no críticas rechazadas tienen un plan de corrección con fecha y responsable.</li>
 <li>Repetir las pruebas afectadas después de cada actualización mayor o cambio de servidor.</li>
-</ul><p class="pie">LabStock Manager 1.5.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>
+</ul><p class="pie">LabStock Manager 1.6.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Ejecuta la prueba E2E contra una base de datos temporal (se crea y elimina sola).
+# Uso: e2e/run.sh            (recorrido general)
+#      e2e/run.sh samples    (módulo de almacenamiento de muestras)
 # Requisitos: PostgreSQL local accesible con las credenciales de desarrollo, backend/.venv y frontend/node_modules.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,4 +15,6 @@ API=$!
 WEB=$!
 trap 'kill $API $WEB 2>/dev/null || true' EXIT
 for i in $(seq 1 40); do curl -sf http://127.0.0.1:5183/api/public-info/ >/dev/null && break; sleep 0.5; done
-BASE_URL=http://127.0.0.1:5183 SEED_CMD="$PY backend/manage.py seed_demo" node e2e/smoke.mjs
+SCRIPT=e2e/smoke.mjs
+[ "${1:-}" = "samples" ] && SCRIPT=e2e/samples.mjs
+BASE_URL=http://127.0.0.1:5183 SEED_CMD="$PY backend/manage.py seed_demo" node "$SCRIPT"

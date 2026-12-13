@@ -135,3 +135,24 @@ PHASE11_ALL = ["receipts.authorize_exceptions", "receipts.without_order", "recei
 for _code, (_n, _d, _perms) in DEFAULT_ROLES.items():
     if _code != "superadmin":
         _perms.extend(p for p in phase11_additions(_perms) if p not in _perms)
+
+
+# Versión 1.6.0: almacenamiento de muestras biológicas. Se agregan solo a los roles predeterminados (los roles
+# creados por la institución no cambian: el administrador decide quién usa el módulo).
+SAMPLES_ALL = ["samples.view", "samples.search", "samples.locations_view", "samples.register", "samples.store",
+               "samples.racks_create", "samples.templates_manage", "samples.equipment_manage", "samples.locations_manage",
+               "samples.move", "samples.racks_move", "samples.withdraw", "samples.return", "samples.discard",
+               "samples.retention_manage", "samples.export", "samples.audit", "samples.configure"]
+SAMPLES_OPERATOR = ["samples.view", "samples.search", "samples.locations_view", "samples.register", "samples.store",
+                    "samples.racks_create", "samples.move", "samples.withdraw", "samples.return"]
+PHASE12_ADDITIONS = {
+    "superadmin": SAMPLES_ALL,
+    "inventory_admin": [p for p in SAMPLES_ALL if p not in ("samples.discard", "samples.configure")],
+    "supervisor": SAMPLES_OPERATOR + ["samples.racks_move", "samples.locations_manage", "samples.discard",
+                                      "samples.retention_manage", "samples.export", "samples.audit"],
+    "operator": SAMPLES_OPERATOR,
+    "auditor": ["samples.view", "samples.search", "samples.locations_view", "samples.export", "samples.audit"],
+}
+for _code, _perms in PHASE12_ADDITIONS.items():
+    if _code != "superadmin":
+        DEFAULT_ROLES[_code][2].extend(p for p in _perms if p not in DEFAULT_ROLES[_code][2])
