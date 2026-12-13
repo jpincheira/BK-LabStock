@@ -1,0 +1,519 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>28. Almacenamiento y trazabilidad de muestras (1.6.0) — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="28-almacenamiento-y-trazabilidad-de-muestras-160">28. Almacenamiento y trazabilidad de muestras (1.6.0)</h1>
+<p>Módulo integrado en BK-LabStock (misma base de datos, mismos usuarios, permisos, secciones, auditoría,
+respaldos y apariencia) para registrar <strong>dónde está físicamente cada muestra biológica</strong>: sede, piso,
+equipo, compartimento, rack y posición. Las muestras son registros propios del módulo: <strong>no son productos,
+lotes ni existencias</strong> y no afectan el inventario de reactivos.</p>
+<p>La tarea principal es simple: el operador elige un rack, escanea las muestras una tras otra y el sistema
+asigna cada posición; después, cualquier persona autorizada escanea o escribe el código de una muestra y ve
+de inmediato su ubicación exacta, con la posición resaltada en la cuadrícula del rack.</p>
+<p>Menú <strong>Almacenamiento de muestras</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Pantalla</th>
+<th>Para qué</th>
+<th>Permiso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Panel de muestras</td>
+<td>Ocupación, alertas, por vencer, sesiones recientes</td>
+<td><code>samples.view</code></td>
+</tr>
+<tr>
+<td>Almacenar muestras</td>
+<td>Escaneo continuo en un rack</td>
+<td><code>samples.store</code></td>
+</tr>
+<tr>
+<td>Buscar muestras</td>
+<td>Ubicación por código; búsqueda múltiple</td>
+<td><code>samples.search</code></td>
+</tr>
+<tr>
+<td>Equipos y ubicaciones</td>
+<td>Jerarquía física y cuadrícula del rack</td>
+<td><code>samples.locations_view</code></td>
+</tr>
+<tr>
+<td>Racks</td>
+<td>Lista, detalle y administración de racks</td>
+<td><code>samples.locations_view</code></td>
+</tr>
+<tr>
+<td>Diseñador de racks / Plantillas</td>
+<td>Formatos reutilizables de racks</td>
+<td><code>samples.templates_manage</code> / <code>samples.locations_view</code></td>
+</tr>
+<tr>
+<td>Movimientos de muestras</td>
+<td>Traslados e historial</td>
+<td><code>samples.move</code> / <code>samples.audit</code></td>
+</tr>
+<tr>
+<td>Retiros y devoluciones</td>
+<td>Salidas temporales</td>
+<td><code>samples.withdraw</code>, <code>samples.return</code></td>
+</tr>
+<tr>
+<td>Conservación y descarte</td>
+<td>Plazos, retenciones y eliminación</td>
+<td><code>samples.search</code>, <code>samples.retention_manage</code>, <code>samples.discard</code></td>
+</tr>
+<tr>
+<td>Informes y etiquetas</td>
+<td>Exportaciones, etiquetas, importación</td>
+<td><code>samples.export</code></td>
+</tr>
+<tr>
+<td>Configuración de muestras</td>
+<td>Parámetros y catálogos</td>
+<td><code>samples.configure</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="281-configuración-inicial">28.1 Configuración inicial</h2>
+<ol>
+<li><strong>Configuración de muestras → General.</strong> Revise:
+   - <strong>Módulo activo.</strong> Si se desactiva, el menú se oculta y la API del módulo responde «módulo
+     desactivado» (403). Los datos se conservan. La pantalla de configuración sigue visible para reactivarlo.
+   - <strong>Identificador de los racks:</strong> formato de fecha, sección por nombre o código, dígitos del
+     correlativo, separador, prefijo y sufijo. La vista previa muestra el resultado, por ejemplo
+     <code>13/12/2026 Bioquímica 001</code>.
+   - <strong>Escaneo:</strong> estrategia de llenado predeterminada, largo mínimo y máximo del código, formato opcional
+     (expresión regular), ventana de lectura repetida (segundos), liberación del rack por inactividad
+     (minutos) y confirmación sonora.
+   - <strong>Alertas:</strong> umbrales de ocupación (por omisión 80, 90 y 95 %) y días de aviso antes del descarte.</li>
+<li><strong>Tipos de muestra</strong> y <strong>Tipos de recipiente:</strong> catálogos editables (vienen precargados: suero, plasma,
+   sangre total, orina, LCR, ADN/ARN, alícuota…; microtubos de 0,5, 1,5 y 2 mL, crioviales, tubos de 3,5 y
+   5 mL). Un tipo de muestra puede indicar el rango de temperatura que requiere.</li>
+<li><strong>Políticas de conservación:</strong> plazo en días (vacío = indefinido), aviso anticipado y criterios
+   opcionales (tipo de muestra, sección, recipiente, temperatura). Se aplica la política <strong>más específica</strong>
+   (la que cumple más criterios). <strong>Ninguna muestra se elimina automáticamente.</strong></li>
+</ol>
+<p>Todos los cambios de configuración quedan en la auditoría.</p>
+<h2 id="282-equipos-y-ubicaciones">28.2 Equipos y ubicaciones</h2>
+<p>La jerarquía es flexible; ningún nivel intermedio es obligatorio:</p>
+<div class="highlight"><pre><span></span><code>Sede → Edificio → Piso → Sección o área → Sala → Equipo → Compartimento / estante / cajón / bandeja
+     → (subdivisiones) → Rack → Posición
+</code></pre></div>
+<ul>
+<li><strong>Nivel (sede, piso, área…):</strong> botón <strong>+ Nivel</strong>. Cada nivel puede depender de otro.</li>
+<li><strong>Equipo:</strong> congelador, refrigerador, ultracongelador, estante, gabinete, contenedor criogénico u otro.
+  Datos: código único, nombre, fabricante, modelo, número de serie, ubicación, sección, temperatura nominal
+  (texto libre: «Ambiente», «4 °C», «−20 °C»…), mínima y máxima permitidas y estado operativo (operativo,
+  en mantención, fuera de servicio, dado de baja). Un equipo que no está operativo no acepta muestras.</li>
+<li><strong>División interna:</strong> compartimentos, estantes, cajones, bandejas o subdivisiones de otra división. Puede
+  tener temperatura propia; si no, hereda la del equipo.</li>
+</ul>
+<blockquote>
+<p>La temperatura que muestra el sistema es la <strong>temperatura nominal configurada</strong>, no una medición de sensor.</p>
+</blockquote>
+<p>La pantalla muestra el árbol a la izquierda y, a la derecha, tarjetas de equipos con su ocupación, o la
+ficha del equipo o compartimento seleccionado con sus racks. Al elegir un rack se abre su cuadrícula.</p>
+<h2 id="283-plantillas-y-diseñador-de-racks">28.3 Plantillas y diseñador de racks</h2>
+<p>Una <strong>plantilla</strong> describe un formato de rack reutilizable; un <strong>rack</strong> es el objeto físico. Al crear un
+rack se copia la configuración de la versión vigente de la plantilla: <strong>modificar una plantilla no altera
+los racks ya creados</strong> (cada cambio crea una versión nueva; <strong>Plantillas → Versiones</strong> muestra cuántos racks
+usan cada una).</p>
+<p><strong>Diseñador de racks:</strong> nombre, tipo de rack y de recipiente, filas y columnas (hasta 60 × 60), forma de las
+posiciones (circular, cuadrada, rectangular), orientación, medidas opcionales, color, y:</p>
+<table>
+<thead>
+<tr>
+<th>Nomenclatura</th>
+<th>Ejemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Filas alfabéticas y columnas numéricas</td>
+<td>A1, A2, B1</td>
+</tr>
+<tr>
+<td>Filas y columnas numéricas</td>
+<td>1-1, 1-2</td>
+</tr>
+<tr>
+<td>Filas numéricas y columnas alfabéticas</td>
+<td>1A, 1B</td>
+</tr>
+<tr>
+<td>Numeración secuencial</td>
+<td>001, 002, 003</td>
+</tr>
+</tbody>
+</table>
+<p>Prefijos de fila y columna y separador opcionales. <strong>Orden de llenado:</strong> por filas, por columnas, inverso
+de cada uno, o en zigzag por filas o por columnas. Haga clic en una posición de la vista previa para
+<strong>deshabilitarla</strong> (queda con una X y no se usa). La vista previa muestra capacidad física, posiciones
+útiles, la primera y la última posición y el número de orden de cada una.</p>
+<p>Vienen cuatro plantillas: «Microtubos 1,5 mL — 9 × 9», «Microtubos 1,5 mL — 8 × 12»,
+«Microtubos 0,5 mL — 10 × 10» y «Tubos 3,5 mL — 6 × 8».</p>
+<h2 id="284-racks">28.4 Racks</h2>
+<p><strong>Nuevo rack:</strong> sección propietaria, plantilla, tipo de recipiente (opcional), temperatura propia
+(opcional; si no, se hereda), equipo y compartimento. Antes de crear se muestra el identificador que se
+asignará.</p>
+<p><strong>Identificador:</strong> <code>FECHA SECCIÓN CORRELATIVO</code>, por ejemplo <code>13/12/2026 Bioquímica 001</code>.</p>
+<ul>
+<li>La fecha es la del día en la <strong>zona horaria configurada</strong> en BK-LabStock (no la del navegador).</li>
+<li>El correlativo es por sección y por día, se asigna en una transacción con bloqueo (dos personas que
+  crean racks al mismo tiempo nunca obtienen el mismo número) y <strong>nunca se reutiliza</strong>, aunque el rack
+  se archive.</li>
+<li>El <strong>código de barras</strong> del rack es independiente y sin espacios, p. ej. <code>R-BQ-20261213-001</code>. Se imprime
+  en la etiqueta del rack (QR y Code 128) y puede escanearse en cualquier selector de rack.</li>
+<li>La <strong>sección propietaria</strong> puede ser distinta de la sección donde está físicamente el equipo.</li>
+</ul>
+<p><strong>Estados:</strong> vacío, parcialmente ocupado, completo (se calculan) y cerrado, en traslado, fuera de servicio,
+archivado (se asignan). Solo se puede archivar un rack vacío.</p>
+<p><strong>Detalle del rack:</strong> cuadrícula, resumen (capacidad, ocupadas, disponibles, reservadas y bloqueadas,
+próxima posición), ubicación completa y acciones: <strong>Almacenar muestras aquí</strong>, <strong>Trasladar rack</strong>,
+<strong>Estado</strong>, <strong>Editar datos</strong>, <strong>Geometría</strong>, <strong>Etiqueta</strong>, <strong>Mapa PDF</strong>, <strong>Contenido (Excel)</strong> e
+<strong>Historial</strong>.</p>
+<p><strong>Cuadrícula</strong> (abstracta; funciona en modo claro y oscuro):</p>
+<table>
+<thead>
+<tr>
+<th>Color</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Azul</td>
+<td>Ocupada</td>
+</tr>
+<tr>
+<td>Gris claro</td>
+<td>Disponible</td>
+</tr>
+<tr>
+<td>Verde claro con flecha</td>
+<td>Próxima posición</td>
+</tr>
+<tr>
+<td>Verde intenso</td>
+<td>Seleccionada o resaltada</td>
+</tr>
+<tr>
+<td>Amarillo con «R»</td>
+<td>Reservada (p. ej. para la devolución de una muestra retirada)</td>
+</tr>
+<tr>
+<td>Gris oscuro con X</td>
+<td>Bloqueada o deshabilitada</td>
+</tr>
+<tr>
+<td>Borde rojo</td>
+<td>Muestra con plazo de conservación cumplido</td>
+</tr>
+</tbody>
+</table>
+<p>Vistas <strong>Compacta</strong>, <strong>Con códigos</strong> y <strong>Tabla</strong>; ampliación (−/+) que se recuerda; <strong>Mostrar recorrido</strong>
+numera el orden de llenado. Al pasar el puntero se ve la posición, el código y la fecha. Al hacer clic en
+una posición se abre su ficha: datos de la muestra, historial, y bloquear, reservar o liberar la posición.</p>
+<p><strong>Trasladar rack:</strong> cambia el equipo o compartimento; <strong>todas las muestras del rack cambian de ubicación
+automáticamente</strong> (la ubicación de cada muestra se deriva del rack) y cada una registra el traslado en su
+historial. Si la temperatura del destino no es compatible con las muestras, el sistema pide confirmar.</p>
+<p><strong>Geometría:</strong> cambiar filas, columnas o posiciones deshabilitadas exige revisar el plan (qué posiciones se
+agregan o se quitan), un motivo y confirmar. No se permite si alguna posición ocupada o reservada
+desaparecería ni con una sesión de almacenamiento activa.</p>
+<h2 id="285-almacenar-muestras-por-escaneo">28.5 Almacenar muestras por escaneo</h2>
+<ol>
+<li><strong>Almacenar muestras.</strong> Si tiene una sesión abierta aparece <strong>Continuar sesión</strong>.</li>
+<li>Elija el rack: escanee su código de barras, búsquelo en la lista (solo racks que aceptan muestras) o
+   pulse <strong>Crear un rack nuevo</strong>.</li>
+<li><strong>Verifique</strong> el rack: identificador, ubicación, temperatura, capacidad, ocupadas, disponibles y próxima
+   posición. Si el rack no tiene ubicación, asígnela ahí mismo. Elija los datos predeterminados de la
+   sesión (tipo de muestra, recipiente, sección) y la estrategia de llenado. Pulse <strong>Iniciar almacenamiento</strong>.</li>
+<li>Escanee las muestras una tras otra. El cursor queda siempre en el campo de lectura. Cada lectura:
+   - se guarda <strong>en el servidor de inmediato</strong> (si se cierra el navegador no se pierde nada);
+   - muestra el resultado en grande: código → posición, y la siguiente posición;
+   - aparece en <strong>Lecturas recientes</strong> y en la cuadrícula.</li>
+<li><strong>Finalizar almacenamiento</strong> muestra el resumen: rack, ubicación, total, primera y última posición,
+   rechazadas, usuario, inicio y término, y permite <strong>Almacenar en otro rack</strong> o <strong>Continuar en este rack</strong>.</li>
+</ol>
+<p><strong>Estrategias de llenado</strong></p>
+<ul>
+<li><strong>Secuencial continuo</strong> (por omisión): sigue el orden de llenado desde la última posición usada y <strong>nunca
+  retrocede</strong>, aunque se libere una posición anterior. Al llegar al final informa «el recorrido terminó»
+  (distinto de «rack completo» si quedan espacios libres) y ofrece reutilizar espacios, elegir una posición
+  libre, cambiar de rack o finalizar.</li>
+<li><strong>Reutilizar espacios libres:</strong> usa la primera posición libre según el orden de llenado.</li>
+<li><strong>Elegir posición manualmente:</strong> haga clic en una posición disponible; la próxima lectura irá ahí.</li>
+</ul>
+<p><strong>Ejemplo.</strong> Rack 8 × 12, llenado por filas: la primera muestra va a A1; después de 24 muestras (A1…B12)
+la siguiente va a C1. Si se continúa el rack días después, la primera muestra nueva va a la posición
+siguiente a la última usada (C1…C5), y al buscar <code>3213435</code> el sistema muestra «Congelador 01 · Cajón 02 ·
+Rack 13/12/2026 Bioquímica 001 · Posición C5».</p>
+<p><strong>Lecturas que NO avanzan la posición</strong></p>
+<table>
+<thead>
+<tr>
+<th>Caso</th>
+<th>Qué muestra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Misma lectura dentro de la ventana configurada</td>
+<td>«Lectura repetida», sin registrar nada</td>
+</tr>
+<tr>
+<td>Muestra ya almacenada</td>
+<td>Su ubicación actual, con <strong>Omitir lectura</strong>, <strong>Consultar muestra</strong>, <strong>Trasladar muestra</strong> y <strong>Registrar una nueva alícuota</strong></td>
+</tr>
+<tr>
+<td>Muestra retirada</td>
+<td>Indica que debe devolverse desde «Retiros y devoluciones»</td>
+</tr>
+<tr>
+<td>Código inválido (largo, formato, caracteres)</td>
+<td>El motivo</td>
+</tr>
+<tr>
+<td>Código de un rack escaneado por error</td>
+<td>Aviso de que es un rack</td>
+</tr>
+<tr>
+<td>Rack cerrado, fuera de servicio, en traslado o en un equipo no operativo</td>
+<td>El motivo</td>
+</tr>
+<tr>
+<td>Temperatura o recipiente incompatibles</td>
+<td>El motivo</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Conexión inestable.</strong> Si el servidor no responde, la lectura queda <strong>pendiente de confirmación</strong> (se ve
+aparte, con un reloj) y se reintenta sola cada 3 segundos con el mismo identificador; el servidor no la
+duplica. Una lectura pendiente <strong>no se muestra como registrada</strong>.</p>
+<p><strong>Un rack, una sesión.</strong> Mientras alguien almacena en un rack, el rack queda bloqueado para otras sesiones.
+Si esa sesión queda inactiva más del tiempo configurado, otro usuario puede <strong>tomar el rack</strong>; un usuario
+con <code>samples.configure</code> puede tomarlo en cualquier momento. La toma queda auditada.</p>
+<p><strong>Alícuotas.</strong> Pulse <strong>Registrar una nueva alícuota</strong> sobre una muestra ya almacenada y escanee el código
+<strong>propio</strong> de la alícuota: queda vinculada a la muestra original.</p>
+<h2 id="286-buscar-y-localizar-una-muestra">28.6 Buscar y localizar una muestra</h2>
+<p><strong>Buscar muestras:</strong> escanee o escriba el código (o el código LIS, o el identificador interno) y pulse
+Enter. Si existe, muestra en grande el equipo, la temperatura, el compartimento, el rack y la <strong>posición</strong>,
+además del tipo, la fecha de almacenamiento, el estado, las alícuotas y el historial. <strong>Ver ubicación</strong>
+abre «Equipos y ubicaciones» con el árbol expandido hasta el rack y la posición <strong>resaltada</strong> en la
+cuadrícula. Si no existe con el código exacto, propone coincidencias parciales. Una muestra retirada o
+descartada muestra su última ubicación conocida.</p>
+<p><strong>Búsqueda avanzada:</strong> por tipo, sección, equipo, rack, estado, recipiente y rango de fechas.</p>
+<p><strong>Búsqueda múltiple (lista de recuperación):</strong> pegue o escanee varios códigos y pulse <strong>Generar lista de
+recuperación</strong>. El resultado se agrupa por equipo, compartimento y rack (para abrir cada equipo una sola
+vez), indica los códigos no encontrados y los que no están almacenados, y se exporta a PDF, Excel o CSV.</p>
+<h2 id="287-traslados-retiros-y-devoluciones">28.7 Traslados, retiros y devoluciones</h2>
+<ul>
+<li><strong>Trasladar una muestra</strong> (<em>Movimientos de muestras</em>): escanee la muestra, elija el rack de destino y,
+  si quiere, la posición en la cuadrícula (si no, la próxima disponible), e indique el motivo. El traslado es
+  atómico: o se completa entero o no cambia nada.</li>
+<li><strong>Retirar</strong> (<em>Retiros y devoluciones</em>): motivo, destino opcional y <strong>Reservar la posición original</strong> (la
+  posición queda en amarillo y no se ocupa con otra muestra).</li>
+<li><strong>Devolver:</strong> a la posición original, o a otro rack (próxima posición o una posición elegida). Si se
+  devuelve a otro lugar, la reserva original se libera.</li>
+</ul>
+<p>Todo queda en el historial de la muestra, que es <strong>inmutable</strong> (la base de datos rechaza modificarlo o
+borrarlo) y también en la auditoría general.</p>
+<h2 id="288-conservación-y-descarte">28.8 Conservación y descarte</h2>
+<ul>
+<li><strong>Por vencer y vencidas:</strong> muestras cuya fecha de eliminación programada llega en los próximos N días (o
+  ya pasó). Seleccione y use <strong>Extender conservación</strong> (nueva fecha o indefinida, con justificación),
+  <strong>Retener</strong> (bloquea el descarte; p. ej. por investigación o requerimiento legal), <strong>Liberar retención</strong> o
+  <strong>Descartar</strong>.</li>
+<li><strong>Descartar por código</strong> y <strong>Descartar contenido de un rack</strong>. El descarte exige el permiso
+  <code>samples.discard</code>, motivo, método opcional y escribir DESCARTAR. Si el contenido cambió mientras se
+  preparaba, el sistema lo rechaza. El descarte libera las posiciones y conserva todo el historial.</li>
+<li><strong>Descartes registrados:</strong> quién, cuándo, cuántas, motivo y método.</li>
+</ul>
+<h2 id="289-informes-etiquetas-e-importación">28.9 Informes, etiquetas e importación</h2>
+<ul>
+<li><strong>Exportaciones (Excel, CSV o PDF):</strong> inventario de muestras, ocupación por equipo y sección, contenido de
+  un rack y <strong>mapa del rack</strong> (PDF con la cuadrícula en colores, o Excel), lista de recuperación, historial
+  de movimientos y muestras por vencer.</li>
+<li><strong>Etiquetas PDF (QR y Code 128)</strong> de racks (identificador, recipiente, «N filas × M columnas», fecha,
+  sección, código y, opcionalmente, la ubicación), muestras y alícuotas (por código), equipos,
+  compartimentos y niveles. Tamaño, copias y hoja carta configurables.</li>
+<li><strong>Importación masiva</strong> (<em>Administración → Importación masiva → Muestras</em>; requiere <code>imports.run</code> y
+  <code>samples.register</code>): código, código LIS, muestra original, tipo, recipiente, fecha, sección, equipo,
+  compartimento, rack (identificador o código de barras), fila y columna o posición, volumen y
+  observaciones. La vista previa detecta códigos duplicados (en el sistema y en el archivo), racks
+  inexistentes, posiciones inválidas, ocupadas, bloqueadas, reservadas o repetidas en el archivo, conflictos
+  de ubicación y recipiente o temperatura incompatibles. Nada se guarda hasta confirmar.</li>
+</ul>
+<h2 id="2810-permisos">28.10 Permisos</h2>
+<table>
+<thead>
+<tr>
+<th>Permiso</th>
+<th>Permite</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>samples.view</code></td>
+<td>Ver el módulo y su panel</td>
+</tr>
+<tr>
+<td><code>samples.search</code></td>
+<td>Buscar muestras y ver su ubicación</td>
+</tr>
+<tr>
+<td><code>samples.locations_view</code></td>
+<td>Ver equipos, ubicaciones, racks y plantillas</td>
+</tr>
+<tr>
+<td><code>samples.register</code></td>
+<td>Registrar o corregir datos de muestras e importarlas</td>
+</tr>
+<tr>
+<td><code>samples.store</code></td>
+<td>Almacenar muestras por escaneo</td>
+</tr>
+<tr>
+<td><code>samples.racks_create</code></td>
+<td>Crear racks</td>
+</tr>
+<tr>
+<td><code>samples.templates_manage</code></td>
+<td>Crear y modificar plantillas</td>
+</tr>
+<tr>
+<td><code>samples.equipment_manage</code></td>
+<td>Administrar equipos, divisiones y niveles</td>
+</tr>
+<tr>
+<td><code>samples.locations_manage</code></td>
+<td>Editar racks, estados, posiciones y geometría</td>
+</tr>
+<tr>
+<td><code>samples.move</code> / <code>samples.racks_move</code></td>
+<td>Trasladar muestras / racks</td>
+</tr>
+<tr>
+<td><code>samples.withdraw</code> / <code>samples.return</code></td>
+<td>Retirar / devolver</td>
+</tr>
+<tr>
+<td><code>samples.discard</code></td>
+<td>Descartar</td>
+</tr>
+<tr>
+<td><code>samples.retention_manage</code></td>
+<td>Políticas, extensiones y retenciones</td>
+</tr>
+<tr>
+<td><code>samples.export</code></td>
+<td>Exportar e imprimir etiquetas</td>
+</tr>
+<tr>
+<td><code>samples.audit</code></td>
+<td>Ver historiales</td>
+</tr>
+<tr>
+<td><code>samples.configure</code></td>
+<td>Configurar el módulo y tomar racks bloqueados</td>
+</tr>
+</tbody>
+</table>
+<p>Roles predeterminados: el <strong>operador</strong> puede ver, buscar, almacenar, crear racks, trasladar, retirar y
+devolver; el <strong>supervisor</strong> además traslada racks, administra ubicaciones, conservación y descarte,
+exporta y ve historiales; el <strong>administrador de inventario</strong> tiene todo salvo descartar y configurar; el
+<strong>auditor</strong> solo consulta, exporta y ve historiales. La <strong>restricción por sección</strong> se aplica: un usuario
+ve los racks y muestras de sus secciones (por sección propietaria o por la sección del equipo donde están).</p>
+<h2 id="2811-integración-con-lis-api">28.11 Integración con LIS (API)</h2>
+<p>Preparada para integrarse con un LIS mediante la API REST y tokens (capítulo 19). <strong>HL7 no está
+implementado.</strong> Endpoints principales (todos bajo <code>/api/samples/</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Método y ruta</th>
+<th>Permiso</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET items/lookup/?code=</code></td>
+<td><code>samples.search</code></td>
+<td>Ubicación actual exacta de una muestra (404 con coincidencias parciales si no existe)</td>
+</tr>
+<tr>
+<td><code>GET items/?q=&amp;status=&amp;rack=…</code></td>
+<td><code>samples.search</code></td>
+<td>Búsqueda</td>
+</tr>
+<tr>
+<td><code>POST items/</code></td>
+<td><code>samples.register</code></td>
+<td>Registrar una muestra sin almacenarla</td>
+</tr>
+<tr>
+<td><code>POST items/retrieval/</code></td>
+<td><code>samples.search</code></td>
+<td>Lista de recuperación de varios códigos</td>
+</tr>
+<tr>
+<td><code>GET items/{id}/history/</code></td>
+<td><code>samples.audit</code></td>
+<td>Historial</td>
+</tr>
+<tr>
+<td><code>POST sessions/</code> · <code>POST sessions/{id}/scan/</code> · <code>POST sessions/{id}/finish/</code></td>
+<td><code>samples.store</code></td>
+<td>Almacenar por escaneo (idempotente con <code>client_id</code>)</td>
+</tr>
+<tr>
+<td><code>GET racks/</code> · <code>GET racks/{id}/grid/</code> · <code>GET racks/by_code/?code=</code></td>
+<td><code>samples.locations_view</code></td>
+<td>Racks y cuadrícula</td>
+</tr>
+<tr>
+<td><code>POST items/{id}/move/</code> · <code>withdraw/</code> · <code>return/</code></td>
+<td><code>samples.move</code> · <code>withdraw</code> · <code>return</code></td>
+<td>Movimientos</td>
+</tr>
+<tr>
+<td><code>GET dashboard/</code> · <code>GET export/{inventory,rack,map,occupancy}/</code></td>
+<td><code>samples.view</code> · <code>samples.export</code></td>
+<td>Indicadores y archivos</td>
+</tr>
+</tbody>
+</table>
+<p>Ejemplo:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer lsk_XXXX"</span><span class="w"> </span><span class="s2">"https://inventario.bklab.test/api/samples/items/lookup/?code=3213435"</span>
+</code></pre></div>
+<h2 id="2812-notas-técnicas">28.12 Notas técnicas</h2>
+<ul>
+<li>Aplicación Django <code>apps.samples</code>; tablas <code>samples_*</code> en la <strong>misma base PostgreSQL</strong>. Los respaldos y la
+  restauración existentes las incluyen sin cambios.</li>
+<li>Migraciones <code>samples.0001</code>, <code>samples.0002</code> (catálogos iniciales, desencadenadores de inmutabilidad y de
+  ciclos) y <code>accounts.0015</code> (permisos para los roles predeterminados). No modifican ni eliminan tablas
+  existentes; son compatibles con instalaciones 1.5.0.</li>
+<li>Integridad garantizada en la base de datos: una muestra por posición y una posición por muestra; código
+  único entre muestras no descartadas; una sesión activa por rack; correlativo único por sección y día;
+  historial, lecturas, movimientos de racks, descartes y versiones de plantillas inmutables; jerarquías sin
+  ciclos.</li>
+<li>Concurrencia: bloqueo de fila del rack y de la sesión en cada lectura, secuencia con bloqueo para los
+  correlativos, <code>client_id</code> único por sesión para reintentos.</li>
+<li>Sin dependencias nuevas. Pruebas: <code>backend/tests/test_samples.py</code> y el recorrido de navegador
+  <code>e2e/samples.mjs</code> (<code>e2e/run.sh samples</code>).</li>
+</ul>
+<h2 id="2813-limitaciones-conocidas">28.13 Limitaciones conocidas</h2>
+<ul>
+<li>La temperatura es nominal (configurada); no hay lectura de sensores.</li>
+<li>HL7 no está implementado (sí la API REST con tokens).</li>
+<li>La importación masiva de muestras exige además el permiso general <code>imports.run</code>.</li>
+<li>No se registran datos personales de pacientes; el módulo no los solicita.</li>
+</ul><p class="pie">LabStock Manager 1.6.0 · 28. Almacenamiento y trazabilidad de muestras (1.6.0)</p></body></html>

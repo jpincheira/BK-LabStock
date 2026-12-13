@@ -26,10 +26,14 @@ export function useNavGroups() {
   const p = usePersonalization();
   const t = useTerm();
   const modules = useCustomModules(!!me);
+  // Módulo de muestras desactivado: se oculta (salvo su configuración, para poder reactivarlo).
+  const samples = useQuery({ queryKey: ["samples-status"], queryFn: () => api<{ enabled: boolean }>("/samples/status/"), enabled: !!me, staleTime: 60_000 });
+  const samplesOff = samples.data?.enabled === false;
   const cfg = p.modules || {};
   const myRoles = me?.roles ?? [];
   const visible = (i: NavItem) => {
     if (i.perm && !can(i.perm)) return false;
+    if (samplesOff && i.to.startsWith("/muestras") && i.to !== "/muestras/configuracion") return false;
     const c = cfg[i.to];
     if (!c || LOCKED_ROUTES.includes(i.to)) return true;
     if (c.enabled === false) return false;

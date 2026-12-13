@@ -1,5 +1,37 @@
 # Historial de cambios
 
+## 1.6.0 — 13-12-2026 (almacenamiento y trazabilidad de muestras)
+
+**Nuevo: módulo «Almacenamiento de muestras»** (capítulo 28), integrado en la misma aplicación y base de datos.
+- **Jerarquía física flexible:** sede, edificio, piso, sección o área, sala, equipos (congeladores,
+  refrigeradores, ultracongeladores, estantes, gabinetes, contenedores criogénicos) con temperatura nominal y
+  estado operativo, y compartimentos, estantes, cajones o bandejas anidados.
+- **Diseñador y plantillas de racks:** filas y columnas hasta 60 × 60, cuatro nomenclaturas, seis órdenes de
+  llenado, posiciones deshabilitadas, vista previa; versiones (los racks existentes conservan su configuración).
+- **Racks con identificador permanente** `FECHA SECCIÓN CORRELATIVO` (p. ej. `13/12/2026 Bioquímica 001`), correlativo
+  por sección y día asignado en una transacción y nunca reutilizado, y código de barras propio
+  (`R-BQ-20261213-001`). Formato configurable.
+- **Almacenamiento por escaneo:** cada lectura se guarda al instante y sin duplicarse ante reintentos;
+  llenado secuencial que no retrocede, reutilización de espacios o posición manual; duplicados, lecturas
+  repetidas e inválidas no avanzan la posición; continuar racks parcialmente ocupados; un rack por sesión con
+  recuperación y toma de racks bloqueados; cola de reintento visible si se pierde la conexión; alícuotas.
+- **Búsqueda y localización:** ubicación exacta por código con «Ver ubicación» (árbol expandido y posición
+  resaltada), búsqueda avanzada y lista de recuperación agrupada por equipo, compartimento y rack.
+- **Cuadrícula del rack** (CSS Grid, modo claro y oscuro): ocupada, disponible, próxima, seleccionada,
+  reservada, bloqueada y conservación cumplida; vistas compacta, con códigos y tabla; ampliación y recorrido.
+- **Trazabilidad:** traslados atómicos de muestras y de racks (las muestras siguen al rack), retiros con
+  reserva de la posición, devoluciones, historial inmutable en la base de datos y en la auditoría.
+- **Conservación y descarte:** políticas por tipo, sección, recipiente o temperatura; avisos; extensión,
+  retención y descarte explícito con motivo. Nunca se elimina nada automáticamente.
+- **Panel** con ocupación por equipo y sección y umbrales de alerta (80/90/95 %), etiquetas PDF (QR y Code 128),
+  exportaciones Excel, CSV y PDF (incluido el mapa del rack), importación masiva con vista previa y API REST
+  preparada para LIS (sin HL7).
+- **18 permisos nuevos** `samples.*`, asignados a los roles predeterminados; restricción por sección.
+  El módulo puede desactivarse desde su configuración.
+
+**Actualización:** migraciones `samples.0001`–`0002` y `accounts.0015`. Solo agregan tablas y permisos; no
+modifican datos existentes. Los respaldos incluyen las tablas nuevas sin cambios en los scripts.
+
 ## 1.5.0 — 09-12-2026 (recepción contra órdenes de compra, inventario por escaneo y bandeja de Windows)
 
 **Nuevo**

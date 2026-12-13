@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, Upload } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, upload } from "../api";
 import { Button, ErrorNote, Field, PageHeader, useToast } from "../ui";
 
@@ -8,7 +9,8 @@ export default function ImportPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const catalog = useQuery({ queryKey: ["imports"], queryFn: () => api<any[]>("/imports/") });
-  const [entity, setEntity] = useState("products");
+  const [sp] = useSearchParams();
+  const [entity, setEntity] = useState(sp.get("entity") || "products");
   const [file, setFile] = useState<File | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [update, setUpdate] = useState(false);

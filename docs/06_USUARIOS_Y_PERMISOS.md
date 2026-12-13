@@ -22,6 +22,13 @@ aprobar, rechazar, pedir correcciones, cancelar, gestionar aprobadas, configurar
 historial). Ningún comportamiento depende del nombre del rol: combine los permisos en roles propios. La
 actualización asignó los permisos nuevos a quien ya tenía el equivalente (detalle en 23.9).
 
+Desde la versión 1.6.0 existe el grupo «Almacenamiento de muestras» (18 permisos `samples.*`: ver,
+buscar, ubicaciones, registrar, almacenar, crear racks, plantillas, equipos, administrar ubicaciones,
+trasladar muestras y racks, retirar, devolver, descartar, conservación, exportar, historial y configurar).
+La actualización los asignó a los roles predeterminados (operador, supervisor, administrador de
+inventario y auditor; detalle en 28.10). Los roles personalizados no reciben permisos nuevos: asígnelos
+desde **Usuarios y permisos → Roles**.
+
 ## 6.2 Crear un usuario
 
 1. **Nuevo usuario**.

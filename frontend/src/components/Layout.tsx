@@ -46,7 +46,7 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
               <div key={g.group}>
                 {open && <div className="nav-group px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.group}</div>}
                 {items.map((i) => (
-                  <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label}
+                  <NavLink key={i.to} to={i.to} end={i.to === "/" || i.to === "/muestras"} title={i.label}
                     className={({ isActive }) => navy ? `nav-link flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm ${isActive ? "active" : ""}`
                       : `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm ${isActive ? "bg-primary/10 font-medium text-primary" : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>
                     <span className="relative shrink-0"><i.icon size={17} />
