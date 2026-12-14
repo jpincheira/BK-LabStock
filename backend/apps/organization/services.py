@@ -603,3 +603,40 @@ def release_reservations(unit, compartment=None, *, user, reason, request=None):
           entity="storage_compartment" if compartment else "storage_unit",
           changes={"reservas liberadas": detail[:500]}, detail=f"{len(rows)} existencia(s). {reason.strip()}")
     return len(rows)
+
+
+def adopt_location(loc, note=""):
+    """Ancla una dirección de stock creada al estilo de 1.6.0 (API /locations/, importaciones, datos de demostración)
+    a la estructura central: una ubicación raíz registra su unidad de almacenamiento; una hija, su compartimento.
+    Devuelve la unidad o el compartimento creado, o None si no correspondía (ya anclada o superior sin anclar)."""
+    from apps.inventory.models import Location
+
+    if loc.storage_unit_id:
+        return None
+    parent = loc.parent
+    if parent is None:
+        code, i = loc.code, 2
+        while StorageEquipment.objects.filter(code=code).exists():
+            code, i = f"{loc.code[:36]}-{i}", i + 1
+        unit = StorageEquipment.objects.create(
+            code=code, name=loc.name, equipment_type=LOCATION_TO_UNIT_TYPE.get(loc.type, "other"), temp_min=loc.temp_min,
+            temp_max=loc.temp_max, purpose="reagents", section=loc.section,
+            usage_mode=UsageMode.EXCLUSIVE if loc.section_id else UsageMode.GENERAL, is_active=loc.is_active, notes=note)
+        if loc.section_id:
+            unit.sections.add(loc.section_id)
+        Location.objects.filter(pk=loc.pk).update(storage_unit=unit)
+        loc.storage_unit = unit
+        return unit
+    if parent.storage_unit_id is None:
+        return None  # ubicación heredada sin anclar: conserva el comportamiento de 1.6.0
+    unit = parent.storage_unit
+    comp = StorageCompartment.objects.create(
+        equipment=unit, parent=parent.compartment, code=_unique_comp_code(unit, loc.code), name=loc.name,
+        kind=loc.type if loc.type in ("shelf", "drawer", "tray") else "compartment", is_active=loc.is_active, notes=note)
+    Location.objects.filter(pk=loc.pk).update(storage_unit=unit, compartment=comp)
+    loc.storage_unit, loc.compartment = unit, comp
+    return comp
+
+
+LOCATION_TO_UNIT_TYPE = {"warehouse": "warehouse", "fridge": "fridge", "freezer": "freezer", "ult_freezer": "ult_freezer",
+                         "shelf": "shelving", "cabinet": "gabinete"}

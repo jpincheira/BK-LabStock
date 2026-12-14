@@ -79,7 +79,7 @@ export function LocationBlock({ loc, compact, title = "Ubicación física" }: { 
   const rows: [string, ReactNode][] = [
     ["Sede", loc.site], ["Edificio", loc.building], ["Piso", loc.floor],
     ...((loc.levels ?? []).map((l: any) => [l.kind, l.name]) as [string, string][]),
-    ["Sección", loc.section || loc.area], ["Equipo", loc.equipment?.name],
+    ["Sección", loc.section || loc.area], ["Unidad de almacenamiento", loc.equipment?.name],
     ["Temperatura nominal", loc.temperature ? <span key="t">{loc.temperature} <span className="text-xs text-slate-500">(configurada, no medida)</span></span> : ""],
     ["Compartimento", (loc.compartments ?? []).map((c: any) => c.name).join(" / ")],
     ["Rack", loc.rack?.display_name],
@@ -370,7 +370,7 @@ export function EquipmentCompartmentSelect({ equipment, compartment, onChange }:
   const comps = (o?.compartments ?? []).filter((c) => c.equipment === equipment);
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Equipo de almacenamiento" required>
+      <Field label="Unidad de almacenamiento" required>
         <select className="input" value={equipment ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null, null)}>
           <option value="">— Seleccione —</option>
           {(o?.equipment ?? []).map((e) => <option key={e.id} value={e.id} disabled={e.status !== "operational"}>{e.name}{e.temperature ? ` (${e.temperature})` : ""}{e.status !== "operational" ? " · no operativo" : ""}</option>)}
@@ -378,7 +378,7 @@ export function EquipmentCompartmentSelect({ equipment, compartment, onChange }:
       </Field>
       <Field label="Compartimento / estante / bandeja">
         <select className="input" value={compartment ?? ""} onChange={(e) => onChange(equipment, e.target.value ? Number(e.target.value) : null)} disabled={!equipment}>
-          <option value="">— Directamente en el equipo —</option>
+          <option value="">— Directamente en la unidad —</option>
           {comps.map((c) => <option key={c.id} value={c.id}>{c.path}{c.temperature ? ` (${c.temperature})` : ""}</option>)}
         </select>
       </Field>
@@ -425,7 +425,7 @@ export function CreateRackForm({ onCreated, onCancel, defaultTemplate }: { onCre
             <option value="">— El de la plantilla —</option>{o?.container_types.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </Field>
-        <Field label="Temperatura de almacenamiento" hint={`Vacío: se hereda ${comp?.temperature ? `del compartimento (${comp.temperature})` : eq?.temperature ? `del equipo (${eq.temperature})` : "del equipo o compartimento"}.`}>
+        <Field label="Temperatura de almacenamiento" hint={`Vacío: se hereda ${comp?.temperature ? `del compartimento (${comp.temperature})` : eq?.temperature ? `de la unidad (${eq.temperature})` : "de la unidad o compartimento"}.`}>
           <input className="input" value={v.temperature_label} onChange={(e) => setV({ ...v, temperature_label: e.target.value })} placeholder={comp?.temperature || eq?.temperature || ""} />
         </Field>
       </div>

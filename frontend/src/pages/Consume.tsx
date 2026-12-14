@@ -32,6 +32,9 @@ export default function Consume() {
   const reasons = useQuery({ queryKey: ["option-lists", "motivos_egreso"], queryFn: () => api("/option-lists/motivos_egreso/") });
   const current = useQuery({ queryKey: ["consumption-current"], queryFn: () => api("/consumption-sessions/current/") });
   const past = useList<any>("consumption-sessions", { page_size: 6 });
+  // Sección consumidora (1.7.0): quién usa el stock, con independencia de dónde está guardado. Se mantiene durante la sesión.
+  const consumerInfo = useQuery({ queryKey: ["consumer-sections"], queryFn: () => api<{ sections: { id: number; name: string }[]; default: number | null; active: number | null }>("/consumer-sections/") });
+  const [consumer, setConsumer] = useState("");
   const [code, setCode] = useState("");
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
@@ -51,6 +54,13 @@ export default function Consume() {
 
   const activeReasons = (reasons.data?.items ?? []).filter((r: any) => r.is_active && (can("consumption.dispose") || !r.behavior?.disposal));
   useEffect(() => { if (!reason && activeReasons.length) setReason(String((activeReasons.find((r: any) => r.is_default) ?? activeReasons[0]).id)); }, [activeReasons, reason]);
+  useEffect(() => { if (!consumer && consumerInfo.data?.active) setConsumer(String(consumerInfo.data.active)); }, [consumerInfo.data, consumer]);
+  const consumerSections = consumerInfo.data?.sections ?? [];
+  const changeConsumer = async (value: string) => {
+    setConsumer(value);
+    if (value) { try { await api("/consumer-sections/", { method: "POST", body: { consumer_section: Number(value) } }); qc.invalidateQueries({ queryKey: ["consumption-current"] }); } catch (e) { fail((e as Error).message); } }
+    inputRef.current?.focus();
+  };
   useEffect(() => { if (auto === null && settings.data) setAuto(!!settings.data.auto_deduct_on_scan); }, [settings.data, auto]);
   const modalOpen = !!(choices || fefo || dup);
   useEffect(() => { if (!modalOpen) inputRef.current?.focus(); }, [modalOpen, feedback]);
@@ -60,14 +70,18 @@ export default function Consume() {
   const doConsume = async (p: Pending, extra: Record<string, any> = {}, key: string = crypto.randomUUID()) => {
     setBusy(true);
     try {
-      const mv = await api("/consume/", { method: "POST", body: { lot: p.lot, location: p.location, quantity: qty || "1", reason, equipment: equipment || null, idempotency_key: key, ...extra } });
-      setFeedback({ ok: true, text: `Descontado: ${mv.product_name} · lote ${mv.lot_number} · ${fmtQty(-mv.quantity)} u. Saldo en ${mv.location_code}: ${fmtQty(mv.balance_after)}.` });
+      const mv = await api("/consume/", { method: "POST", body: { lot: p.lot, location: p.location, quantity: qty || "1", reason, equipment: equipment || null, consumer_section: consumer || null, idempotency_key: key, ...extra } });
+      setFeedback({ ok: true, text: `Descontado: ${mv.product_name} · lote ${mv.lot_number} · ${fmtQty(-mv.quantity)} u. Saldo en ${mv.location_code}: ${fmtQty(mv.balance_after)}.${mv.consumer_section_name ? ` Consumo de ${mv.consumer_section_name}.` : ""}` });
       beep(true);
       setChoices(null); setFefo(null); setDup(null); setJustification("");
       ["consumption-current", "consumption-sessions", "stock", "dashboard", "lots", "movements"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.data?.confirm === "fefo") { beep(false); setChoices(null); setFefo({ pending: p, data: e.data.fefo, canOverride: e.data.can_override }); }
       else if (e instanceof ApiError && e.status === 409 && e.data?.confirm === "duplicate") { beep(false); setDup({ pending: p, text: e.message, extra }); }
+      else if (e instanceof ApiError && e.data?.reason === "consumer_section_required") {
+        // Stock compartido y usuario con varias secciones sin una predeterminada: se elige una vez y queda para la sesión.
+        setFefo(null); setDup(null); setChoices(null); fail("Seleccione la sección consumidora y vuelva a escanear. Quedará seleccionada durante la sesión.");
+      }
       else { setFefo(null); setDup(null); setChoices(null); fail((e as Error).message); }
     } finally { setBusy(false); }
   };
@@ -79,8 +93,8 @@ export default function Consume() {
     if (!value) return;
     if (!reason) return fail("Seleccione un motivo de egreso.");
     try {
-      const r = await api("/scan/", { method: "POST", body: { code: value } });
-      if (!r.candidates.length) return fail(`${r.product.name}: sin existencias disponibles en sus secciones.`);
+      const r = await api("/scan/", { method: "POST", body: { code: value, consumer_section: consumer || null } });
+      if (!r.candidates.length) return fail(`${r.product.name}: sin existencias disponibles para ${consumerSections.find((x) => String(x.id) === consumer)?.name ?? "sus secciones"}.`);
       if (r.unambiguous && auto) return doConsume({ lot: r.candidates[0].lot, location: r.candidates[0].location, label: r.candidates[0].lot_number });
       setChoices(r);
     } catch (err) { fail((err as Error).message); }
@@ -88,8 +102,8 @@ export default function Consume() {
 
   const movements: any[] = current.data?.movements ?? [];
   const exportList = () => downloadCsv(`consumos-sesion-${current.data.session.id}.csv`, [
-    ["Fecha", "Código", "Producto", "Lote", "Ubicación", "Cantidad", "Motivo", "Usuario"],
-    ...movements.map((m) => [fmtDateTime(m.created_at), m.product_code, m.product_name, m.lot_number, m.location_code, -Number(m.quantity), m.reason_label, m.username]),
+    ["Fecha", "Código", "Producto", "Lote", "Ubicación", "Sección consumidora", "Cantidad", "Motivo", "Usuario"],
+    ...movements.map((m) => [fmtDateTime(m.created_at), m.product_code, m.product_name, m.lot_number, m.location_path || m.location_code, m.consumer_section_name ?? "", -Number(m.quantity), m.reason_label, m.username]),
   ]);
   const clearList = async () => {
     await api(`/consumption-sessions/${current.data.session.id}/close/`, { method: "POST" });
@@ -102,6 +116,16 @@ export default function Consume() {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <form onSubmit={scan} className="card space-y-3 p-4">
+            {consumerSections.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900" data-testid="consumer-section">
+                <span className="font-medium">Sección consumidora:</span>
+                {consumerSections.length === 1 ? <span>{consumerSections[0].name}</span> : (
+                  <select name="consumer_section" aria-label="Sección consumidora" className="input w-auto py-1.5" value={consumer} onChange={(e) => changeConsumer(e.target.value)}>
+                    <option value="">Automática (según el stock)</option>
+                    {consumerSections.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>)}
+                <span className="text-xs text-slate-500">Se registra en cada consumo y se mantiene durante la sesión.</span>
+              </div>)}
             <div className="grid gap-3 sm:grid-cols-4">
               <Field label="Código" className="sm:col-span-2">
                 <div className="relative">
@@ -140,7 +164,8 @@ export default function Consume() {
               { header: "Hora", cell: (m) => fmtDateTime(m.created_at).slice(11) },
               { header: "Producto", cell: (m) => m.product_name },
               { header: "Lote", cell: (m) => m.lot_number },
-              { header: "Ubicación", cell: (m) => m.location_code },
+              { header: "Ubicación", cell: (m) => <span title={m.location_path}>{m.location_code}</span> },
+              { header: "Consumió", cell: (m) => m.consumer_section_name ?? "—" },
               { header: "Cantidad", className: "text-right", cell: (m) => <span className="tabular-nums">{fmtQty(-m.quantity)}</span> },
               { header: "Motivo", cell: (m) => m.reason_label },
               { header: "", cell: (m) => (m.is_reversed ? <StateBadge state="inactive" label="Revertido" /> : null) },
@@ -169,7 +194,7 @@ export default function Consume() {
             { header: "Lote", cell: (c: any) => c.lot_number },
             { header: "Vencimiento", cell: (c: any) => fmtDate(c.expiry_date) },
             { header: "Estado", cell: (c: any) => <StateBadge state={stockState(c.state, c.days_to_expiry)} /> },
-            { header: "Ubicación", cell: (c: any) => `${c.section_name} · ${c.location_path}` },
+            { header: "Ubicación física", cell: (c: any) => <div>{c.location_path}{c.physical?.temperature && <span className="text-slate-500"> · {c.physical.temperature}</span>}<div className="text-xs text-slate-500">{c.reservation === "reserved" ? `Reservado a ${c.section_name}` : "Stock compartido"}</div></div> },
             { header: "Disponible", className: "text-right", cell: (c: any) => fmtQty(c.quantity) },
             { header: "", className: "text-right", cell: (c: any) => <Button disabled={busy} onClick={() => doConsume({ lot: c.lot, location: c.location, label: c.lot_number })}>Descontar</Button> },
           ]} />
@@ -188,7 +213,7 @@ export default function Consume() {
               <div className="rounded-md border border-green-300 bg-green-50 p-3 dark:border-green-800 dark:bg-green-950">
                 <div className="text-xs font-semibold uppercase text-green-700 dark:text-green-300">Lote recomendado</div>
                 <div className="font-medium">{fefo.data.recommended_lot}</div><div>Vence: {fmtDate(fefo.data.recommended_expiry)}</div>
-                <div>{fefo.data.recommended_section} · {fefo.data.recommended_location}</div><div>Disponible: {fmtQty(fefo.data.available)}</div>
+                <div>{[fefo.data.recommended_section, fefo.data.recommended_location].filter(Boolean).join(" · ")}</div><div>Disponible: {fmtQty(fefo.data.available)}</div>
               </div>
             </div>
             {fefo.canOverride

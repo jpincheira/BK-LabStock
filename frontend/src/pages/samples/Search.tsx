@@ -7,7 +7,7 @@ import { useAuth } from "../../auth";
 import { Button, DataTable, ErrorNote, Field, PageHeader, useToast } from "../../ui";
 import { download, LocationBlock, SampleStatus, useSamplesOptions } from "./common";
 
-export const locationLink = (s: any) => s?.location ? `/muestras/ubicaciones?rack=${s.location.rack.id}&pos=${s.location.position_id}&sample=${encodeURIComponent(s.barcode)}` : "";
+export const locationLink = (s: any) => s?.location ? `/muestras/racks?rack=${s.location.rack.id}&pos=${s.location.position_id}&sample=${encodeURIComponent(s.barcode)}` : "";
 
 /** Buscar muestras: localización inmediata por código (pistola o teclado), búsqueda avanzada y búsqueda múltiple. */
 export default function SearchSamples() {
@@ -51,7 +51,7 @@ function Single() {
           <input ref={ref} className="input h-14 flex-1 font-mono text-xl" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Código de muestra, código LIS, alícuota o identificador interno" aria-label="Código de la muestra" data-testid="search-input" />
           <Button type="submit" className="h-14 px-5"><SearchIcon size={18} /> Buscar</Button>
         </form>
-        <button className="mt-2 text-xs text-primary underline" onClick={() => setShowAdv(!showAdv)}>{showAdv ? "Ocultar búsqueda avanzada" : "Búsqueda avanzada por tipo, fecha, sección, equipo, rack o estado"}</button>
+        <button className="mt-2 text-xs text-primary underline" onClick={() => setShowAdv(!showAdv)}>{showAdv ? "Ocultar búsqueda avanzada" : "Búsqueda avanzada por tipo, fecha, sección, unidad de almacenamiento, rack o estado"}</button>
       </div>
       {lookup.isLoading && <p className="text-slate-500">Buscando…</p>}
       {lookup.error && <ErrorNote>{(lookup.error as Error).message}</ErrorNote>}
@@ -112,7 +112,7 @@ function Single() {
           <div className="mb-3 grid gap-2 sm:grid-cols-4">
             <Field label="Tipo de muestra"><select className="input" value={adv.sample_type} onChange={(e) => setAdv({ ...adv, sample_type: e.target.value })}><option value="">Todos</option>{o?.sample_types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
             <Field label="Sección"><select className="input" value={adv.section} onChange={(e) => setAdv({ ...adv, section: e.target.value })}><option value="">Todas</option>{o?.sections.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
-            <Field label="Equipo"><select className="input" value={adv.equipment} onChange={(e) => setAdv({ ...adv, equipment: e.target.value })}><option value="">Todos</option>{o?.equipment.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+            <Field label="Unidad de almacenamiento"><select className="input" value={adv.equipment} onChange={(e) => setAdv({ ...adv, equipment: e.target.value })}><option value="">Todos</option>{o?.equipment.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
             <Field label="Estado"><select className="input" value={adv.status} onChange={(e) => setAdv({ ...adv, status: e.target.value })}><option value="">Todos</option>{o?.sample_statuses.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
             <Field label="Recipiente"><select className="input" value={adv.container_type} onChange={(e) => setAdv({ ...adv, container_type: e.target.value })}><option value="">Todos</option>{o?.container_types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
             <Field label="Almacenadas desde"><input type="date" className="input" value={adv.stored_from} onChange={(e) => setAdv({ ...adv, stored_from: e.target.value })} /></Field>
@@ -125,7 +125,7 @@ function Single() {
               { header: "Estado", cell: (x: any) => <SampleStatus s={x} /> },
               { header: "Rack", cell: (x: any) => x.location?.rack?.display_name ?? "—" },
               { header: "Posición", cell: (x: any) => <span className="font-mono font-semibold">{x.position ?? "—"}</span> },
-              { header: "Equipo", cell: (x: any) => x.location?.equipment?.name ?? "—" },
+              { header: "Unidad", cell: (x: any) => x.location?.equipment?.name ?? "—" },
               { header: "Almacenada", cell: (x: any) => fmtDate(x.stored_at) },
             ]} />
         </div>
@@ -171,7 +171,7 @@ function Multiple() {
         <div className="flex gap-2"><Button onClick={run} disabled={!codes().length}>Generar lista de recuperación</Button><Button variant="secondary" onClick={() => { setText(""); setResult(null); }}>Limpiar</Button></div>
       </div>
       <div className="card p-4">
-        {!result ? <p className="text-sm text-slate-500">La lista agrupa las muestras por equipo, compartimento y rack, para abrir cada refrigerador o congelador una sola vez.</p> : (
+        {!result ? <p className="text-sm text-slate-500">La lista agrupa las muestras por unidad de almacenamiento, compartimento y rack, para abrir cada refrigerador o congelador una sola vez.</p> : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm">{result.found} de {result.requested} muestras ubicadas · {result.groups.length} rack(s)</p>
@@ -180,7 +180,7 @@ function Multiple() {
             {result.groups.map((g: any) => (
               <div key={g.rack.id} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
                 <div className="text-sm font-semibold">{g.equipment?.name} {g.temperature && `(${g.temperature})`} {g.compartments.length ? `› ${g.compartments.join(" › ")}` : ""}</div>
-                <div className="mb-1 text-xs text-slate-500">Rack {g.rack.display_name} · <Link className="text-primary underline" to={`/muestras/ubicaciones?rack=${g.rack.id}`}>ver rack</Link></div>
+                <div className="mb-1 text-xs text-slate-500">Rack {g.rack.display_name} · <Link className="text-primary underline" to={`/muestras/racks?rack=${g.rack.id}`}>ver rack</Link></div>
                 <div className="flex flex-wrap gap-1.5">{g.samples.map((s: any) => <span key={s.id} className="rounded bg-blue-50 px-2 py-0.5 text-xs dark:bg-blue-950"><b className="font-mono">{s.position}</b> · <span className="font-mono">{s.barcode}</span></span>)}</div>
               </div>
             ))}

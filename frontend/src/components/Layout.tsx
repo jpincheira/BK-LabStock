@@ -7,6 +7,7 @@ import { useAuth } from "../auth";
 import { usePersonalization } from "../custom";
 import { useNavGroups } from "../custom/nav";
 import { CONTEXT_HELP } from "../nav";
+import { AboutEntry } from "./About";
 import NotificationBell, { useCounters } from "./NotificationBell";
 
 // minimal: solo encabezado (p. ej. mientras la cuenta debe configurar la verificación en dos pasos).
@@ -33,13 +34,13 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
 
   return (
     <div className="flex min-h-screen">
-      <aside className={`${open ? "w-60" : "w-14"} shrink-0 border-r transition-all ${navy ? "sidebar-navy" : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"}`}>
-        <div className="sidebar-head flex h-14 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
+      <aside className={`${open ? "w-60" : "w-14"} sticky top-0 flex h-screen shrink-0 flex-col self-start border-r transition-all ${navy ? "sidebar-navy" : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"}`}>
+        <div className="sidebar-head flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
           <button onClick={toggleSidebar} aria-label="Contraer o expandir el menú" className="sidebar-btn rounded p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"><Menu size={18} /></button>
           {open && (theme.logo ? <img src={theme.logo} alt={info.app_name} className={`max-h-9 max-w-[150px] object-contain ${navy ? "rounded bg-white/95 px-1.5 py-0.5" : ""}`} />
             : <span className={`flex items-center gap-2 truncate font-semibold ${navy ? "text-white" : "text-primary"}`}>{info.icon?.url && <img src={info.icon.url} alt="" className="h-6 w-6 rounded" />}{info.app_name}</span>)}
         </div>
-        <nav className="space-y-4 p-2" data-tour="menu">
+        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2" data-tour="menu">
           {!minimal && groups.map((g) => {
             const items = g.items;
             return (
@@ -59,6 +60,7 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
             );
           })}
         </nav>
+        {!minimal && <div className="sidebar-head shrink-0 border-t border-slate-200 dark:border-slate-800"><AboutEntry open={open} navy={navy} /></div>}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="topbar-accent flex h-14 items-center justify-between border-b border-slate-200 bg-white px-5 dark:border-slate-800 dark:bg-slate-900">

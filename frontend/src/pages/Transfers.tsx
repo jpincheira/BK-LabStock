@@ -94,7 +94,7 @@ function Detail({ t, onClose, onDone }: { t: any; onClose: () => void; onDone: (
           { header: "Origen", cell: (i: any) => i.origin_code },
           { header: "Destino", cell: (i: any) => (t.status === "in_transit" && can("transfers.execute") ? (
             <select className="input" aria-label="Ubicación de destino" value={dest[i.id]} onChange={(e) => setDest({ ...dest, [i.id]: e.target.value })}>
-              <option value="">— Ubicación —</option>{locations.filter((l: any) => l.id !== i.origin_location).map((l: any) => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
+              <option value="">— Ubicación —</option>{locations.filter((l: any) => l.id !== i.origin_location).map((l: any) => <option key={l.id} value={l.id}>{l.code} · {l.physical_path || l.name}</option>)}
             </select>) : i.dest_code ?? "Se define al recibir") },
         ]} />
         {t.status === "in_transit" && can("transfers.execute") && <Field label="Motivo (obligatorio para devolver al origen)"><input name="return_notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej.: llegó sin cadena de frío" /></Field>}

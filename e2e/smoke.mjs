@@ -389,8 +389,8 @@ await page.locator('[role="dialog"] tr[data-lot="ED5520"] input[aria-label="Just
 await page.locator('[role="dialog"] tr[data-lot="ED5520"] input[aria-label="Justificación"]').blur();
 await page.waitForTimeout(400);
 await shot("14-inventario-fisico");
-await page.getByRole("button", { name: "Enviar a aprobación" }).click();
-await page.getByText("Conteo enviado a aprobación.").waitFor();
+await page.getByRole("button", { name: "Finalizar conteo" }).click();
+await page.getByText("Conteo finalizado y enviado a aprobación.").waitFor();
 await page.getByRole("button", { name: "Aprobar y ajustar" }).click();
 await page.getByText(/Inventario aprobado/).waitFor();
 check("Inventario físico: ajuste aplicado (ED5520 5 → 4)", Number((await stockOf("ED5520"))[0].quantity) === 4);

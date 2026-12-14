@@ -1,5 +1,6 @@
+import { Network, Refrigerator } from "lucide-react";
 import { ClipboardPen, MailCheck, PackageCheck, PieChart, Stamp, Workflow } from "lucide-react";
-import { Archive, FileText, Grid3x3, LayoutGrid, Search, Snowflake, TestTubes, Trash2, Undo2 } from "lucide-react";
+import { Archive, FileText, Grid3x3, LayoutGrid, Search, TestTubes, Trash2, Undo2 } from "lucide-react";
 import { ArrowLeftRight, BadgeCheck, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string; badge?: "to_approve" | "purchasing" | "corrections" }
@@ -25,7 +26,6 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/muestras", label: "Panel de muestras", icon: TestTubes, perm: "samples.view" },
     { to: "/muestras/almacenar", label: "Almacenar muestras", icon: ScanBarcode, perm: "samples.store" },
     { to: "/muestras/buscar", label: "Buscar muestras", icon: Search, perm: "samples.search" },
-    { to: "/muestras/ubicaciones", label: "Equipos y ubicaciones", icon: Snowflake, perm: "samples.locations_view" },
     { to: "/muestras/racks", label: "Racks", icon: Grid3x3, perm: "samples.locations_view" },
     { to: "/muestras/disenador", label: "Diseñador de racks", icon: PencilRuler, perm: "samples.templates_manage" },
     { to: "/muestras/plantillas", label: "Plantillas de racks", icon: LayoutGrid, perm: "samples.locations_view" },
@@ -34,6 +34,13 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/muestras/descarte", label: "Conservación y descarte", icon: Trash2, perm: "samples.search" },
     { to: "/muestras/informes", label: "Informes y etiquetas", icon: FileText, perm: "samples.export" },
     { to: "/muestras/configuracion", label: "Configuración de muestras", icon: Archive, perm: "samples.configure|samples.retention_manage" },
+  ] },
+  // 1.7.0 — La sección dice QUIÉN usa o administra; la ubicación dice DÓNDE está. Un único módulo para ambas.
+  { group: "Organización del laboratorio", items: [
+    { to: "/organizacion/secciones", label: "Secciones", icon: Building2, perm: "sections.manage" },
+    { to: "/organizacion/infraestructura", label: "Infraestructura física", icon: Network, perm: "organization.view" },
+    { to: "/organizacion/unidades", label: "Unidades de almacenamiento", icon: Refrigerator, perm: "organization.view" },
+    { to: "/organizacion/ubicaciones", label: "Ubicaciones y compartimentos", icon: MapPin, perm: "organization.view" },
   ] },
   { group: "Análisis", items: [
     { to: "/estadisticas", label: "Estadísticas", icon: BarChart3, perm: "reports.view" },
@@ -53,8 +60,6 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   ] },
   { group: "Catálogo", items: [
     { to: "/productos", label: "Catálogo de reactivos", icon: FlaskConical, perm: "products.view" },
-    { to: "/ubicaciones", label: "Ubicaciones", icon: MapPin, perm: "inventory.view" },
-    { to: "/secciones", label: "Secciones", icon: Building2, perm: "sections.manage" },
     { to: "/listas", label: "Categorías y listas", icon: Tags, perm: "catalogs.manage" },
     { to: "/revision-migracion", label: "Revisión de migración", icon: ClipboardCheck, perm: "products.manage" },
   ] },
@@ -91,7 +96,6 @@ export const CONTEXT_HELP: Record<string, string> = {
   "/muestras": "28_ALMACENAMIENTO_DE_MUESTRAS",
   "/muestras/almacenar": "28_ALMACENAMIENTO_DE_MUESTRAS#285-almacenar-muestras-por-escaneo",
   "/muestras/buscar": "28_ALMACENAMIENTO_DE_MUESTRAS#286-buscar-y-localizar-una-muestra",
-  "/muestras/ubicaciones": "28_ALMACENAMIENTO_DE_MUESTRAS#282-equipos-y-ubicaciones",
   "/muestras/racks": "28_ALMACENAMIENTO_DE_MUESTRAS#284-racks",
   "/muestras/disenador": "28_ALMACENAMIENTO_DE_MUESTRAS#283-plantillas-y-diseñador-de-racks",
   "/muestras/plantillas": "28_ALMACENAMIENTO_DE_MUESTRAS#283-plantillas-y-diseñador-de-racks",
@@ -114,8 +118,10 @@ export const CONTEXT_HELP: Record<string, string> = {
   "/marcas": "07_CONFIGURACION_INVENTARIO#74-proveedores-y-marcas",
   "/revision-migracion": "22_MARCAS_PROVEEDORES_Y_MIGRACION#225-revisión-de-la-migración",
   "/productos": "07_CONFIGURACION_INVENTARIO#75-productos",
-  "/ubicaciones": "07_CONFIGURACION_INVENTARIO#72-ubicaciones",
-  "/secciones": "07_CONFIGURACION_INVENTARIO#71-secciones",
+  "/organizacion/secciones": "29_ORGANIZACION_DEL_LABORATORIO#292-secciones",
+  "/organizacion/infraestructura": "29_ORGANIZACION_DEL_LABORATORIO#293-infraestructura-física",
+  "/organizacion/unidades": "29_ORGANIZACION_DEL_LABORATORIO#294-unidades-de-almacenamiento",
+  "/organizacion/ubicaciones": "29_ORGANIZACION_DEL_LABORATORIO#295-ubicaciones-y-compartimentos",
   "/listas": "07_CONFIGURACION_INVENTARIO#73-categorías-unidades-y-listas",
   "/usuarios": "06_USUARIOS_Y_PERMISOS",
   "/importar": "07_CONFIGURACION_INVENTARIO#77-carga-del-inventario-inicial",
@@ -130,4 +136,9 @@ export const CONTEXT_HELP: Record<string, string> = {
 };
 
 /** Rutas que no pueden desactivarse desde la personalización. */
+/** Rutas anteriores a 1.7.0 → su lugar en «Organización del laboratorio» (marcadores y enlaces guardados siguen funcionando). */
+export const LEGACY_ROUTES: Record<string, string> = {
+  "/ubicaciones": "/organizacion/ubicaciones", "/secciones": "/organizacion/secciones", "/muestras/ubicaciones": "/organizacion/ubicaciones",
+};
+
 export const LOCKED_ROUTES = ["/configuracion", "/personalizacion", "/ayuda"];

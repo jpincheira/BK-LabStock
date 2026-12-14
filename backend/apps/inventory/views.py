@@ -87,14 +87,17 @@ class LocationViewSet(NoDeleteModelViewSet):
     queryset = Location.objects.select_related("section", "parent")
     serializer_class = LocationSerializer
     perm_map = crud_perms(None, "locations.manage")
-    filterset_fields = ["section", "type", "is_active", "parent"]
+    filterset_fields = ["type", "is_active", "parent"]
     search_fields = ["code", "name"]
 
     def get_queryset(self):
         qs = scoped(super().get_queryset().select_related("storage_unit__node", "compartment"), self.request.user)
         p = self.request.query_params
-        if p.get("for_section"):
-            qs = qs.filter(location_scope_q([int(p["for_section"])])).distinct()
+        # `section`: ubicaciones que esa sección puede usar (propias, compartidas y de uso general), no solo las
+        # que le pertenecían en 1.6.0. `for_section` es un alias.
+        wanted = p.get("section") or p.get("for_section")
+        if wanted and str(wanted).isdigit():
+            qs = qs.filter(location_scope_q([int(wanted)])).distinct()
         if p.get("unit"):
             qs = qs.filter(storage_unit_id=p["unit"])
         return qs
@@ -105,37 +108,13 @@ class LocationViewSet(NoDeleteModelViewSet):
         from django.db import transaction
 
         from apps.organization import services as org
-        from apps.samples.models import StorageCompartment, StorageEquipment
 
         with transaction.atomic():
             super().perform_create(serializer)
-            loc = serializer.instance
-            parent = loc.parent
-            if parent is not None and parent.storage_unit_id is None:
-                return  # ubicación heredada sin anclar: conserva el comportamiento de 1.6.0
-            if parent is None:
-                code, i = loc.code, 2
-                while StorageEquipment.objects.filter(code=code).exists():
-                    code, i = f"{loc.code[:36]}-{i}", i + 1
-                unit = StorageEquipment.objects.create(
-                    code=code, name=loc.name, equipment_type=org_unit_type(loc.type), temp_min=loc.temp_min,
-                    temp_max=loc.temp_max, purpose="reagents", section=loc.section,
-                    usage_mode="exclusive" if loc.section_id else "general",
-                    notes="Creada desde la API de ubicaciones (/api/locations/).")
-                if loc.section_id:
-                    unit.sections.add(loc.section_id)
-                loc.storage_unit = unit
-                loc.save(update_fields=["storage_unit"])
-                audit("create", request=self.request, obj=unit, entity="storage_unit",
-                      detail=f"Unidad creada junto con la ubicación {loc.code}")
-            else:
-                unit = parent.storage_unit
-                comp = StorageCompartment.objects.create(
-                    equipment=unit, parent=parent.compartment, code=org._unique_comp_code(unit, loc.code),
-                    name=loc.name, kind=loc.type if loc.type in ("shelf", "drawer", "tray") else "compartment",
-                    notes="Creado desde la API de ubicaciones (/api/locations/).")
-                loc.storage_unit, loc.compartment = unit, comp
-                loc.save(update_fields=["storage_unit", "compartment"])
+            created = org.adopt_location(serializer.instance, note="Creada desde la API de ubicaciones (/api/locations/).")
+            if created is not None and created.__class__.__name__ == "StorageEquipment":
+                audit("create", request=self.request, obj=created, entity="storage_unit",
+                      detail=f"Unidad creada junto con la ubicación {serializer.instance.code}")
 
     def perform_update(self, serializer):
         from apps.core.exceptions import BusinessError

@@ -19,6 +19,9 @@ from apps.inventory import services
 from apps.inventory.models import Location, Lot
 
 
+from apps.organization.services import adopt_location
+
+
 class Command(BaseCommand):
     help = "Carga datos de demostración (secciones, productos, lotes y movimientos ficticios)."
 
@@ -55,6 +58,8 @@ class Command(BaseCommand):
             locs[code] = Location.objects.get_or_create(code=code, defaults={
                 "name": name, "type": typ, "section": sections[sec], "temp_min": tmin, "temp_max": tmax,
                 "parent": locs.get(parent)})[0]
+            # 1.7.0: cada ubicación de demostración queda registrada en la estructura física central.
+            adopt_location(locs[code], note="Datos de demostración.")
 
         cats = {n: Category.objects.get_or_create(name=n, parent=None)[0]
                 for n in ["Reactivos", "Controles", "Calibradores", "Consumibles"]}

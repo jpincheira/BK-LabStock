@@ -73,7 +73,7 @@ function SelectRack({ onSelect, onResume }: { onSelect: (id: number) => void; on
               </div>
             </Field>
             <Field label="Sección"><select className="input" value={f.section} onChange={(e) => setF({ ...f, section: e.target.value })}><option value="">Todas</option>{o?.sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-            <Field label="Equipo"><select className="input" value={f.equipment} onChange={(e) => setF({ ...f, equipment: e.target.value })}><option value="">Todos</option>{o?.equipment.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+            <Field label="Unidad de almacenamiento"><select className="input" value={f.equipment} onChange={(e) => setF({ ...f, equipment: e.target.value })}><option value="">Todos</option>{o?.equipment.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
             <Field label="Temperatura"><input className="input w-28" value={f.temperature} onChange={(e) => setF({ ...f, temperature: e.target.value })} placeholder="−20" /></Field>
             <Field label="Recipiente"><select className="input" value={f.container_type} onChange={(e) => setF({ ...f, container_type: e.target.value })}><option value="">Todos</option>{o?.container_types.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
             <Field label="Mín. libres"><input type="number" min={1} className="input w-24" value={f.min_available} onChange={(e) => setF({ ...f, min_available: e.target.value })} /></Field>

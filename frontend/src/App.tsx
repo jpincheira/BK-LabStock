@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { useAuth } from "./auth";
 import Layout from "./components/Layout";
 import { PersonalizationProvider } from "./custom";
@@ -24,7 +24,11 @@ import Dashboard from "./pages/Dashboard";
 import ImportPage from "./pages/Import";
 import Inventory from "./pages/Inventory";
 import Lists from "./pages/Lists";
-import { Locations, Sections, Suppliers } from "./pages/Masters";
+import { Sections, Suppliers } from "./pages/Masters";
+import OrgExplorer from "./pages/organization/Explorer";
+import OrgInfrastructure from "./pages/organization/Infrastructure";
+import OrgUnits from "./pages/organization/Units";
+import { LEGACY_ROUTES } from "./nav";
 import Login from "./pages/Login";
 import Lots from "./pages/Lots";
 import Movements from "./pages/Movements";
@@ -52,7 +56,6 @@ import UsersPage from "./pages/Users";
 import SamplesDashboard from "./pages/samples/Dashboard";
 import StoreSamples from "./pages/samples/Store";
 import SearchSamples from "./pages/samples/Search";
-import SamplesExplorer from "./pages/samples/Explorer";
 import SampleRacks from "./pages/samples/Racks";
 import RackDesigner from "./pages/samples/Designer";
 import RackTemplates from "./pages/samples/Templates";
@@ -64,13 +67,13 @@ import SamplesSettings from "./pages/samples/Settings";
 
 const PAGES: Record<string, React.ComponentType> = {
   "/": Dashboard, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
-  "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers, "/ubicaciones": Locations,
-  "/secciones": Sections, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
+  "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers,
+  "/organizacion/secciones": Sections, "/organizacion/infraestructura": OrgInfrastructure, "/organizacion/unidades": OrgUnits, "/organizacion/ubicaciones": OrgExplorer, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
   "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": RequestsAll, "/mis-solicitudes": MyRequests, "/solicitudes-por-aprobar": ApprovalInbox, "/solicitudes-aprobadas": ApprovedInbox, "/estadisticas-compras": PurchaseStats, "/flujos-aprobacion": ApprovalFlows, "/plantillas-notificacion": NotificationTemplates, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,
   "/estadisticas": Stats, "/informes": Reports, "/importar": ImportPage, "/listas": Lists, "/usuarios": UsersPage, "/auditoria": Audit, "/configuracion": SettingsPage,
   "/personalizacion": Personalization, "/historial-configuracion": ConfigHistory, "/tareas": Tasks, "/tableros": Dashboards,
   "/disenar-informes": ReportBuilder, "/formatos-codigos": BarcodeFormats, "/marcas": Brands, "/revision-migracion": MigrationReview,
-  "/muestras": SamplesDashboard, "/muestras/almacenar": StoreSamples, "/muestras/buscar": SearchSamples, "/muestras/ubicaciones": SamplesExplorer,
+  "/muestras": SamplesDashboard, "/muestras/almacenar": StoreSamples, "/muestras/buscar": SearchSamples,
   "/muestras/racks": SampleRacks, "/muestras/disenador": RackDesigner, "/muestras/plantillas": RackTemplates, "/muestras/movimientos": SampleMovements,
   "/muestras/retiros": SampleWithdrawals, "/muestras/descarte": SampleDisposal, "/muestras/informes": SamplesReports, "/muestras/configuracion": SamplesSettings,
 };
@@ -81,6 +84,14 @@ export default function App() {
   if (!me) return <Login />;
   if (me.must_setup_2fa) return <Layout minimal><Security /></Layout>;
   return <PersonalizationProvider enabled><Main /></PersonalizationProvider>;
+}
+
+/** Rutas anteriores a 1.7.0: llevan a «Organización del laboratorio» conservando el elemento que señalaban. */
+function LegacyRedirect({ from }: { from: string }) {
+  const [sp] = useSearchParams();
+  if (sp.get("rack")) return <Navigate to={`/muestras/racks?${sp.toString()}`} replace />;
+  const sel = sp.get("equipment") ? `?sel=unit:${sp.get("equipment")}` : sp.get("compartment") ? `?sel=compartment:${sp.get("compartment")}` : "";
+  return <Navigate to={LEGACY_ROUTES[from] + sel} replace />;
 }
 
 function Main() {
@@ -95,6 +106,7 @@ function Main() {
       {wizard ? <SetupWizard onDone={() => setWizardClosed(true)} /> : <Tour />}
       <Routes>
         {allowed.filter((i) => PAGES[i.to]).map((i) => { const C = PAGES[i.to]; return <Route key={i.to} path={i.to} element={<C />} />; })}
+        {Object.keys(LEGACY_ROUTES).map((from) => <Route key={from} path={from} element={<LegacyRedirect from={from} />} />)}
         <Route path="/m/:code" element={<ModuleRecords />} />
         {/* Destino de los enlaces de los correos: exige sesión; el servidor valida que pueda verla. */}
         <Route path="/solicitudes/:id" element={<RequestDetail />} />

@@ -185,8 +185,9 @@ export default function Products() {
     { group: G.storage, name: "has_expiry", label: "Controla fecha de vencimiento", type: "checkbox", default: true },
     { group: G.storage, name: "expiry_alert_days", label: "Anticipación de alerta de vencimiento (días)", type: "number", step: "1", hint: "Vacío: la de la categoría, la sección o la configuración general." },
     { group: G.storage, name: "conversions", default: [], label: "Unidades alternativas (para ingresar o consumir por caja, pack, etc.)", type: "custom", render: (v, set, all) => <Conversions value={v} onChange={set} baseUnit={all.unit} /> },
-    { group: G.stock, name: "sections", label: "Secciones autorizadas (vacío = todas)", type: "multicombo", resource: "sections" },
-    { group: G.stock, name: "default_location", label: "Ubicación predeterminada", type: "combo", resource: "locations", optionLabel: (l) => `${l.code} · ${l.path ?? l.name}`, hint: "Se propone al registrar ingresos de este reactivo." },
+    // 1.7.0: la sección indica QUIÉN usa el producto; es independiente de dónde se guarda. Lista vacía = todas.
+    { group: G.stock, name: "sections", label: "Secciones que utilizan este producto", type: "custom", default: [], render: (v, setVal) => <SectionModePicker value={v ?? []} onChange={setVal} sections={sections} /> },
+    { group: G.stock, name: "default_location", label: "Ubicación física predeterminada", type: "combo", resource: "locations", full: true, optionLabel: (l) => `${l.physical_path || l.path || l.name} · ${l.code}`, hint: "Es una sugerencia al registrar ingresos: las existencias reales pueden estar en otras ubicaciones y trasladarse." },
     { group: G.stock, name: "min_stock", label: "Stock mínimo", type: "number", default: "0", required: true, hint: "Bajo este valor se generan las alertas y sugerencias de compra." },
     { group: G.stock, name: "max_stock", label: "Stock máximo", type: "number" },
     { group: G.tech, name: "equipment", label: "Equipos compatibles", type: "multicombo", resource: "option-items", params: { option_list__code: "equipos" }, optionLabel: (o) => o.label },
@@ -229,6 +230,7 @@ export default function Products() {
         { header: "Código", cell: (r) => <span className="font-mono">{r.internal_code}</span> },
         { header: "Producto", cell: (r) => <div><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{[r.brand_name, r.catalog_number].filter(Boolean).join(" · ")}</div></div> },
         { header: "Categoría", cell: (r) => r.category_name ?? "—" },
+        { header: "Quién lo usa", cell: (r) => <span title={(r.section_names ?? []).join(", ")}>{r.section_mode?.mode === "all" ? "Todas las secciones" : r.section_mode?.mode === "one" ? r.section_names?.[0] : `${r.section_names?.length ?? 0} secciones`}</span> },
         { header: "Proveedor preferente", cell: (r) => { const p = (r.supplier_details ?? []).find((s: any) => s.is_preferred); return p ? p.name : (r.supplier_details?.length ? <span className="text-slate-500">{r.supplier_details.length} sin preferente</span> : "—"); } },
         { header: "Temperatura", cell: (r) => r.storage_temperature_label ?? "—" },
         { header: "Stock", className: "text-right", cell: (r) => <span className="tabular-nums">{fmtQty(r.stock_total)} {r.unit_name}</span> },
@@ -240,5 +242,29 @@ export default function Products() {
       ]}
       fields={fields} />
     </>
+  );
+}
+
+/** Modalidad de uso del producto, explícita: todas las secciones, una o varias. Se guarda como lista (vacía = todas). */
+export function SectionModePicker({ value, onChange, sections }: { value: any; onChange: (v: number[]) => void; sections: any[] }) {
+  const ids = (Array.isArray(value) ? value : []).map(Number);
+  const [mode, setMode] = useState<"all" | "one" | "several">(ids.length === 0 ? "all" : ids.length === 1 ? "one" : "several");
+  const pick = (m: "all" | "one" | "several") => { setMode(m); if (m === "all") onChange([]); else if (m === "one") onChange(ids.slice(0, 1)); };
+  const options = sections.filter((x: any) => x.is_active !== false || ids.includes(x.id)).map((x: any) => ({ value: String(x.id), label: x.name }));
+  const MODES: ["all" | "one" | "several", string, string][] = [["all", "Todas las secciones", "Uso general: cualquier sección puede consumirlo."], ["one", "Una sección", "Uso exclusivo de esa sección."], ["several", "Varias secciones", "Uso compartido entre las secciones elegidas."]];
+  return (
+    <div className="space-y-2" data-testid="section-mode">
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Secciones que utilizan este producto">
+        {MODES.map(([m, label, hint]) => (
+          <label key={m} className={`flex cursor-pointer gap-2 rounded-md border p-2 text-sm ${mode === m ? "border-primary bg-primary/5" : "border-slate-200 dark:border-slate-700"}`}>
+            <input type="radio" name="section_mode" className="mt-0.5" checked={mode === m} onChange={() => pick(m)} />
+            <span><span className="block font-medium">{label}</span><span className="block text-xs font-normal text-slate-500">{hint}</span></span>
+          </label>))}
+      </div>
+      {mode !== "all" && <SearchSelect name="sections" ariaLabel="Secciones autorizadas" multiple={mode === "several"} options={options}
+        value={mode === "several" ? ids.map(String) : (ids[0] != null ? String(ids[0]) : null) as any}
+        onChange={(x: any) => onChange((Array.isArray(x) ? x : x ? [x] : []).map(Number))} placeholder={mode === "one" ? "— Seleccione la sección —" : "— Seleccione dos o más secciones —"} />}
+      <p className="text-xs text-slate-500">Las secciones autorizadas comparten un único stock físico: no se duplican existencias. Compartir un refrigerador o una bodega con otra sección no le da acceso a este producto.</p>
+    </div>
   );
 }

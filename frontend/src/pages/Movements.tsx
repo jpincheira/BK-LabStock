@@ -11,7 +11,7 @@ export default function Movements() {
   const { can } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
-  const [f, setF] = useFilters("movements", { search: "", type: "", section: "", session: "", created_at__date__gte: "", created_at__date__lte: "", page: "1" });
+  const [f, setF] = useFilters("movements", { search: "", type: "", section: "", consumer_section: "", session: "", created_at__date__gte: "", created_at__date__lte: "", page: "1" });
   const sections = useOptions("sections");
   const list = useList<any>("movements", f);
   const [target, setTarget] = useState<any>(null);
@@ -32,8 +32,8 @@ export default function Movements() {
       const { page, ...params } = f; void page;
       const all = await api<Page<any>>("/movements/", { params: { ...params, page_size: 500 } });
       downloadCsv("movimientos.csv", [
-        ["ID", "Fecha", "Tipo", "Código", "Producto", "Lote", "Sección", "Ubicación", "Cantidad", "Stock anterior", "Stock posterior", "Motivo", "Justificación", "Usuario"],
-        ...all.results.map((m) => [m.uid, fmtDateTime(m.created_at), m.type_label, m.product_code, m.product_name, m.lot_number, m.section_name, m.location_code, m.quantity, m.balance_before, m.balance_after, m.reason_label, m.justification, m.username]),
+        ["ID", "Fecha", "Tipo", "Código", "Producto", "Lote", "Sección consumidora", "Reserva del stock", "Ubicación física", "Cantidad", "Stock anterior", "Stock posterior", "Motivo", "Justificación", "Usuario"],
+        ...all.results.map((m) => [m.uid, fmtDateTime(m.created_at), m.type_label, m.product_code, m.product_name, m.lot_number, m.consumer_section_name ?? (m.type === "OUT" ? "No determinada" : ""), m.section_name ?? "Compartido", m.location_path || m.location_code, m.quantity, m.balance_before, m.balance_after, m.reason_label, m.justification, m.username]),
       ]);
       if (all.count > all.results.length) toast("warn", `Se exportaron los primeros ${all.results.length} de ${all.count} registros.`);
     } catch (e) { toast("error", (e as Error).message); }
@@ -47,10 +47,13 @@ export default function Movements() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="input max-w-xs" placeholder="Producto, lote u observación" value={f.search} onChange={(e) => setF({ search: e.target.value })} aria-label="Buscar" />
         <select className="input w-auto" value={f.type} onChange={(e) => setF({ type: e.target.value })} aria-label="Tipo">
-          <option value="">Todos los tipos</option><option value="IN">Ingresos</option><option value="OUT">Egresos</option><option value="REV">Reversiones</option>
+          <option value="">Todos los tipos</option><option value="IN">Ingresos</option><option value="OUT">Egresos</option><option value="REV">Reversiones</option><option value="TRO">Transferencias y traslados (salida)</option><option value="TRI">Transferencias y traslados (entrada)</option>
         </select>
         <select className="input w-auto" value={f.section} onChange={(e) => setF({ section: e.target.value })} aria-label="Sección">
-          <option value="">Todas las secciones</option>{sections.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <option value="">Stock de cualquier sección</option>{sections.map((s: any) => <option key={s.id} value={s.id}>Stock de: {s.name}</option>)}
+        </select>
+        <select className="input w-auto" value={f.consumer_section} onChange={(e) => setF({ consumer_section: e.target.value })} aria-label="Sección consumidora">
+          <option value="">Cualquier sección consumidora</option>{sections.map((s: any) => <option key={s.id} value={s.id}>Consumió: {s.name}</option>)}
         </select>
         <label className="flex items-center gap-1 text-sm">Desde <input type="date" className="input w-auto" value={f.created_at__date__gte} onChange={(e) => setF({ created_at__date__gte: e.target.value })} /></label>
         <label className="flex items-center gap-1 text-sm">Hasta <input type="date" className="input w-auto" value={f.created_at__date__lte} onChange={(e) => setF({ created_at__date__lte: e.target.value })} /></label>
@@ -61,7 +64,8 @@ export default function Movements() {
         { header: "Fecha", cell: (m) => <span className="whitespace-nowrap">{fmtDateTime(m.created_at)}</span> },
         { header: "Tipo", cell: (m) => <StateBadge state={m.type === "IN" ? "approved" : m.type === "OUT" ? "pending" : "warning"} label={m.type_label} /> },
         { header: "Producto", cell: (m) => <div><div className="font-medium">{m.product_name}</div><div className="text-xs text-slate-500">Lote {m.lot_number}</div></div> },
-        { header: "Sección / ubicación", cell: (m) => <div>{m.section_name}<div className="text-xs text-slate-500">{m.location_code}</div></div> },
+        { header: "Ubicación física", cell: (m) => <div>{m.location_path || m.location_code}<div className="text-xs text-slate-500">{m.section_name ? `Stock reservado a ${m.section_name}` : "Stock compartido"}</div></div> },
+        { header: "Sección consumidora", cell: (m) => m.consumer_section_name ?? (m.type === "OUT" ? <span className="text-slate-500" title="Movimiento anterior a la versión 1.7.0 o sin sección identificable">No determinada</span> : "—") },
         { header: "Cantidad", className: "text-right", cell: (m) => <span className="font-medium tabular-nums">{Number(m.quantity) > 0 ? "+" : ""}{fmtQty(m.quantity)}</span> },
         { header: "Stock ant. → post.", className: "text-right", cell: (m) => <span className="whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-400">{fmtQty(m.balance_before)} → {fmtQty(m.balance_after)}</span> },
         { header: "Motivo", cell: (m) => <div>{m.reason_label || "—"}{(m.justification || m.notes) && <div className="max-w-xs truncate text-xs text-slate-500" title={m.justification || m.notes}>{m.justification || m.notes}</div>}</div> },

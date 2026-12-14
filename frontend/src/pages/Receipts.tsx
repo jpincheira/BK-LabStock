@@ -116,7 +116,7 @@ export default function Receipts() {
             { header: "Producto", cell: (i: any) => i.product_name },
             { header: "Lote", cell: (i: any) => <span>{i.lot_number} <span className="font-mono text-xs text-slate-500">{i.lot_code}</span></span> },
             { header: "Vencimiento", cell: (i: any) => fmtDate(i.expiry_date) },
-            { header: "Ubicación", cell: (i: any) => i.location_code },
+            { header: "Ubicación", cell: (i: any) => i.location_path ?? i.location_code },
             { header: "Cantidad", className: "text-right", cell: (i: any) => fmtQty(i.quantity) },
             { header: "", className: "text-right", cell: (i: any) => <Button variant="ghost" className="py-1 text-xs" onClick={() => setTrace(trace === i.id ? null : i.id)}>Código escaneado</Button> },
           ]} />

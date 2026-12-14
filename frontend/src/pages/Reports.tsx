@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, fmtDateTime } from "../api";
 import { useAuth } from "../auth";
 import { useFilters, useList, useOptions } from "../hooks";
+import { PhysicalFilters } from "./organization/common";
 import { ActiveBadge, Button, DataTable, ErrorNote, Field, Modal, PageHeader, StateBadge, useToast } from "../ui";
 
 const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
@@ -94,13 +95,15 @@ function Schedules({ onEdit }: { onEdit: (r: any) => void }) {
 }
 
 export default function Reports() {
-  const [f, setF] = useFilters("reports", { report: "inventory", section: "", category: "", date_from: "", date_to: "", days: "", lot: "" });
+  const [f, setF] = useFilters("reports", { report: "inventory", section: "", category: "", date_from: "", date_to: "", days: "", lot: "", brand: "", site: "", building: "", floor: "", unit: "", compartment: "", usage_mode: "" });
   const catalog = useQuery({ queryKey: ["reports"], queryFn: () => api<any[]>("/reports/") });
   const sections = useOptions("sections");
   const categories = useOptions("categories");
   const spec = (catalog.data ?? []).find((r) => r.code === f.report);
   const has = (k: string) => !!spec?.filters.includes(k);
   const lots = useOptions("lots", { in_stock: "0" }, has("lot"));
+  const brands = useOptions("brands", {}, has("brand"));
+  const physical = ["site", "building", "floor", "unit", "compartment", "usage_mode"].filter(has);
   const params = Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== "report" && v && has(k)));
   const preview = useQuery({ queryKey: ["report", f.report, params], queryFn: () => api(`/reports/${f.report}/`, { params }), enabled: !!spec });
   const download = (output: string) => window.open(`/api/reports/${f.report}/?${new URLSearchParams({ ...params, output })}`, "_blank", "noopener");
@@ -121,6 +124,8 @@ export default function Reports() {
         </Field>
         {has("section") && <Field label="Sección"><select className="input" value={f.section} onChange={(e) => setF({ section: e.target.value })}><option value="">Todas</option>{sections.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>}
         {has("category") && <Field label="Categoría"><select className="input" value={f.category} onChange={(e) => setF({ category: e.target.value })}><option value="">Todas</option>{categories.map((c: any) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></Field>}
+        {has("brand") && <Field label="Marca"><select className="input" value={f.brand} onChange={(e) => setF({ brand: e.target.value })}><option value="">Todas</option>{brands.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>}
+        {physical.length > 0 && <div className="sm:col-span-2 lg:col-span-4"><span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Ubicación física</span><div className="flex flex-wrap gap-2"><PhysicalFilters values={f} set={setF} only={physical} /></div></div>}
         {has("date_from") && <Field label="Desde"><input type="date" className="input" value={f.date_from} onChange={(e) => setF({ date_from: e.target.value })} /></Field>}
         {has("date_to") && <Field label="Hasta"><input type="date" className="input" value={f.date_to} onChange={(e) => setF({ date_to: e.target.value })} /></Field>}
         {has("days") && <Field label="Anticipación (días)"><input type="number" min="1" className="input" placeholder="Valor configurado" value={f.days} onChange={(e) => setF({ days: e.target.value })} /></Field>}

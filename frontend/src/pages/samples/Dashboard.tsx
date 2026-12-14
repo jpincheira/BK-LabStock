@@ -53,7 +53,7 @@ export default function SamplesDashboard() {
   const floors = (o?.nodes ?? []).filter((n) => ["floor", "building", "site", "area"].includes(n.kind));
   return (
     <div>
-      <PageHeader title="Almacenamiento de muestras" subtitle="Ocupación de equipos y racks, alertas y muestras por vencer.">
+      <PageHeader title="Almacenamiento de muestras" subtitle="Ocupación de unidades de almacenamiento y racks, alertas y muestras por vencer.">
         {can("samples.store") && <Link to="/muestras/almacenar"><Button><ScanBarcode size={16} /> Almacenar muestras</Button></Link>}
         {can("samples.search") && <Link to="/muestras/buscar"><Button variant="secondary"><Search size={16} /> Buscar</Button></Link>}
         {can("samples.export") && <Button variant="secondary" onClick={() => download("/samples/export/occupancy/", { ...f, output: "xlsx" }).catch((e) => toast("error", e.message))}><Download size={14} /> Excel</Button>}
@@ -63,7 +63,7 @@ export default function SamplesDashboard() {
         <summary className="cursor-pointer text-sm font-medium">Filtros</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <Field label="Sección"><select className="input" value={f.section} onChange={set("section")}><option value="">Todas</option>{o?.sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-          <Field label="Equipo"><select className="input" value={f.equipment} onChange={set("equipment")}><option value="">Todos</option>{o?.equipment.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>
+          <Field label="Unidad de almacenamiento"><select className="input" value={f.equipment} onChange={set("equipment")}><option value="">Todos</option>{o?.equipment.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>
           <Field label="Piso / área"><select className="input" value={f.floor} onChange={set("floor")}><option value="">Todos</option>{floors.map((n) => <option key={n.id} value={n.id}>{n.kind_label}: {n.name}</option>)}</select></Field>
           <Field label="Temperatura"><input className="input" value={f.temperature} onChange={set("temperature")} placeholder="−20, 4 °C…" /></Field>
           <Field label="Tipo de muestra"><select className="input" value={f.sample_type} onChange={set("sample_type")}><option value="">Todos</option>{o?.sample_types.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
@@ -93,7 +93,7 @@ export default function SamplesDashboard() {
           </div>
         )}
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="card p-4"><h3 className="mb-2 font-semibold">Ocupación por equipo</h3><OccChart data={d.by_equipment} thresholds={d.thresholds} /></div>
+          <div className="card p-4"><h3 className="mb-2 font-semibold">Ocupación por unidad de almacenamiento</h3><OccChart data={d.by_equipment} thresholds={d.thresholds} /></div>
           <div className="card p-4"><h3 className="mb-2 font-semibold">Ocupación por sección</h3><OccChart data={d.by_section} thresholds={d.thresholds} /></div>
           <div className="card p-4">
             <h3 className="mb-2 font-semibold">Muestras almacenadas por tipo</h3>
