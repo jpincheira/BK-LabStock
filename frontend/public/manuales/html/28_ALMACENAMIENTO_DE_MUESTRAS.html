@@ -41,11 +41,6 @@ de inmediato su ubicación exacta, con la posición resaltada en la cuadrícula 
 <td><code>samples.search</code></td>
 </tr>
 <tr>
-<td>Equipos y ubicaciones</td>
-<td>Jerarquía física y cuadrícula del rack</td>
-<td><code>samples.locations_view</code></td>
-</tr>
-<tr>
 <td>Racks</td>
 <td>Lista, detalle y administración de racks</td>
 <td><code>samples.locations_view</code></td>
@@ -103,6 +98,13 @@ de inmediato su ubicación exacta, con la posición resaltada en la cuadrícula 
 </ol>
 <p>Todos los cambios de configuración quedan en la auditoría.</p>
 <h2 id="282-equipos-y-ubicaciones">28.2 Equipos y ubicaciones</h2>
+<blockquote>
+<p><strong>Desde la versión 1.7.0</strong> los equipos se llaman <strong>unidades de almacenamiento</strong> y se administran, junto con
+la infraestructura y los compartimentos, en <strong>Organización del laboratorio</strong>
+(<a href="29_ORGANIZACION_DEL_LABORATORIO.html">capítulo 29</a>). Son los mismos registros que usa el inventario de
+reactivos. La pantalla «Equipos y ubicaciones» ya no está en este menú; la cuadrícula del rack se abre desde
+<strong>Racks</strong>. Lo descrito a continuación sigue vigente, con esos nombres.</p>
+</blockquote>
 <p>La jerarquía es flexible; ningún nivel intermedio es obligatorio:</p>
 <div class="highlight"><pre><span></span><code>Sede → Edificio → Piso → Sección o área → Sala → Equipo → Compartimento / estante / cajón / bandeja
      → (subdivisiones) → Rack → Posición
@@ -307,8 +309,7 @@ con <code>samples.configure</code> puede tomarlo en cualquier momento. La toma q
 <p><strong>Buscar muestras:</strong> escanee o escriba el código (o el código LIS, o el identificador interno) y pulse
 Enter. Si existe, muestra en grande el equipo, la temperatura, el compartimento, el rack y la <strong>posición</strong>,
 además del tipo, la fecha de almacenamiento, el estado, las alícuotas y el historial. <strong>Ver ubicación</strong>
-abre «Equipos y ubicaciones» con el árbol expandido hasta el rack y la posición <strong>resaltada</strong> en la
-cuadrícula. Si no existe con el código exacto, propone coincidencias parciales. Una muestra retirada o
+abre el rack con la posición <strong>resaltada</strong> en la cuadrícula y muestra la ruta física completa. Si no existe con el código exacto, propone coincidencias parciales. Una muestra retirada o
 descartada muestra su última ubicación conocida.</p>
 <p><strong>Búsqueda avanzada:</strong> por tipo, sección, equipo, rack, estado, recipiente y rango de fechas.</p>
 <p><strong>Búsqueda múltiple (lista de recuperación):</strong> pegue o escanee varios códigos y pulse <strong>Generar lista de
@@ -516,4 +517,4 @@ implementado.</strong> Endpoints principales (todos bajo <code>/api/samples/</co
 <li>HL7 no está implementado (sí la API REST con tokens).</li>
 <li>La importación masiva de muestras exige además el permiso general <code>imports.run</code>.</li>
 <li>No se registran datos personales de pacientes; el módulo no los solicita.</li>
-</ul><p class="pie">LabStock Manager 1.6.0 · 28. Almacenamiento y trazabilidad de muestras (1.6.0)</p></body></html>
+</ul><p class="pie">LabStock Manager 1.7.0 · 28. Almacenamiento y trazabilidad de muestras (1.6.0)</p></body></html>

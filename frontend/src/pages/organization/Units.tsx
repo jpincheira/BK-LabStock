@@ -56,6 +56,27 @@ export default function Units() {
       ]} />
       {form && <UnitForm unit={form.edit} onClose={() => setForm(null)} />}
       {review && <DuplicatesReview pairs={dups.data ?? []} onClose={() => setReview(false)} />}
+      {can("settings.manage") && <TemperaturePolicy value={options?.temperature_policy ?? "warn"} />}
+    </div>
+  );
+}
+
+/** Política ante una temperatura nominal que no cumple la requerida por el producto: advertir o bloquear. */
+function TemperaturePolicy({ value }: { value: string }) {
+  const toast = useToast();
+  const invalidate = useInvalidateOrg();
+  const change = async (policy: string) => {
+    try { await api("/settings/", { method: "PUT", body: { storage_temperature_policy: policy } }); invalidate(); toast("ok", "Política de temperatura guardada."); }
+    catch (e) { toast("error", (e as Error).message); }
+  };
+  return (
+    <div className="mt-6 max-w-xl text-sm">
+      <Field label="Si la temperatura de la ubicación no cumple la que requiere el producto" hint="La temperatura nominal es una característica declarada de la unidad, no una medición. La confirmación del usuario queda registrada.">
+        <select className="input" value={value} onChange={(e) => change(e.target.value)}>
+          <option value="warn">Advertir y pedir confirmación</option>
+          <option value="block">Impedir el almacenamiento</option>
+        </select>
+      </Field>
     </div>
   );
 }

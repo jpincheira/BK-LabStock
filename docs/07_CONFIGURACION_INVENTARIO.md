@@ -4,15 +4,18 @@ Siga el orden: cada elemento depende del anterior.
 
 ## 7.1 Secciones
 
-**Catálogo → Secciones** (permiso `sections.manage`) → **Nueva**. Código corto (`HEM`, `BQ`, `MIC`, `BM`) y
+**Organización del laboratorio → Secciones** (permiso `sections.manage`) → **Nueva**. Código corto (`HEM`, `BQ`, `MIC`, `BM`) y
 nombre. Pueden anidarse (sección superior). Las secciones se desactivan, no se eliminan.
 
 ## 7.2 Ubicaciones
 
-**Catálogo → Ubicaciones** → **Nueva**. Código único y legible (`HEM-REF01`), nombre, sección, tipo
-(bodega, refrigerador, congelador, estante…), ubicación superior (p. ej. una repisa dentro de un
-refrigerador) y rango de temperatura. Al recibir un producto cuyo rango de almacenamiento no calza con
-el de la ubicación, el sistema advierte. Cada ubicación puede tener su etiqueta con QR.
+Desde la versión 1.7.0 las ubicaciones se administran en **Organización del laboratorio**
+([capítulo 29](29_ORGANIZACION_DEL_LABORATORIO.md)): registre cada refrigerador, congelador, bodega o armario
+en **Unidades de almacenamiento → Nueva unidad** (código único y legible, p. ej. `REF-01`; tipo; modalidad de
+uso general, compartido o exclusivo; finalidad; rango de temperatura) y sus estantes o cajones en
+**Ubicaciones y compartimentos**. La sección indica quién usa un producto; la ubicación, dónde está. Al
+recibir un producto cuyo rango de almacenamiento no calza con el de la ubicación, el sistema advierte (o lo
+impide, según la política). Cada unidad y compartimento puede tener su etiqueta con código de barras.
 
 ## 7.3 Categorías, unidades y listas
 

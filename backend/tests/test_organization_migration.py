@@ -139,3 +139,24 @@ def test_case07_upgrade_from_160_preserves_everything_and_merges_nothing():
     before = (sm.StorageEquipment.objects.count(), sm.StorageCompartment.objects.count())
     import_module("apps.inventory.migrations.0014_v170_centralize_locations").forward(live, None)
     assert (sm.StorageEquipment.objects.count(), sm.StorageCompartment.objects.count()) == before
+
+
+V170_MIGRATIONS = ["inventory/migrations/0013_v170_organization.py",
+                   "inventory/migrations/0014_v170_centralize_locations.py",
+                   "samples/migrations/0003_v170_organization.py",
+                   "organization/migrations/0001_v170_organization.py",
+                   "accounts/migrations/0016_v170_organization_permissions.py"]
+
+
+def test_v170_migrations_are_not_destructive():
+    """Al actualizar no se eliminan tablas, columnas ni registros. (La reversión de 0014 solo retira las unidades
+    vacías que ella misma creó; no forma parte de la actualización.)"""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent / "apps"
+    destructive = re.compile(r"RemoveField|DeleteModel|RenameField|RenameModel|RunSQL|\.delete\(\)|DROP\s|TRUNCATE", re.I)
+    for rel in V170_MIGRATIONS:
+        text = (root / rel).read_text(encoding="utf-8")
+        forward_only = text.split("\ndef backward(")[0] + text.split("\nclass Migration(")[-1]
+        assert not destructive.search(forward_only), rel

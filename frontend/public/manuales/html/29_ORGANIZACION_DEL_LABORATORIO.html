@@ -1,0 +1,552 @@
+<!DOCTYPE html><html lang="es-CL"><head><meta charset="utf-8"><title>29. Organización del laboratorio y almacenamiento compartido (1.7.0) — LabStock Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#1e293b;line-height:1.55}
+h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:.3rem}h2{margin-top:2rem;border-bottom:1px solid #e2e8f0}
+code{background:#f1f5f9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;padding:.8rem;border-radius:6px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.92em}
+th,td{border:1px solid #cbd5e1;padding:.35rem .5rem;text-align:left;vertical-align:top}th{background:#f1f5f9}
+blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;padding:.5rem 1rem}a{color:#0f766e}
+.pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
+@media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
+</style></head><body><h1 id="29-organización-del-laboratorio-y-almacenamiento-compartido-170">29. Organización del laboratorio y almacenamiento compartido (1.7.0)</h1>
+<p>Desde la versión 1.7.0, secciones, infraestructura, unidades de almacenamiento y ubicaciones se administran en
+un solo módulo: <strong>Organización del laboratorio</strong>. Lo usan por igual el inventario de reactivos e insumos y el
+almacenamiento de muestras.</p>
+<blockquote>
+<p><strong>La sección identifica quién utiliza o administra un elemento. La ubicación identifica dónde se encuentra
+físicamente. Ambas son independientes, pero relacionables.</strong></p>
+</blockquote>
+<p>Un refrigerador, un congelador o una bodega se registra <strong>una sola vez</strong>, aunque lo usen varias secciones. Y un
+reactivo que usan varias secciones es <strong>un único stock físico</strong>: no se duplica por sección.</p>
+<h2 id="291-conceptos">29.1 Conceptos</h2>
+<table>
+<thead>
+<tr>
+<th>Concepto</th>
+<th>Qué es</th>
+<th>Ejemplos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sección</strong></td>
+<td>Unidad funcional del laboratorio. Dice <strong>quién</strong> usa o administra un reactivo, un rack o una muestra. No es un lugar.</td>
+<td>Biología Molecular, Inmunología, Microbiología</td>
+</tr>
+<tr>
+<td><strong>Infraestructura física</strong></td>
+<td>Dónde está instalada una unidad. Todos los niveles son opcionales.</td>
+<td>Sede, edificio, piso, área física, sala, bodega</td>
+</tr>
+<tr>
+<td><strong>Unidad de almacenamiento</strong></td>
+<td>Equipo o espacio donde se guardan cosas.</td>
+<td>Refrigerador, congelador, ultracongelador, cámara, bodega, armario, estantería, gabinete, contenedor</td>
+</tr>
+<tr>
+<td><strong>Ubicación o compartimento</strong></td>
+<td>División interna de una unidad, con los niveles que se necesiten.</td>
+<td>Estante, cajón, bandeja, posición</td>
+</tr>
+</tbody>
+</table>
+<p>Ruta física completa de ejemplo: <code>Laboratorio Central → Primer piso → Refrigerador 01 → Estante 02</code>.</p>
+<p>Menú <strong>Organización del laboratorio</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Pantalla</th>
+<th>Para qué</th>
+<th>Permiso para verla</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Secciones</td>
+<td>Crear y editar las secciones</td>
+<td><code>sections.manage</code></td>
+</tr>
+<tr>
+<td>Infraestructura física</td>
+<td>Sedes, edificios, pisos, áreas, salas y bodegas</td>
+<td><code>organization.view</code></td>
+</tr>
+<tr>
+<td>Unidades de almacenamiento</td>
+<td>Lista de unidades, alta, edición, etiquetas y revisión de duplicados</td>
+<td><code>organization.view</code></td>
+</tr>
+<tr>
+<td>Ubicaciones y compartimentos</td>
+<td>Árbol interactivo con el contenido de cada lugar</td>
+<td><code>organization.view</code></td>
+</tr>
+</tbody>
+</table>
+<p>Las pantallas anteriores <strong>Catálogo → Ubicaciones</strong>, <strong>Catálogo → Secciones</strong> y <strong>Muestras → Equipos y
+ubicaciones</strong> ya no aparecen en el menú. Sus direcciones (<code>/ubicaciones</code>, <code>/secciones</code>,
+<code>/muestras/ubicaciones</code>) redirigen al módulo nuevo, de modo que los marcadores guardados siguen funcionando.</p>
+<h2 id="292-secciones">29.2 Secciones</h2>
+<p>Igual que en versiones anteriores (código, nombre, sección superior, responsables, correos de alerta). La
+sección ya no «contiene» ubicaciones: una ubicación puede servir a una, a varias o a todas las secciones.</p>
+<h2 id="293-infraestructura-física">29.3 Infraestructura física</h2>
+<p><strong>Organización del laboratorio → Infraestructura física → Nuevo nivel.</strong> Elija el tipo (sede, edificio, piso,
+área física, sala o bodega), un código, un nombre y, si corresponde, el nivel que lo contiene. Use solo los
+niveles que su institución necesite: un laboratorio pequeño puede no registrar ninguno.</p>
+<p>Un nivel no se puede desactivar mientras contenga unidades activas con existencias o racks.</p>
+<h2 id="294-unidades-de-almacenamiento">29.4 Unidades de almacenamiento</h2>
+<p><strong>Organización del laboratorio → Unidades de almacenamiento → Nueva unidad.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Notas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tipo, código, nombre</td>
+<td>El código es único.</td>
+</tr>
+<tr>
+<td>Ubicación en la infraestructura</td>
+<td>Opcional.</td>
+</tr>
+<tr>
+<td><strong>Modalidad de uso</strong></td>
+<td><strong>Uso general:</strong> cualquier sección. <strong>Uso compartido:</strong> dos o más secciones elegidas. <strong>Uso exclusivo:</strong> exactamente una sección.</td>
+</tr>
+<tr>
+<td><strong>Finalidad</strong></td>
+<td>Reactivos e insumos, muestras biológicas, ambos u otros materiales. Define qué se puede guardar; es independiente de la modalidad de uso.</td>
+</tr>
+<tr>
+<td>Temperatura nominal, mínima y máxima</td>
+<td>Opcionales (una bodega o un armario pueden no tenerlas). Es una característica declarada, <strong>no una medición</strong>: el sistema no monitorea temperaturas.</td>
+</tr>
+<tr>
+<td>Otras condiciones</td>
+<td>Texto libre (p. ej. «Protegido de la luz»).</td>
+</tr>
+<tr>
+<td>Marca, modelo, serie, responsables, descripción, observaciones</td>
+<td>Opcionales.</td>
+</tr>
+<tr>
+<td>Estado operativo y activo</td>
+<td>Una unidad desactivada sigue en el historial y no admite nuevos almacenamientos.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Etiqueta:</strong> el botón <strong>Etiqueta</strong> genera un PDF con el nombre, la ruta y un código de barras propio de la
+unidad o del compartimento (se asigna la primera vez que se imprime).</p>
+<p><strong>Ejemplos de modalidad</strong></p>
+<table>
+<thead>
+<tr>
+<th>Caso</th>
+<th>Configuración</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bodega común de consumibles</td>
+<td>Tipo <em>Bodega</em>, <strong>Uso general</strong>, finalidad <em>Reactivos e insumos</em>, sin temperatura</td>
+</tr>
+<tr>
+<td>Refrigerador que comparten dos secciones</td>
+<td>Tipo <em>Refrigerador</em>, <strong>Uso compartido</strong> con <em>Biología Molecular</em> e <em>Inmunología</em>, 2–8 °C</td>
+</tr>
+<tr>
+<td>Congelador de una sola sección</td>
+<td>Tipo <em>Congelador</em>, <strong>Uso exclusivo</strong> de <em>Genética</em></td>
+</tr>
+<tr>
+<td>Congelador de muestras de todo el laboratorio</td>
+<td>Tipo <em>Congelador</em>, <strong>Uso general</strong>, finalidad <em>Muestras biológicas</em></td>
+</tr>
+</tbody>
+</table>
+<h2 id="295-ubicaciones-y-compartimentos">29.5 Ubicaciones y compartimentos</h2>
+<p><strong>Organización del laboratorio → Ubicaciones y compartimentos</strong> muestra el árbol completo. Con él puede:</p>
+<ul>
+<li><strong>Expandir y contraer</strong> niveles (los botones de la esquina expanden o contraen todo).</li>
+<li><strong>Buscar</strong> por nombre o código, y <strong>filtrar</strong> por tipo de unidad, temperatura, sección autorizada,
+  finalidad y ocupación (vacías u ocupadas). «Ver desactivadas» incluye lo que ya no se usa.</li>
+<li>Seleccionar cualquier elemento para ver su <strong>ruta completa</strong>, quién puede usarlo, qué puede almacenar, su
+  temperatura nominal y su <strong>contenido</strong>.</li>
+<li><strong>Crear</strong> una ubicación interior, <strong>editar</strong>, imprimir la <strong>etiqueta</strong> y <strong>desactivar</strong>.</li>
+</ul>
+<p>Un compartimento <strong>hereda</strong> las restricciones de su unidad (secciones, finalidad, temperatura) y solo puede
+<strong>restringirlas más</strong>: por ejemplo, un cajón exclusivo de Inmunología dentro de un refrigerador compartido.
+No puede autorizar una sección o una finalidad que la unidad no admite.</p>
+<p><strong>Contenido de una unidad o compartimento</strong> (pestañas): Resumen, Reactivos e insumos, Lotes y existencias,
+Racks, Muestras, Compartimentos e Historial. Solo aparecen las pestañas que corresponden a su finalidad.
+Cada usuario ve <strong>únicamente lo que está autorizado a ver</strong>: compartir un refrigerador con otra sección no
+muestra sus reactivos, lotes, racks ni muestras. Las cantidades se muestran por producto, cada una en su
+unidad de medida; no se suman unidades distintas.</p>
+<h2 id="296-catálogo-quién-usa-cada-producto">29.6 Catálogo: quién usa cada producto</h2>
+<p>En <strong>Catálogo de reactivos → producto → Secciones que utilizan este producto</strong> se elige de forma explícita:</p>
+<ul>
+<li><strong>Todas las secciones</strong> (uso general),</li>
+<li><strong>Una sección</strong> (uso exclusivo), o</li>
+<li><strong>Varias secciones</strong> (uso compartido).</li>
+</ul>
+<p>La <strong>ubicación física predeterminada</strong> del producto es una sugerencia para los ingresos. Las existencias
+reales pueden estar en otras ubicaciones y trasladarse.</p>
+<p><strong>Compartir una ubicación no autoriza a usar un producto.</strong> Si un reactivo exclusivo de Biología Molecular
+está en un refrigerador compartido con Inmunología, Inmunología no puede verlo, consumirlo ni modificarlo.</p>
+<h2 id="297-stock-compartido-y-consumo-por-sección">29.7 Stock compartido y consumo por sección</h2>
+<p>Las secciones autorizadas para un producto comparten <strong>un mismo saldo físico</strong>. Ejemplo:</p>
+<table>
+<thead>
+<tr>
+<th>Movimiento</th>
+<th>Cantidad</th>
+<th>Saldo físico</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ingreso a la Bodega de plásticos</td>
+<td>+100</td>
+<td>100</td>
+</tr>
+<tr>
+<td>Consumo de Biología Molecular</td>
+<td>−20</td>
+<td>80</td>
+</tr>
+<tr>
+<td>Consumo de Inmunología</td>
+<td>−10</td>
+<td>70</td>
+</tr>
+<tr>
+<td>Consumo de Microbiología</td>
+<td>−5</td>
+<td><strong>65</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Las tres secciones ven 65 disponibles. El informe <strong>Consumo por sección</strong> muestra 20, 10 y 5.</p>
+<p><strong>Registrar un consumo.</strong> En <strong>Consumos</strong>, la franja «Sección consumidora» indica a nombre de qué sección se
+descuenta:</p>
+<ul>
+<li>Con una sola sección, se asigna sola.</li>
+<li>Con varias, se usa su sección predeterminada. Puede cambiarla en el selector y queda activa durante toda
+  la sesión de escaneo; no hay que elegirla en cada lectura.</li>
+<li>Si el stock está reservado a una sección (ver 29.11), el consumo se registra a esa sección.</li>
+</ul>
+<p>Se mantienen la rotación FEFO, la prevención de lecturas duplicadas, las alertas de vencimiento y las
+funciones de la lista de consumos (descargar, enviar por correo y limpiar).</p>
+<p>En <strong>Movimientos</strong> hay una columna y un filtro de sección consumidora. Los consumos anteriores a la 1.7.0
+aparecen como <strong>«No determinada»</strong> cuando no se puede saber con certeza qué sección los hizo.</p>
+<h2 id="298-ingresos-y-traslados-físicos">29.8 Ingresos y traslados físicos</h2>
+<ul>
+<li><strong>Ingresos:</strong> se elige una ubicación de la estructura central. Solo se ofrecen las que la sección puede
+  usar y que admiten reactivos. Si el producto tiene ubicación predeterminada, se propone.</li>
+<li><strong>Traslado físico</strong> (permiso <code>inventory.relocate</code>): en <strong>Inventario</strong> o en la pestaña <em>Lotes y existencias</em>
+  de una ubicación, botón <strong>Trasladar</strong>. Se indica el destino, la cantidad, el motivo y, si se quiere, una
+  observación. Queda registrado quién lo hizo y cuándo, y aparece en el informe <em>Traslados físicos</em>. Un
+  traslado <strong>no cambia</strong> las secciones autorizadas del producto ni el stock total.</li>
+</ul>
+<p>La <strong>transferencia entre secciones</strong> (menú Transferencias) sigue existiendo para el stock reservado a una
+sección.</p>
+<h2 id="299-verificación-de-condiciones">29.9 Verificación de condiciones</h2>
+<p>Antes de almacenar o trasladar, el sistema comprueba:</p>
+<table>
+<thead>
+<tr>
+<th>Comprobación</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>La ubicación está activa y operativa</td>
+<td>Bloqueo</td>
+</tr>
+<tr>
+<td>Su finalidad admite ese tipo de elemento (reactivos o muestras)</td>
+<td>Bloqueo</td>
+</tr>
+<tr>
+<td>La sección está autorizada en la ubicación</td>
+<td>Bloqueo</td>
+</tr>
+<tr>
+<td>Capacidad del compartimento, cuando se definió en racks (al ubicar un rack)</td>
+<td>Bloqueo</td>
+</tr>
+<tr>
+<td>Temperatura requerida por el producto frente a la de la ubicación</td>
+<td><strong>Advertencia</strong> o <strong>bloqueo</strong>, según la política</td>
+</tr>
+</tbody>
+</table>
+<p>La política de temperatura se elige al pie de <strong>Unidades de almacenamiento</strong> (requiere <code>settings.manage</code>):
+<em>Advertir y pedir confirmación</em> (predeterminada; la confirmación queda registrada) o <em>Impedir el
+almacenamiento</em>. Es el ajuste <code>storage_temperature_policy</code> (<code>warn</code> o <code>block</code>). Si la ubicación no tiene
+temperatura declarada, no hay advertencia.</p>
+<h2 id="2910-muestras">29.10 Muestras</h2>
+<p>El módulo de muestras usa las mismas unidades y compartimentos. En una unidad autorizada para muestras
+pueden convivir racks de distintas secciones; cada rack conserva su <strong>sección responsable</strong>. Al trasladar un
+rack se mantienen su identificador, su sección, su numeración y la posición de cada muestra; la búsqueda
+muestra enseguida la nueva ubicación. El destino debe admitir muestras y estar autorizado para la sección
+del rack.</p>
+<h2 id="2911-stock-reservado-y-stock-compartido">29.11 Stock reservado y stock compartido</h2>
+<p>Cada existencia es <strong>compartida</strong> (la pueden consumir todas las secciones autorizadas para el producto) o
+está <strong>reservada a una sección</strong>:</p>
+<ul>
+<li>Lo que ingresa a una ubicación de <strong>uso exclusivo</strong> queda reservado a esa sección.</li>
+<li>Lo que ingresa a una ubicación de uso general o compartido queda como stock compartido.</li>
+<li>Las existencias que venían de la versión 1.6.0 <strong>siguen reservadas a su sección</strong>: nada cambia de dueño al
+  actualizar.</li>
+</ul>
+<p>Para convertir en compartidas las existencias reservadas de una unidad o compartimento: selecciónelo en el
+árbol y, en <em>Resumen</em>, use <strong>Liberar como stock compartido</strong> (permiso <code>organization.restrictions_manage</code>).
+Se pide un motivo y queda en la auditoría. No cambia cantidades, lotes ni ubicaciones.</p>
+<h2 id="2912-posibles-duplicados">29.12 Posibles duplicados</h2>
+<p>Si una misma unidad física figuraba dos veces (por ejemplo, un refrigerador registrado en dos secciones, o
+en inventario y en muestras), <strong>Unidades de almacenamiento</strong> muestra el aviso «Revisar posibles
+duplicados». <strong>El sistema nunca fusiona por nombre.</strong> Para cada par, un administrador decide:</p>
+<ul>
+<li><strong>Son lugares distintos:</strong> el par deja de proponerse.</li>
+<li><strong>Son el mismo lugar…:</strong> se elige la unidad que se conserva y se confirma. La otra pasa a ser un
+  compartimento de la primera. No se suman saldos ni se alteran lotes, racks o movimientos.</li>
+</ul>
+<h2 id="2913-dashboard-e-informes">29.13 Dashboard e informes</h2>
+<p>El <strong>Dashboard</strong> permite filtrar por sección y, por separado, por sede, edificio, piso, unidad,
+compartimento, modalidad de uso, categoría, marca y temperatura. Los filtros se pueden combinar y <strong>se
+conservan</strong> al actualizarse la pantalla sola. El stock compartido se cuenta <strong>una sola vez</strong>.</p>
+<p>Informes nuevos (PDF, Excel y CSV): existencias por ubicación, existencias por unidad de almacenamiento,
+existencias compartidas, existencias exclusivas, vencimientos por ubicación, consumo por sección, consumo de
+productos compartidos, consumo por producto, por categoría y por marca, traslados físicos, racks por unidad,
+ocupación de racks y muestras por sección.</p>
+<h2 id="2914-permisos">29.14 Permisos</h2>
+<table>
+<thead>
+<tr>
+<th>Permiso</th>
+<th>Permite</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>organization.view</code></td>
+<td>Ver infraestructura, unidades y ubicaciones</td>
+</tr>
+<tr>
+<td><code>organization.infrastructure_manage</code></td>
+<td>Administrar la infraestructura física</td>
+</tr>
+<tr>
+<td><code>organization.units_manage</code></td>
+<td>Crear y editar unidades de almacenamiento</td>
+</tr>
+<tr>
+<td><code>organization.compartments_manage</code></td>
+<td>Crear y editar ubicaciones y compartimentos</td>
+</tr>
+<tr>
+<td><code>organization.restrictions_manage</code></td>
+<td>Cambiar secciones autorizadas, finalidad y temperatura; integrar duplicados; liberar reservas</td>
+</tr>
+<tr>
+<td><code>organization.deactivate</code></td>
+<td>Desactivar y reactivar</td>
+</tr>
+<tr>
+<td><code>inventory.relocate</code></td>
+<td>Trasladar existencias entre ubicaciones físicas</td>
+</tr>
+</tbody>
+</table>
+<p>Al actualizar, cada rol recibe los permisos equivalentes a lo que ya podía hacer (29.16). Todo se valida en
+el servidor, no solo en la pantalla. Cada creación, cambio, desactivación, traslado, integración y liberación
+queda en <strong>Auditoría</strong> con el usuario, la fecha y los valores anterior y nuevo.</p>
+<p><strong>Desactivar</strong> una unidad o un compartimento con existencias o racks activos no está permitido: el sistema
+indica qué contiene y pide trasladarlo antes. Nada se elimina físicamente.</p>
+<h2 id="2915-acerca-de">29.15 «Acerca de»</h2>
+<p>Al pie del menú lateral, <strong>Acerca de</strong> (disponible para cualquier usuario) muestra el nombre del software, la
+versión instalada, la autoría, el repositorio oficial y sus enlaces. Debajo se ve siempre
+<code>BK-LabStock · vX.Y.Z</code>.</p>
+<ul>
+<li><strong>Información técnica</strong> (desplegable): software, versión, versiones de backend y frontend y, cuando se
+  conocen, compilación, fecha, commit y tipo de instalación. «Copiar información técnica» facilita el
+  soporte. No incluye contraseñas, direcciones ni datos del laboratorio.</li>
+<li><strong>Buscar actualizaciones</strong> es <strong>manual</strong>: consulta la lista pública de versiones del repositorio y responde
+  «Está utilizando la última versión», «Hay una nueva versión disponible» (con enlace) o «No fue posible
+  comprobar actualizaciones» (por ejemplo, sin Internet). <strong>No envía ningún dato</strong>, no descarga ni instala
+  nada, y la aplicación funciona igual sin conexión. No hay telemetría.</li>
+<li>El enlace <strong>Licencia</strong> aparece solo si el repositorio incluye un archivo de licencia.</li>
+</ul>
+<p>La versión se define en un solo lugar (<code>APP_VERSION</code> en <code>backend/config/settings.py</code>). El instalador, la
+documentación y el frontend la leen de ahí o se verifican contra ella en las pruebas.</p>
+<h2 id="2916-modelo-de-datos">29.16 Modelo de datos</h2>
+<table>
+<thead>
+<tr>
+<th>Tabla</th>
+<th>Rol en 1.7.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>samples_storagenode</code></td>
+<td>Infraestructura física (se agregó el tipo <em>bodega</em>)</td>
+</tr>
+<tr>
+<td><code>samples_storageequipment</code></td>
+<td><strong>Unidad de almacenamiento</strong>: nuevos <code>usage_mode</code>, <code>sections</code> (M2M), <code>purpose</code>, <code>responsibles</code> (M2M), <code>conditions</code>, <code>description</code>, <code>barcode</code></td>
+</tr>
+<tr>
+<td><code>samples_storagecompartment</code></td>
+<td><strong>Ubicación o compartimento</strong>: nuevos <code>usage_mode</code>, <code>sections</code>, <code>purpose</code> (por omisión «heredar»), <code>capacity</code>, <code>capacity_unit</code>, <code>barcode</code></td>
+</tr>
+<tr>
+<td><code>inventory_location</code></td>
+<td><strong>Dirección de stock</strong>: enlaza cada saldo con una unidad completa (<code>storage_unit</code>) o con un compartimento (<code>compartment</code>). <code>section</code> pasa a ser opcional</td>
+</tr>
+<tr>
+<td><code>inventory_stockbalance</code></td>
+<td><code>section</code> opcional: vacío = stock compartido; con valor = reservado a esa sección</td>
+</tr>
+<tr>
+<td><code>inventory_stockmovement</code></td>
+<td>Nuevos <code>consumer_section</code> (quién consumió) y <code>relocation</code>; <code>section</code> opcional</td>
+</tr>
+<tr>
+<td><code>inventory_stockrelocation</code></td>
+<td>Traslados físicos (inmutable)</td>
+</tr>
+<tr>
+<td><code>organization_duplicatereview</code></td>
+<td>Decisiones sobre posibles duplicados</td>
+</tr>
+</tbody>
+</table>
+<p>Las tablas conservan sus nombres para no romper integraciones ni respaldos. El libro de movimientos sigue
+siendo inmutable.</p>
+<p><strong>Reglas efectivas</strong> (<code>backend/apps/organization/rules.py</code>): un compartimento parte de las reglas de su unidad
+y las restringe. La autorización para consumir un producto viene de <code>Product.sections</code> (vacío = todas) y,
+si el saldo está reservado, de esa reserva.</p>
+<h2 id="2917-api">29.17 API</h2>
+<p>Todas requieren sesión. Permiso de lectura: <code>organization.view</code>, salvo indicación.</p>
+<table>
+<thead>
+<tr>
+<th>Método y ruta</th>
+<th>Permiso</th>
+<th>Descripción</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET/POST/PATCH /api/organization/nodes/</code></td>
+<td><code>organization.infrastructure_manage</code> para escribir</td>
+<td>Infraestructura física</td>
+</tr>
+<tr>
+<td><code>GET/POST/PATCH /api/organization/units/</code></td>
+<td><code>organization.units_manage</code> para escribir</td>
+<td>Unidades. Filtros: <code>for=reagents\|samples</code>, <code>section</code>, <code>usable=1</code>, <code>usage_mode</code>, <code>purpose</code>, <code>equipment_type</code>, <code>is_active</code></td>
+</tr>
+<tr>
+<td><code>GET/POST/PATCH /api/organization/compartments/</code></td>
+<td><code>organization.compartments_manage</code> para escribir</td>
+<td>Compartimentos (<code>equipment</code>, <code>parent</code>)</td>
+</tr>
+<tr>
+<td><code>GET /api/organization/options/</code></td>
+<td>sesión</td>
+<td>Catálogos y textos de ayuda</td>
+</tr>
+<tr>
+<td><code>GET /api/organization/tree/</code></td>
+<td></td>
+<td>Árbol completo con ocupación visible para el usuario</td>
+</tr>
+<tr>
+<td><code>GET /api/organization/contents/?unit=</code> o <code>?compartment=</code></td>
+<td></td>
+<td>Contenido autorizado</td>
+</tr>
+<tr>
+<td><code>GET /api/organization/locate/?q=</code></td>
+<td></td>
+<td>Dónde está un reactivo, lote o muestra, con la ruta completa</td>
+</tr>
+<tr>
+<td><code>GET /api/organization/resolve/?code=</code></td>
+<td></td>
+<td>Unidad o compartimento por su código de barras</td>
+</tr>
+<tr>
+<td><code>GET /api/organization/stock-location/?unit=</code> o <code>?compartment=</code></td>
+<td><code>inventory.view</code></td>
+<td>Identificador de <code>/api/locations/</code> para ingresar o trasladar</td>
+</tr>
+<tr>
+<td><code>POST /api/organization/check/</code></td>
+<td></td>
+<td>Verificación previa de condiciones (<code>blocked</code>, <code>warnings</code>)</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/organization/duplicates/</code></td>
+<td><code>organization.units_manage</code> (integrar: <code>…restrictions_manage</code>)</td>
+<td>Posibles duplicados; <code>action: distinct\|consolidate</code> (<code>confirm: true</code>)</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/organization/release-reservations/</code></td>
+<td><code>organization.restrictions_manage</code></td>
+<td>Existencias reservadas y su liberación</td>
+</tr>
+<tr>
+<td><code>POST /api/organization/labels/</code></td>
+<td></td>
+<td>PDF de etiquetas (<code>units</code>, <code>compartments</code>)</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/consumer-sections/</code></td>
+<td><code>consumption.create</code></td>
+<td>Secciones consumidoras posibles, predeterminada y activa</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/relocations/</code></td>
+<td><code>movements.view</code> / <code>inventory.relocate</code></td>
+<td>Traslados físicos (<code>lot</code>, <code>from_location</code>, <code>to_location</code>, <code>quantity</code>, <code>reason</code>, <code>notes</code>, <code>idempotency_key</code>)</td>
+</tr>
+<tr>
+<td><code>GET /api/about/</code></td>
+<td>sesión</td>
+<td>Identidad, versión, enlaces e información técnica</td>
+</tr>
+<tr>
+<td><code>POST /api/about/check-updates/</code></td>
+<td>sesión</td>
+<td>Comprobación manual: <code>up_to_date</code>, <code>update_available</code> o <code>unavailable</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Compatibilidad con 1.6.0.</strong> Las rutas anteriores siguen funcionando:</p>
+<ul>
+<li><code>/api/locations/</code>: mismas respuestas, con campos nuevos (<code>storage_unit</code>, <code>compartment</code>, <code>physical_path</code>,
+  <code>usage_mode</code>, <code>authorized_sections</code>). Crear una ubicación registra también su unidad o compartimento. El
+  filtro <code>section</code> devuelve las ubicaciones que esa sección <strong>puede usar</strong>.</li>
+<li><code>/api/samples/equipment/</code>, <code>/api/samples/compartments/</code>, <code>/api/samples/nodes/</code>: sin cambios de forma.</li>
+<li><code>/api/stock/</code> agrega <code>reservation</code>, <code>authorized_sections</code> y <code>physical</code>; <code>location_path</code> ahora es la ruta
+  física completa. <code>section</code> puede ser <code>null</code> (stock compartido).</li>
+<li><code>/api/movements/</code> agrega <code>consumer_section</code>, <code>consumer_section_name</code>, <code>location_path</code>.</li>
+<li><code>/api/consume/</code> y <code>/api/scan/</code> aceptan <code>consumer_section</code> (opcional).</li>
+<li><code>/api/dashboard/</code> y <code>/api/reports/&lt;código&gt;/</code> aceptan <code>site</code>, <code>building</code>, <code>floor</code>, <code>unit</code>, <code>compartment</code>,
+  <code>usage_mode</code> y <code>brand</code>.</li>
+</ul>
+<h2 id="2918-pruebas">29.18 Pruebas</h2>
+<ul>
+<li>Backend: <code>backend/tests/test_organization.py</code> (casos 1 a 6 y 8 a 11, traslados, herencia, auditoría,
+  duplicados, reservas), <code>test_organization_migration.py</code> (actualización desde 1.6.0) y <code>test_about.py</code>.</li>
+<li>Frontend: <code>npm test</code> en <code>frontend/</code> (Vitest): menú, árbol y filtros, permisos de la pantalla, modalidad
+  del producto, sección consumidora, filtros del dashboard y «Acerca de».</li>
+<li>Navegador: <code>e2e/run.sh organization</code> y <code>e2e/run.sh samples</code>.</li>
+</ul><p class="pie">LabStock Manager 1.7.0 · 29. Organización del laboratorio y almacenamiento compartido (1.7.0)</p></body></html>

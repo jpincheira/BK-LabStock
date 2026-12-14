@@ -3,7 +3,9 @@
 Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.0.0: fases 1 a 6 de la
 especificación, incluido el motor de personalización sin programar (sección 36). Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
-(también en la aplicación, menú Ayuda). Windows: [docs/02_INSTALACION_WINDOWS.md](docs/02_INSTALACION_WINDOWS.md).
+(también en la aplicación, menú Ayuda). **Versión 1.7.0:** organización del laboratorio centralizada y stock
+compartido entre secciones ([docs/29](docs/29_ORGANIZACION_DEL_LABORATORIO.md)); para actualizar desde la
+1.6.0 sin perder datos, [docs/30](docs/30_ACTUALIZACION_A_1.7.0.md). Windows: [docs/02_INSTALACION_WINDOWS.md](docs/02_INSTALACION_WINDOWS.md).
 
 ## Instalador gráfico (recomendado, versión 1.4.0)
 
@@ -70,8 +72,8 @@ backend/.venv/bin/python scripts/build-docs.py  # regenera HTML, PDF, índice de
 ## Estructura
 
 ```
-backend/    API Django (apps/core, accounts, catalog, inventory) y pruebas
-frontend/   Interfaz React + TypeScript + Tailwind, Dockerfile y Caddyfile
+backend/    API Django (apps/core, accounts, catalog, inventory, samples, organization…) y pruebas
+frontend/   Interfaz React + TypeScript + Tailwind, pruebas (npm test), Dockerfile y Caddyfile
 e2e/        Prueba de extremo a extremo y capturas reales de la aplicación
 scripts/    Instalación, inicio, detención, respaldo, restauración, actualización y diagnóstico (.sh y .ps1)
 docs/       Manuales 00–20, arquitectura, estado, cambios y protocolo de validación

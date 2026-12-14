@@ -16,7 +16,6 @@ Menú **Almacenamiento de muestras**:
 | Panel de muestras | Ocupación, alertas, por vencer, sesiones recientes | `samples.view` |
 | Almacenar muestras | Escaneo continuo en un rack | `samples.store` |
 | Buscar muestras | Ubicación por código; búsqueda múltiple | `samples.search` |
-| Equipos y ubicaciones | Jerarquía física y cuadrícula del rack | `samples.locations_view` |
 | Racks | Lista, detalle y administración de racks | `samples.locations_view` |
 | Diseñador de racks / Plantillas | Formatos reutilizables de racks | `samples.templates_manage` / `samples.locations_view` |
 | Movimientos de muestras | Traslados e historial | `samples.move` / `samples.audit` |
@@ -47,6 +46,12 @@ Menú **Almacenamiento de muestras**:
 Todos los cambios de configuración quedan en la auditoría.
 
 ## 28.2 Equipos y ubicaciones
+
+> **Desde la versión 1.7.0** los equipos se llaman **unidades de almacenamiento** y se administran, junto con
+> la infraestructura y los compartimentos, en **Organización del laboratorio**
+> ([capítulo 29](29_ORGANIZACION_DEL_LABORATORIO.md)). Son los mismos registros que usa el inventario de
+> reactivos. La pantalla «Equipos y ubicaciones» ya no está en este menú; la cuadrícula del rack se abre desde
+> **Racks**. Lo descrito a continuación sigue vigente, con esos nombres.
 
 La jerarquía es flexible; ningún nivel intermedio es obligatorio:
 
@@ -198,8 +203,7 @@ con `samples.configure` puede tomarlo en cualquier momento. La toma queda audita
 **Buscar muestras:** escanee o escriba el código (o el código LIS, o el identificador interno) y pulse
 Enter. Si existe, muestra en grande el equipo, la temperatura, el compartimento, el rack y la **posición**,
 además del tipo, la fecha de almacenamiento, el estado, las alícuotas y el historial. **Ver ubicación**
-abre «Equipos y ubicaciones» con el árbol expandido hasta el rack y la posición **resaltada** en la
-cuadrícula. Si no existe con el código exacto, propone coincidencias parciales. Una muestra retirada o
+abre el rack con la posición **resaltada** en la cuadrícula y muestra la ruta física completa. Si no existe con el código exacto, propone coincidencias parciales. Una muestra retirada o
 descartada muestra su última ubicación conocida.
 
 **Búsqueda avanzada:** por tipo, sección, equipo, rack, estado, recipiente y rango de fechas.

@@ -59,6 +59,7 @@ pantalla. Cada uso actualiza «último uso».
 | `GET /api/purchase-stats/` | `purchasing.history` | Estadísticas de compras; exportación en `GET /api/reports/purchase_requests/` y `purchase_stats/` con `output=csv\|xlsx\|pdf` |
 | `GET /api/labels/?lots=1,2` | `inventory.view` | PDF de etiquetas |
 | `GET /api/dashboard/` | `dashboard.view` | Indicadores |
+| `GET /api/organization/tree/` y demás rutas `/api/organization/…`, `/api/relocations/`, `/api/consumer-sections/`, `/api/about/` | ver 29.17 | Organización del laboratorio, traslados físicos, sección consumidora y «Acerca de» (1.7.0). `section` puede ser `null` en `/api/stock/` y `/api/movements/` (stock compartido) |
 | `GET /api/samples/items/lookup/?code=` | `samples.search` | Ubicación física exacta de una muestra (módulo de muestras, 1.6.0; resto de endpoints en 28.11) |
 
 ### Consumo por API

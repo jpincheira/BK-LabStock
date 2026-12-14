@@ -192,6 +192,10 @@ en <code>.env</code>).</p>
 <td>Jerarquía física flexible (sede, piso, área, equipo, compartimentos anidados) sin ciclos; plantillas versionadas con diseñador (4 nomenclaturas, 6 órdenes de llenado, posiciones deshabilitadas) y copia de la configuración en cada rack; identificador <code>FECHA SECCIÓN CORRELATIVO</code> con correlativo transaccional por sección y día que no se reutiliza, en la zona horaria configurada, y código de barras independiente; almacenamiento por escaneo con guardado inmediato e idempotente, cursor secuencial que no retrocede, reutilización de espacios y posición manual, rechazo sin avance de duplicados, lecturas repetidas e inválidas, bloqueo del rack por sesión con recuperación y toma, cola de reintento en el navegador; búsqueda por código con «Ver ubicación» y posición resaltada, búsqueda múltiple agrupada; traslados atómicos de muestras y racks (ubicación derivada), retiros con reserva y devoluciones; políticas de conservación sin eliminación automática, extensión, retención y descarte explícito; historial inmutable en la base de datos y auditoría; panel con umbrales; etiquetas, exportaciones e importación; permisos y restricción por sección; activación del módulo. 63 pruebas de backend (<code>test_samples.py</code>, incluida concurrencia real) y 27 verificaciones en navegador (<code>e2e/samples.mjs</code>)</td>
 </tr>
 <tr>
+<td>Organización del laboratorio (1.7.0)</td>
+<td>Sección (quién) y ubicación (dónde) independientes; estructura física única para inventario y muestras; modalidad de uso general, compartido o exclusivo y finalidad; compartimentos que heredan y solo restringen; árbol interactivo con contenido autorizado; stock físico único compartido entre secciones, con reserva opcional; sección consumidora por consumo; traslados físicos; verificación de temperatura (advertir o impedir); posibles duplicados con decisión del administrador (nunca fusión automática); filtros físicos en dashboard e informes; 7 permisos; auditoría; «Acerca de» con comprobación manual de actualizaciones</td>
+</tr>
+<tr>
 <td>Centro de ayuda</td>
 <td>Manuales dentro de la aplicación con buscador (sin tildes), ayuda contextual por pantalla, descarga de PDF y del protocolo, versión instalada e historial de cambios; artículos propios del laboratorio (crear, editar, ocultar, eliminar; permiso <code>help.manage</code>)</td>
 </tr>
@@ -226,4 +230,4 @@ en <code>.env</code>).</p>
 <li>Interfaz en inglés (la opción de idioma existe, pero hoy solo hay textos en español).</li>
 <li>Correo con OAuth (Microsoft 365 o Google sin contraseña de aplicación); hoy se usa SMTP con usuario y contraseña.</li>
 <li><code>/api/docs/</code> sin Internet: Swagger UI carga sus recursos desde Internet.</li>
-</ul><p class="pie">LabStock Manager 1.6.0 · Registro de funcionalidades — LabStock Manager 1.3.0</p></body></html>
+</ul><p class="pie">LabStock Manager 1.7.0 · Registro de funcionalidades — LabStock Manager 1.3.0</p></body></html>

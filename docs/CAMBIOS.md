@@ -1,5 +1,53 @@
 # Historial de cambios
 
+## 1.7.0 — 14-12-2026 (organización del laboratorio y almacenamiento compartido)
+
+**Regla nueva:** la sección identifica **quién** usa o administra un elemento; la ubicación, **dónde** está.
+Son independientes. Detalle en el capítulo 29; actualización en el capítulo 30.
+
+**Nuevo: módulo «Organización del laboratorio»** (Secciones, Infraestructura física, Unidades de almacenamiento,
+Ubicaciones y compartimentos), común al inventario y a las muestras.
+- **Una sola estructura física.** Cada refrigerador, congelador, bodega o armario se registra una vez, aunque lo
+  usen varias secciones. Salen del menú «Catálogo → Ubicaciones», «Catálogo → Secciones» y «Muestras → Equipos
+  y ubicaciones» (sus direcciones redirigen). «Equipo» pasa a llamarse **unidad de almacenamiento**.
+- **Modalidad de uso** general, compartido (dos o más secciones) o exclusivo (una), y **finalidad** (reactivos,
+  muestras, ambos, otros). Los compartimentos heredan las restricciones de su unidad y solo pueden restringirlas.
+- **Árbol interactivo** con búsqueda, filtros (tipo, temperatura, sección, finalidad, ocupación), ruta completa,
+  contenido por pestañas, creación de ubicaciones interiores, etiquetas con código de barras y desactivación.
+- **Stock físico único y compartido:** un producto de varias secciones tiene un solo saldo; no se duplica.
+  El producto indica de forma explícita si es de todas, de una o de varias secciones.
+- **Sección consumidora** en cada consumo: automática con una sección, predeterminada y modificable con varias,
+  y persistente durante la sesión de escaneo. Se conservan FEFO, la prevención de duplicados y la lista de
+  consumos.
+- **Traslados físicos** de existencias entre ubicaciones, con motivo, usuario y fecha; no cambian las secciones
+  autorizadas ni el stock total.
+- **Verificación al almacenar:** estado, finalidad, sección autorizada y temperatura (advertir o impedir, según
+  política).
+- **Muestras:** usan las mismas unidades; racks de distintas secciones conviven en una unidad y conservan su
+  identidad al trasladarse. La búsqueda muestra la ruta física completa.
+- **Dashboard e informes:** filtros independientes por sección y por ubicación física (sede, edificio, piso,
+  unidad, compartimento, modalidad), marca y temperatura, que se conservan en la actualización automática; el
+  stock compartido se cuenta una vez. 14 informes nuevos (existencias por ubicación y por unidad, compartidas y
+  exclusivas, consumo por sección, producto, categoría y marca, traslados, racks y muestras).
+- **7 permisos nuevos** (`organization.*`, `inventory.relocate`), otorgados a cada rol según lo que ya podía
+  hacer. Todo queda en la auditoría con valores anterior y nuevo.
+- **Desactivación lógica:** no se permite mientras haya existencias o racks activos; nada se elimina.
+
+**Nuevo: «Acerca de»** al pie del menú: versión instalada (tomada de una única fuente), autoría, repositorio,
+información técnica para soporte (sin datos sensibles) y **comprobación manual de actualizaciones**, que no
+envía datos, no descarga ni instala nada y funciona sin Internet. Sin telemetría.
+
+**Actualización desde 1.6.0:** conserva todos los datos. Ninguna ubicación se fusiona por nombre: los posibles
+duplicados se listan para que un administrador decida. Las existencias anteriores **siguen reservadas a su
+sección** hasta que el laboratorio las libere como stock compartido. Los consumos antiguos sin sección
+consumidora segura quedan como «No determinada».
+
+**Compatibilidad:** las rutas de la API 1.6.0 siguen disponibles. `section` puede ser `null` en `/api/stock/` y
+`/api/movements/`; `/api/locations/?section=` devuelve las ubicaciones que la sección puede usar.
+
+**Pruebas:** backend (organización, migración y «Acerca de»), frontend con Vitest (nuevo, `npm test`) y
+recorrido en navegador `e2e/run.sh organization`. El workflow de GitHub Actions ejecuta también las del frontend.
+
 ## 1.6.0 — 13-12-2026 (almacenamiento y trazabilidad de muestras)
 
 **Nuevo: módulo «Almacenamiento de muestras»** (capítulo 28), integrado en la misma aplicación y base de datos.
