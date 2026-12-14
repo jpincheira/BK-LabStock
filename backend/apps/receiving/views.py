@@ -337,7 +337,7 @@ class ReceptionTraceView(APIView):
         line = None
         if request.query_params.get("movement"):
             mv = get_object_or_404(StockMovement, pk=request.query_params["movement"])
-            if not request.user.can_access_section(mv.section_id):
+            if mv.section_id is not None and not request.user.can_access_section(mv.section_id):
                 raise services.Forbidden("No tiene acceso a la sección del movimiento.")
             line = ReceptionLine.objects.filter(receipt_item_id=mv.receipt_item_id).first() if mv.receipt_item_id else None
         elif request.query_params.get("receipt_item"):

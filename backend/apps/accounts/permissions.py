@@ -7,6 +7,14 @@ from rest_framework.permissions import BasePermission
 
 PERMISSION_GROUPS = [
     ("Dashboard", [("dashboard.view", "Ver dashboard")]),
+    ("Organización del laboratorio", [
+        ("organization.view", "Visualizar la organización del laboratorio (infraestructura, unidades y compartimentos)"),
+        ("organization.infrastructure_manage", "Administrar la infraestructura física (sedes, edificios, pisos, salas)"),
+        ("organization.units_manage", "Crear y editar unidades de almacenamiento"),
+        ("organization.compartments_manage", "Crear y editar ubicaciones y compartimentos"),
+        ("organization.restrictions_manage", "Modificar restricciones de almacenamiento (modalidad de uso, secciones, finalidad, temperatura)"),
+        ("organization.deactivate", "Desactivar unidades, compartimentos y niveles de infraestructura"),
+    ]),
     ("Catálogo", [
         ("products.view", "Ver productos"),
         ("products.manage", "Crear y modificar productos"),
@@ -32,7 +40,8 @@ PERMISSION_GROUPS = [
         ("consumption.fefo_override", "Continuar un consumo pese a la advertencia FEFO"),
         ("movements.view", "Ver historial de movimientos"),
         ("movements.reverse", "Revertir movimientos"),
-        ("locations.manage", "Administrar ubicaciones"),
+        ("locations.manage", "Administrar ubicaciones (interfaz anterior a 1.7.0 y API /locations/)"),
+        ("inventory.relocate", "Registrar traslados de existencias entre ubicaciones"),
         ("opened.use", "Abrir reactivos y registrar su uso parcial"),
         ("transfers.view", "Ver transferencias"),
         ("transfers.request", "Solicitar transferencias"),
@@ -182,4 +191,5 @@ def must_setup_2fa(user):
 
 
 # Permisos que nunca pueden delegarse en un token de API.
-TOKEN_FORBIDDEN = {"purchasing.configure_flows", "notifications.configure", "custom.manage", "custom.history", "users.manage", "settings.manage", "api_tokens.manage", "backups.manage", "sections.manage"}
+TOKEN_FORBIDDEN = {"purchasing.configure_flows", "notifications.configure", "custom.manage", "custom.history", "users.manage", "settings.manage", "api_tokens.manage", "backups.manage", "sections.manage",
+                   "organization.restrictions_manage", "organization.deactivate"}

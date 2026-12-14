@@ -12,6 +12,10 @@ QTY = {"max_digits": 14, "decimal_places": 3}
 
 
 class Location(models.Model):
+    """Dirección de stock de reactivos (1.7.0). Cada una está anclada a una unidad de almacenamiento completa o a uno de
+    sus compartimentos de la estructura central (Organización del laboratorio) y se sincroniza con ellos: el usuario
+    administra unidades y compartimentos, nunca registra dos veces el mismo lugar. Los saldos, movimientos y demás
+    registros siguen referenciando esta tabla, por lo que sus identificadores no cambian."""
     custom = models.JSONField("campos personalizados", default=dict, blank=True)
     class Type(models.TextChoices):
         WAREHOUSE = "warehouse", "Bodega"
@@ -29,8 +33,13 @@ class Location(models.Model):
     code = models.CharField(max_length=40, unique=True)
     name = models.CharField(max_length=120)
     type = models.CharField(max_length=20, choices=Type.choices, default=Type.SHELF)
-    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="locations")
+    # 1.6.0: sección obligatoria. 1.7.0: dato heredado opcional; la autorización está en la unidad o el compartimento.
+    section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT, related_name="locations")
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
+    storage_unit = models.ForeignKey("samples.StorageEquipment", null=True, blank=True, on_delete=models.PROTECT,
+                                     related_name="stock_locations", verbose_name="unidad de almacenamiento")
+    compartment = models.OneToOneField("samples.StorageCompartment", null=True, blank=True, on_delete=models.PROTECT,
+                                       related_name="stock_location", verbose_name="compartimento")
     temp_min = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
     temp_max = models.DecimalField(max_digits=6, decimal_places=1, null=True, blank=True)
     responsible = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
@@ -39,6 +48,11 @@ class Location(models.Model):
 
     class Meta:
         ordering = ["code"]
+        constraints = [
+            # Una sola dirección de stock para la unidad completa (las demás son de sus compartimentos).
+            models.UniqueConstraint(fields=["storage_unit"], condition=models.Q(compartment__isnull=True),
+                                    name="inventory_location_one_per_whole_unit"),
+        ]
 
     def __str__(self):
         return f"{self.code} · {self.name}"
@@ -136,11 +150,15 @@ class Lot(models.Model):
 
 
 class StockBalance(models.Model):
-    """Saldo disponible de un lote en una ubicación. Solo lo modifican los servicios transaccionales."""
+    """Saldo físico ÚNICO de un lote en una ubicación. Solo lo modifican los servicios transaccionales.
+
+    1.7.0: `section` vacío = stock compartido (lo usan todas las secciones autorizadas por el producto);
+    con valor = stock reservado a esa sección. El saldo nunca se duplica por sección."""
 
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="balances")
     lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="balances")
-    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="balances")
+    section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT, related_name="balances",
+                                verbose_name="sección reservada")
     location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="balances")
     quantity = models.DecimalField(default=0, **QTY)
     updated_at = models.DateTimeField(auto_now=True)
@@ -226,7 +244,12 @@ class StockMovement(ImmutableModel):
     type = models.CharField(max_length=4, choices=Type.choices, db_index=True)
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="movements")
     lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="movements")
-    section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="movements")
+    # Sección del saldo afectado (reserva). Vacía en movimientos de stock compartido (1.7.0).
+    section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT, related_name="movements")
+    # 1.7.0: sección que realiza el consumo, registrada explícitamente. Vacía en movimientos anteriores a 1.7.0
+    # («no determinada»): no se infiere de la ubicación.
+    consumer_section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT,
+                                         related_name="consumptions", verbose_name="sección consumidora")
     location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="movements")
     quantity = models.DecimalField(help_text="Variación con signo: positivo ingresa, negativo egresa.", **QTY)
     balance_before = models.DecimalField(**QTY)
@@ -253,6 +276,8 @@ class StockMovement(ImmutableModel):
                                       related_name="movements")
     inventory_item = models.ForeignKey("PhysicalInventoryItem", null=True, blank=True, on_delete=models.PROTECT,
                                        related_name="movements")
+    relocation = models.ForeignKey("StockRelocation", null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name="movements")
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -266,6 +291,32 @@ class StockMovement(ImmutableModel):
 
     def __str__(self):
         return f"{self.get_type_display()} {self.quantity.normalize():f} · {self.lot}"
+
+
+class StockRelocation(ImmutableModel):
+    """Traslado físico de existencias entre ubicaciones (1.7.0). No cambia la reserva del saldo ni las secciones
+    autorizadas para usar el producto. Genera una salida (TRO) y una entrada (TRI) en el libro de movimientos."""
+
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="relocations")
+    from_location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="+")
+    to_location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="+")
+    from_path = models.CharField("ruta de origen (copia)", max_length=400)
+    to_path = models.CharField("ruta de destino (copia)", max_length=400)
+    quantity = models.DecimalField(**QTY)
+    section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+                                verbose_name="sección reservada del saldo trasladado")
+    reason = models.CharField("motivo", max_length=300)
+    notes = models.TextField("observaciones", blank=True)
+    warnings = models.JSONField(default=list, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    idempotency_key = models.CharField(max_length=80, null=True, blank=True, unique=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0), name="relocation_quantity_gt_0")]
 
 
 class Transfer(models.Model):

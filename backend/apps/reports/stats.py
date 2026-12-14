@@ -134,7 +134,8 @@ def overview(user, params):
         "date_from": date_from, "date_to": date_to, "days": days, "group": group,
         "total_consumption": sum(qty.values()) or 0,
         "series": series,
-        "by_section": grouped("section__name", "section"),
+        # 1.7.0: por sección CONSUMIDORA registrada en el movimiento (no se infiere de la ubicación).
+        "by_section": grouped("csec", "section"),
         # Una reversión descuenta del usuario que hizo el egreso original, no de quien la registró.
         "by_user": [{"user": r["actor"], "quantity": -r["t"]} for r in cons.annotate(
             actor=Coalesce("reverses__user__username", "user__username")).values("actor").annotate(

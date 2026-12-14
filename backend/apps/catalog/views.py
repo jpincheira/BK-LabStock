@@ -158,8 +158,10 @@ class ProductViewSet(NoDeleteModelViewSet):
     def get_queryset(self):
         from apps.inventory.models import StockBalance
 
+        from apps.organization import rules as R
+
         ids = self.request.user.section_ids()
-        scope = Q() if ids is None else Q(section_id__in=ids)
+        scope = R.stock_scope_q(self.request.user)
         dec = DecimalField(max_digits=16, decimal_places=3)
         totals = (StockBalance.objects.filter(scope, product=OuterRef("pk")).values("product")
                   .annotate(t=Sum("quantity")).values("t"))

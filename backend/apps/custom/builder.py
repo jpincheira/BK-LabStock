@@ -218,11 +218,23 @@ def base_queryset(src, user, params=None, filters=()):
     if src.get("base"):
         qs = src["base"](qs)
     if src.get("section"):
+        from apps.inventory.models import StockBalance, StockMovement
+        from apps.organization import rules as R
+
         ids = user.section_ids()
-        if ids is not None:
-            qs = qs.filter(**{f"{src['section']}__in": ids})
-        if params.get("section"):
-            qs = qs.filter(**{src["section"]: params["section"]})
+        if src["section"] == "section_id" and model in (StockBalance, StockMovement):
+            # 1.7.0: el stock compartido no tiene sección; su visibilidad la da la autorización del producto.
+            if ids is not None:
+                qs = qs.filter(R.stock_scope_q(user, movements=model is StockMovement))
+            if params.get("section"):
+                sid = params["section"]
+                qs = qs.filter(Q(consumer_section_id=sid) | Q(consumer_section__isnull=True, section_id=sid)) \
+                    if model is StockMovement else qs.filter(R.section_stock_q(sid))
+        else:
+            if ids is not None:
+                qs = qs.filter(**{f"{src['section']}__in": ids})
+            if params.get("section"):
+                qs = qs.filter(**{src["section"]: params["section"]})
     if params.get("category") and src.get("category"):
         qs = qs.filter(**{src["category"]: params["category"]})
     if src.get("date"):

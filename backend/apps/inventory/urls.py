@@ -23,5 +23,7 @@ urlpatterns = [
     path("labels/", views_ops.LabelView.as_view()),
     path("scan/", views.ScanView.as_view()),
     path("consume/", views.ConsumeView.as_view()),
+    path("consumer-sections/", views.ConsumerSectionsView.as_view()),
+    path("relocations/", views.RelocationView.as_view()),
     path("dashboard/", views.DashboardView.as_view()),
 ] + router.urls

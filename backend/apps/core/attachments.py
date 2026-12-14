@@ -27,7 +27,12 @@ def _registry():
 
     def lot_scope(qs, user):
         ids = user.section_ids()
-        return qs if ids is None else qs.filter(balances__section_id__in=ids).distinct()
+        if ids is None:
+            return qs
+        from apps.inventory.models import StockBalance
+        from apps.organization import rules as R
+
+        return qs.filter(pk__in=StockBalance.objects.filter(R.stock_scope_q(user)).values("lot_id"))
 
     def section_scope(field):
         def scope(qs, user):
@@ -37,7 +42,12 @@ def _registry():
 
     def eval_scope(qs, user):
         ids = user.section_ids()
-        return qs if ids is None else qs.filter(lot__balances__section_id__in=ids).distinct()
+        if ids is None:
+            return qs
+        from apps.inventory.models import StockBalance
+        from apps.organization import rules as R
+
+        return qs.filter(lot_id__in=StockBalance.objects.filter(R.stock_scope_q(user)).values("lot_id"))
 
     no_scope = lambda qs, user: qs  # noqa: E731
     # entidad: (modelo, permiso para ver, permiso para adjuntar, alcance por sección)

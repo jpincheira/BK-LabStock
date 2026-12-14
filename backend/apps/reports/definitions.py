@@ -32,11 +32,32 @@ def dt(value):
 
 def _scope(qs, user, params, section_field="section_id", category_field="product__category_id",
            date_field=None):
+    from apps.inventory.views import physical_filters
+    from apps.organization import rules as R
+
     ids = user.section_ids()
-    if ids is not None:
-        qs = qs.filter(**{f"{section_field}__in": ids})
-    if params.get("section"):
-        qs = qs.filter(**{section_field: params["section"]})
+    stock = section_field == "section_id" and qs.model in (StockBalance, StockMovement)
+    if stock:
+        # 1.7.0: stock compartido (sin sección) visible según la autorización del producto; el filtro «sección»
+        # de existencias incluye lo reservado y lo compartido que esa sección puede usar; en movimientos usa la
+        # sección consumidora registrada (los anteriores a 1.7.0 se ubican por la sección de su stock).
+        is_mov = qs.model is StockMovement
+        if ids is not None:
+            qs = qs.filter(R.stock_scope_q(user, movements=is_mov))
+        if params.get("section"):
+            sid = params["section"]
+            qs = qs.filter(Q(consumer_section_id=sid) | Q(consumer_section__isnull=True, section_id=sid)) if is_mov \
+                else qs.filter(R.section_stock_q(sid))
+        qs = physical_filters(qs, params)
+        if params.get("reservation") == "shared":
+            qs = qs.filter(section__isnull=True)
+        elif params.get("reservation") == "reserved":
+            qs = qs.filter(section__isnull=False)
+    else:
+        if ids is not None:
+            qs = qs.filter(**{f"{section_field}__in": ids})
+        if params.get("section"):
+            qs = qs.filter(**{section_field: params["section"]})
     if params.get("category") and category_field:
         qs = qs.filter(**{category_field: params["category"]})
     if date_field:
@@ -54,10 +75,33 @@ def _balances(user, params):
 
 
 STOCK_COLS = ["Sección", "Código", "Producto", "Lote", "Vencimiento", "Estado", "Ubicación", "Cantidad", "Unidad"]
+SHARED = "Compartido"
+UNDETERMINED = "No determinada"
+
+
+def sec(obj):
+    """Sección reservada de un saldo o movimiento; «Compartido» si el stock no está reservado (1.7.0)."""
+    return obj.section.name if obj.section_id else SHARED
+
+
+def consumer(m):
+    """Sección consumidora registrada. Los movimientos anteriores a 1.7.0 no la tienen: no se infiere."""
+    if m.consumer_section_id:
+        return m.consumer_section.name
+    return f"{UNDETERMINED} (stock de {m.section.name})" if m.section_id else UNDETERMINED
+
+
+def consumer_label():
+    from django.db.models import CharField, Value
+    from django.db.models.functions import Coalesce, Concat
+
+    return Coalesce("consumer_section__name",
+                    Concat(Value(f"{UNDETERMINED} (stock de "), "section__name", Value(")"), output_field=CharField()),
+                    Value(UNDETERMINED), output_field=CharField())
 
 
 def _stock_row(b):
-    return [b.section.name, b.product.internal_code, b.product.name, b.lot.lot_number, d(b.lot.effective_expiry),
+    return [sec(b), b.product.internal_code, b.product.name, b.lot.lot_number, d(b.lot.effective_expiry),
             "Vencido" if b.lot.is_expired else b.lot.get_quality_status_display(), b.location.code, b.quantity,
             b.product.unit.name]
 
@@ -83,7 +127,7 @@ def inventory_valued(user, params):
                 missing.add(b.lot.currency)
             else:
                 main_total += converted
-        rows.append([b.section.name, b.product.internal_code, b.product.name, b.lot.lot_number, b.quantity,
+        rows.append([sec(b), b.product.internal_code, b.product.name, b.lot.lot_number, b.quantity,
                      b.lot.unit_price, value, b.lot.currency,
                      converted.quantize(Decimal("0.01")) if converted is not None else None])
     for currency, total in sorted(totals.items()):
@@ -164,11 +208,14 @@ MOVE_COLS = ["Fecha", "Tipo", "Sección", "Código", "Producto", "Lote", "Ubicac
 
 def _movements(user, params, **extra):
     return _scope(StockMovement.objects.filter(**extra).select_related(
-        "product", "lot", "section", "location", "user"), user, params, date_field="created_at").order_by("created_at")
+        "product", "lot", "section", "consumer_section", "location", "user"), user, params,
+        date_field="created_at").order_by("created_at")
 
 
 def _move_row(m):
-    return [dt(m.created_at), m.get_type_display(), m.section.name, m.product.internal_code, m.product.name,
+    return [dt(m.created_at), m.get_type_display(),
+            consumer(m) if m.type in (StockMovement.Type.OUT, StockMovement.Type.REVERSAL) else sec(m),
+            m.product.internal_code, m.product.name,
             m.lot.lot_number, m.location.code, m.quantity, m.balance_before, m.balance_after, m.reason_label,
             m.user.username, m.justification or m.notes]
 
@@ -192,7 +239,7 @@ def net_consumption(user, params):
     """Egresos netos de sus reversiones (cantidades positivas)."""
     return _scope(StockMovement.objects.filter(
         Q(type=StockMovement.Type.OUT) | Q(type=StockMovement.Type.REVERSAL, reverses__type=StockMovement.Type.OUT)),
-        user, params, date_field="created_at")
+        user, params, date_field="created_at").annotate(csec=consumer_label())
 
 
 @report("monthly_consumption", "Consumo mensual por producto")
@@ -200,10 +247,10 @@ def monthly_consumption(user, params):
     from django.db.models.functions import TruncMonth
 
     rows = (net_consumption(user, params).annotate(m=TruncMonth("created_at"))
-            .values("m", "product__internal_code", "product__name", "section__name")
+            .values("m", "product__internal_code", "product__name", "csec")
             .annotate(t=Sum("quantity")).order_by("m", "product__name"))
     return ["Mes", "Sección", "Código", "Producto", "Consumo"], [
-        [timezone.localtime(r["m"]).strftime("%m-%Y"), r["section__name"], r["product__internal_code"],
+        [timezone.localtime(r["m"]).strftime("%m-%Y"), r["csec"], r["product__internal_code"],
          r["product__name"], -r["t"]] for r in rows if r["t"]]
 
 
@@ -220,23 +267,23 @@ def consumption_by_user(user, params):
 @report("consumption_by_equipment", "Consumo por equipo o metodología", filters=("section", "category", "date_from", "date_to"))
 def consumption_by_equipment(user, params):
     """Egresos netos agrupados por el equipo o metodología indicado al consumir (la reversión hereda el del egreso)."""
-    rows = (net_consumption(user, params).values("equipment__label", "section__name", "product__name")
-            .annotate(t=Sum("quantity")).order_by("equipment__label", "section__name", "product__name"))
+    rows = (net_consumption(user, params).values("equipment__label", "csec", "product__name")
+            .annotate(t=Sum("quantity")).order_by("equipment__label", "csec", "product__name"))
     return ["Equipo o metodología", "Sección", "Producto", "Consumo"], [
-        [r["equipment__label"] or "Sin indicar", r["section__name"], r["product__name"], -r["t"]] for r in rows if r["t"]]
+        [r["equipment__label"] or "Sin indicar", r["csec"], r["product__name"], -r["t"]] for r in rows if r["t"]]
 
 
 @report("losses", "Pérdidas económicas", perm="products.view_prices")
 def losses(user, params):
     """Bajas (vencimiento, deterioro, derrame, pérdida) valorizadas al precio del lote, netas de reversiones."""
     qs = net_consumption(user, params).filter(reason__behavior__disposal=True).select_related(
-        "product", "lot", "section", "user")
+        "product", "lot", "section", "consumer_section", "user")
     rows, totals = [], {}
     for m in qs.order_by("created_at"):
         value = -m.quantity * m.unit_price if m.unit_price is not None else None
         if value is not None:
             totals[m.currency] = totals.get(m.currency, Decimal(0)) + value
-        rows.append([dt(m.created_at), m.section.name, m.product.name, m.lot.lot_number, m.reason_label, -m.quantity,
+        rows.append([dt(m.created_at), consumer(m), m.product.name, m.lot.lot_number, m.reason_label, -m.quantity,
                      value, m.currency, m.user.username])
     for currency, total in sorted(totals.items()):
         rows.append(["TOTAL", "", "", "", "", "", total, currency, ""])
@@ -279,7 +326,9 @@ def lot_evaluations(user, params):
     qs = QualityEvaluation.objects.select_related("lot__product", "evaluator", "reviewed_by")
     ids = user.section_ids()
     if ids is not None:
-        qs = qs.filter(lot__in=StockBalance.objects.filter(section_id__in=ids).values("lot_id"))
+        from apps.organization import rules as R
+
+        qs = qs.filter(lot__in=StockBalance.objects.filter(R.stock_scope_q(user)).values("lot_id"))
     if params.get("date_from"):
         qs = qs.filter(evaluated_at__gte=params["date_from"])
     if params.get("date_to"):
@@ -298,7 +347,8 @@ def physical_inventory(user, params):
         category_field=None, date_field="inventory__created_at")
     return ["Inventario", "Estado", "Sección", "Ubicación", "Producto", "Lote", "Teórico", "Contado", "Diferencia",
             "Justificación"], [
-        [i.inventory.number, i.inventory.get_status_display(), i.inventory.section.name, i.location.code,
+        [i.inventory.number, i.inventory.get_status_display(),
+         i.inventory.section.name if i.inventory.section_id else "Todas", i.location.code,
          i.product.name, i.lot.lot_number, i.expected_quantity, i.final_quantity, i.difference, i.justification]
         for i in qs.order_by("inventory__created_at", "location__code")]
 

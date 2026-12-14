@@ -156,3 +156,30 @@ PHASE12_ADDITIONS = {
 for _code, _perms in PHASE12_ADDITIONS.items():
     if _code != "superadmin":
         DEFAULT_ROLES[_code][2].extend(p for p in _perms if p not in DEFAULT_ROLES[_code][2])
+
+
+# Versión 1.7.0: organización del laboratorio. A diferencia de 1.6.0, estos permisos reemplazan capacidades que los
+# roles YA tenían (administrar ubicaciones o equipos), por lo que se otorgan a todo rol —predeterminado o creado por
+# la institución— según lo que ya podía hacer. No se quita ningún permiso.
+ORGANIZATION_ALL = ["organization.view", "organization.infrastructure_manage", "organization.units_manage",
+                    "organization.compartments_manage", "organization.restrictions_manage", "organization.deactivate",
+                    "inventory.relocate"]
+
+
+def phase13_additions(perms):
+    perms, add = set(perms or []), set()
+    if perms & {"inventory.view", "samples.locations_view", "locations.manage", "samples.equipment_manage"}:
+        add.add("organization.view")
+    if "samples.equipment_manage" in perms:
+        add.add("organization.infrastructure_manage")
+    if perms & {"locations.manage", "samples.equipment_manage"}:
+        add |= {"organization.units_manage", "organization.compartments_manage", "organization.restrictions_manage",
+                "organization.deactivate"}
+    if perms & {"transfers.execute", "locations.manage"} and "inventory.view" in perms:
+        add.add("inventory.relocate")
+    return sorted(add - perms)
+
+
+for _code, (_n, _d, _perms) in DEFAULT_ROLES.items():
+    if _code != "superadmin":
+        _perms.extend(p for p in phase13_additions(_perms) if p not in _perms)

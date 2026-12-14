@@ -94,8 +94,8 @@ def weekly_summary(now):
         if not user.has_code("reports.view"):
             continue
         rows = (net_consumption(user, {"date_from": str(start), "date_to": str(end)})
-                .values("section__name", "product__name").annotate(t=Sum("quantity")).order_by("t")[:30])
-        lines = [f"- {r['section__name']}: {r['product__name']} — {(-r['t']).normalize():f}" for r in rows if r["t"]]
+                .values("csec", "product__name").annotate(t=Sum("quantity")).order_by("t")[:30])
+        lines = [f"- {r['csec']}: {r['product__name']} — {(-r['t']).normalize():f}" for r in rows if r["t"]]
         body = (f"Hola {user.first_name or user.username}:\n\nConsumo del {start:%d-%m-%Y} al {end:%d-%m-%Y} en "
                 f"{lab or app} (productos más consumidos en sus secciones):\n\n"
                 + ("\n".join(lines) if lines else "Sin consumos registrados.")

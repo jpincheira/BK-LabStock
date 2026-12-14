@@ -3,7 +3,8 @@
 import datetime
 
 from django.contrib.auth import get_user_model
-from django.db.models import Sum
+from django.db.models import Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.catalog.models import Product
@@ -88,19 +89,21 @@ def unusual_consumption(today):
         Q(type=StockMovement.Type.OUT) | Q(type=StockMovement.Type.REVERSAL, reverses__type=StockMovement.Type.OUT),
         created_at__gte=start)
     history = {}
+    # 1.7.0: el consumo se atribuye a la sección consumidora registrada; en movimientos anteriores, a su sección.
+    moves = moves.annotate(sec=Coalesce("consumer_section_id", "section_id")).filter(sec__isnull=False)
     for r in (moves.filter(created_at__lt=split).annotate(w=TruncWeek("created_at"))
-              .values("product_id", "section_id", "w").annotate(t=Sum("quantity"))):
-        history.setdefault((r["product_id"], r["section_id"]), []).append(-r["t"])
+              .values("product_id", "sec", "w").annotate(t=Sum("quantity"))):
+        history.setdefault((r["product_id"], r["sec"]), []).append(-r["t"])
     out = []
-    for r in moves.filter(created_at__gte=split).values("product_id", "section_id", "product__name").annotate(t=Sum("quantity")):
+    for r in moves.filter(created_at__gte=split).values("product_id", "sec", "product__name").annotate(t=Sum("quantity")):
         current = -r["t"]
-        weeks = [w for w in history.get((r["product_id"], r["section_id"]), []) if w > 0]
+        weeks = [w for w in history.get((r["product_id"], r["sec"]), []) if w > 0]
         if len(weeks) < 4 or current < 2:
             continue
         values = weeks + [0] * (12 - len(weeks))  # semanas sin consumo cuentan como cero
         mean, sd = statistics.mean(values), statistics.pstdev(values)
         if current > max(2 * mean, mean + 3 * sd):
-            out.append((r["section_id"], r["product_id"], r["product__name"], current, mean))
+            out.append((r["sec"], r["product_id"], r["product__name"], current, mean))
     return out
 
 
@@ -110,11 +113,16 @@ def generate_alerts():
     week = "{}-{:02d}".format(*today.isocalendar()[:2])
     by_section, global_alerts = {}, []  # sección → alertas; alertas de producto (no ligadas a una sección)
 
-    def add(section_id, *alert):
+    def add(section_id, *alert, product=None):
+        if section_id is None:
+            # Stock compartido (1.7.0): la alerta llega a las secciones autorizadas por el producto (vacío = todas).
+            if product is not None:
+                global_alerts.append(({s.id for s in product.sections.all()}, alert))
+            return
         by_section.setdefault(section_id, []).append(alert)
 
-    balances = (StockBalance.objects.filter(quantity__gt=0, section__is_active=True)
-                .select_related("lot__product", "location"))
+    balances = (StockBalance.objects.filter(Q(section__isnull=True) | Q(section__is_active=True), quantity__gt=0)
+                .select_related("lot__product", "location").prefetch_related("lot__product__sections"))
     seen = set()
     for b in balances:
         lot = b.lot
@@ -126,22 +134,22 @@ def generate_alerts():
         if lot.quality_status in Lot.UNRELEASED:
             add(b.section_id, "lot_unreleased", "info", f"Lote pendiente de liberación: {name}",
                 f"Estado: {lot.get_quality_status_display()}.", f"/lotes?search={lot.internal_code}",
-                f"unreleased:{lot.pk}")
+                f"unreleased:{lot.pk}", product=lot.product)
         if lot.quality_status in (Lot.Quality.REJECTED, Lot.Quality.WITHDRAWN):
             add(b.section_id, "lot_blocked", "critical", f"Lote {lot.get_quality_status_display().lower()} con existencias: {name}",
                 "Retire las existencias y regístrelas como baja.", f"/inventario?search={lot.internal_code}",
-                f"blocked:{lot.pk}:{lot.quality_status}")
+                f"blocked:{lot.pk}:{lot.quality_status}", product=lot.product)
         if days is None:
             continue
         if days < 0:
             add(b.section_id, "expired", "critical", f"Reactivo vencido con existencias: {name}",
                 f"Venció el {lot.effective_expiry:%d-%m-%Y}.", f"/inventario?search={lot.internal_code}",
-                f"expired:{lot.pk}")
+                f"expired:{lot.pk}", product=lot.product)
         elif days <= (limit := days_for.for_product(lot.product, b.section_id)):
             bucket = next((t for t in THRESHOLDS if days <= t), limit)
             add(b.section_id, "expiring", "warning", f"Vence en {days} día(s): {name}",
                 f"Fecha de vencimiento: {lot.effective_expiry:%d-%m-%Y}.", f"/inventario?search={lot.internal_code}",
-                f"expiring:{lot.pk}:{bucket}")
+                f"expiring:{lot.pk}:{bucket}", product=lot.product)
 
     for o in OpenedReagent.objects.filter(status=OpenedReagent.Status.IN_USE).select_related("lot", "product"):
         days = o.days_to_expiry

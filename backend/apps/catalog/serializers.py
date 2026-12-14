@@ -300,8 +300,13 @@ class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
         loc = attrs.get("default_location")
         if loc is not None:
             sections = attrs["sections"] if "sections" in attrs else (list(inst.sections.all()) if inst else [])
-            if sections and loc.section_id not in {s.pk for s in sections}:
+            from apps.organization import rules as R
+
+            rules = R.location_rules(loc)
+            if sections and rules.sections is not None and not ({s.pk for s in sections} & set(rules.sections)):
                 raise serializers.ValidationError({"default_location": "La ubicación predeterminada debe pertenecer a una de las secciones autorizadas."})
+            if not rules.allows_kind("reagents"):
+                raise serializers.ValidationError({"default_location": "La ubicación predeterminada no admite reactivos ni insumos."})
         return super().validate(attrs)
 
     def _save_related(self, product, rel):

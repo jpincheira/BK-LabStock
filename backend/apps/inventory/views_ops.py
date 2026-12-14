@@ -15,6 +15,8 @@ from . import labels, ops
 from .alerts import generate_alerts
 from .models import (CountScan, Location, Lot, OpenedReagent, QualityEvaluation, StockBalance, OpenedReagentUsage, PhysicalInventory, PhysicalInventoryItem,
                      Transfer, TransferItem)
+from apps.organization import rules as R
+
 from .views import scoped
 from django.db.models import Q
 from apps.custom.fields import CustomFieldsMixin
@@ -230,7 +232,7 @@ class PhysicalInventoryViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelVi
         qs = PhysicalInventory.objects.select_related("section", "location", "category", "product", "lot",
                                                       "equipment", "created_by", "approved_by")
         ids = self.request.user.section_ids()
-        return qs if ids is None else qs.filter(section_id__in=ids)
+        return qs if ids is None else qs.filter(Q(section_id__in=ids) | Q(section__isnull=True, created_by=self.request.user))
 
     def _hide(self, inventory):
         # Conteo ciego: mientras se cuenta, el stock teórico solo lo ve quien puede aprobar.
@@ -585,7 +587,7 @@ class LabelView(APIView):
         ids = user.section_ids()
         lots = Lot.objects.filter(pk__in=lot_ids).select_related("product", "supplier")
         if ids is not None:
-            lots = lots.filter(balances__section_id__in=ids).distinct()
+            lots = lots.filter(pk__in=StockBalance.objects.filter(R.stock_scope_q(user)).values("lot_id"))
         locations = scoped(Location.objects.filter(pk__in=loc_ids).select_related("section", "parent"), user)
         lot_tpl, loc_tpl = tpl.get("lot"), tpl.get("location")
         data = [labels.lot_label_data(lot, lot_tpl.fields if lot_tpl else None) for lot in lots] + \
@@ -700,7 +702,7 @@ class QualityEvaluationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin,
         qs = QualityEvaluation.objects.select_related("lot__product", "reference_lot", "evaluator", "reviewed_by")
         ids = self.request.user.section_ids()
         if ids is not None:
-            qs = qs.filter(lot__in=StockBalance.objects.filter(section_id__in=ids).values("lot_id"))
+            qs = qs.filter(lot__in=StockBalance.objects.filter(R.stock_scope_q(self.request.user)).values("lot_id"))
         return qs
 
     def _one(self, evaluation, name, status=200):
@@ -813,7 +815,7 @@ class CountScheduleSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         section = attrs.get("section") or getattr(self.instance, "section", None)
         location = attrs.get("location", getattr(self.instance, "location", None))
-        if location is not None and location.section_id != section.id:
+        if location is not None and not R.location_rules(location).allows_section(section.id):
             raise serializers.ValidationError({"location": "La ubicación no pertenece a la sección."})
         allowed = self.context["request"].user.section_ids()
         if allowed is not None and section.id not in allowed:

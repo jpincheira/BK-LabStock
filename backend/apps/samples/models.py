@@ -77,8 +77,9 @@ class StorageNode(models.Model):
         SITE = "site", "Sede"
         BUILDING = "building", "Edificio"
         FLOOR = "floor", "Piso"
-        AREA = "area", "Sección o área del laboratorio"
+        AREA = "area", "Área física"
         ROOM = "room", "Sala"
+        WAREHOUSE = "warehouse", "Bodega"
         OTHER = "other", "Otro nivel"
 
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -86,8 +87,9 @@ class StorageNode(models.Model):
     name = models.CharField("nombre", max_length=120)
     kind = models.CharField("tipo de nivel", max_length=20, choices=Kind.choices, default=Kind.OTHER)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
+    # 1.7.0: la infraestructura física es independiente de las secciones. El dato de 1.6.0 se conserva (solo lectura).
     section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT, related_name="+",
-                                verbose_name="sección del laboratorio")
+                                verbose_name="sección (dato heredado de 1.6.0)")
     position = models.PositiveIntegerField(default=0)
     notes = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
@@ -107,15 +109,45 @@ class StorageNode(models.Model):
         return list(reversed(out))
 
 
+class UsageMode(models.TextChoices):
+    """Modalidad de uso por secciones de una unidad o compartimento (1.7.0)."""
+
+    GENERAL = "general", "Uso general"
+    SHARED = "shared", "Uso compartido"
+    EXCLUSIVE = "exclusive", "Uso exclusivo"
+
+
+class Purpose(models.TextChoices):
+    """Clase de elementos que puede almacenar una unidad (1.7.0). Independiente de la modalidad de uso."""
+
+    REAGENTS = "reagents", "Reactivos e insumos"
+    SAMPLES = "samples", "Muestras biológicas"
+    BOTH = "both", "Reactivos, insumos y muestras"
+    OTHER = "other", "Otros materiales"
+
+
+INHERIT = "inherit"
+# Finalidad → clases de elementos admitidas. «other» no admite reactivos ni muestras.
+PURPOSE_KINDS = {"reagents": {"reagents"}, "samples": {"samples"}, "both": {"reagents", "samples"}, "other": {"other"}}
+
+
 class StorageEquipment(TemperatureMixin):
+    """Unidad de almacenamiento (1.7.0; en 1.6.0 «equipo»). Registro único compartido por inventario y muestras."""
+
     class Type(models.TextChoices):
         FRIDGE = "fridge", "Refrigerador"
         FREEZER = "freezer", "Congelador"
         ULT_FREEZER = "ult_freezer", "Ultracongelador"
         COLD_ROOM = "cold_room", "Cámara refrigerada"
+        WAREHOUSE = "warehouse", "Bodega"
         CABINET = "cabinet", "Armario"
         SHELVING = "shelving", "Estantería"
+        GABINETE = "gabinete", "Gabinete"
+        CONTAINER = "container", "Contenedor"
         OTHER = "other", "Otro"
+
+    # Tipos para los que la temperatura nominal no suele aplicar (no se exige en ningún caso).
+    AMBIENT_TYPES = ("warehouse", "cabinet", "shelving", "gabinete", "container")
 
     class Status(models.TextChoices):
         OPERATIONAL = "operational", "Operativo"
@@ -133,16 +165,28 @@ class StorageEquipment(TemperatureMixin):
     serial_number = models.CharField("número de serie", max_length=120, blank=True)
     node = models.ForeignKey(StorageNode, null=True, blank=True, on_delete=models.PROTECT, related_name="equipment",
                              verbose_name="ubicación física")
+    # 1.6.0: sección única opcional. 1.7.0: se conserva como dato heredado; la autorización está en usage_mode/sections.
     section = models.ForeignKey("core.Section", null=True, blank=True, on_delete=models.PROTECT, related_name="+",
-                                verbose_name="sección del laboratorio")
+                                verbose_name="sección (dato heredado de 1.6.0)")
     location_detail = models.CharField("detalle de ubicación", max_length=200, blank=True)
     status = models.CharField("estado operativo", max_length=20, choices=Status.choices, default=Status.OPERATIONAL)
     notes = models.TextField("observaciones", blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # 1.7.0 — organización del laboratorio
+    usage_mode = models.CharField("modalidad de uso", max_length=12, choices=UsageMode.choices, default=UsageMode.GENERAL)
+    sections = models.ManyToManyField("core.Section", blank=True, related_name="storage_units",
+                                      verbose_name="secciones autorizadas")
+    purpose = models.CharField("finalidad", max_length=10, choices=Purpose.choices, default=Purpose.BOTH)
+    responsibles = models.ManyToManyField(User, blank=True, related_name="storage_units_responsible",
+                                          verbose_name="usuarios responsables")
+    conditions = models.CharField("condiciones especiales de almacenamiento", max_length=200, blank=True)
+    description = models.TextField("descripción", blank=True)
+    barcode = models.CharField("código de barras o QR", max_length=60, null=True, blank=True, unique=True)
+    position = models.PositiveIntegerField("orden de visualización", default=0)
 
     class Meta:
-        ordering = ["code"]
+        ordering = ["position", "code"]
         constraints = [models.CheckConstraint(condition=Q(temp_min__isnull=True) | Q(temp_max__isnull=True) | Q(temp_min__lte=models.F("temp_max")),
                                               name="samples_equipment_temp_range")]
 
@@ -155,7 +199,8 @@ class StorageEquipment(TemperatureMixin):
 
 
 class StorageCompartment(TemperatureMixin):
-    """División interna de un equipo. Puede contener otras divisiones (cajón → bandeja) y racks."""
+    """Ubicación o compartimento: división interna de una unidad. Puede contener otras divisiones (cajón → bandeja),
+    existencias de reactivos y racks. Hereda las restricciones de su unidad y solo puede restringirlas más."""
 
     class Kind(models.TextChoices):
         COMPARTMENT = "compartment", "Compartimento"
@@ -164,6 +209,7 @@ class StorageCompartment(TemperatureMixin):
         TRAY = "tray", "Bandeja"
         DOOR = "door", "Puerta"
         BOX = "box", "Caja"
+        POSITION = "position", "Posición"
         OTHER = "other", "Otro"
 
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -172,9 +218,23 @@ class StorageCompartment(TemperatureMixin):
     code = models.CharField("código", max_length=40)
     name = models.CharField("nombre", max_length=120)
     kind = models.CharField("tipo", max_length=20, choices=Kind.choices, default=Kind.COMPARTMENT)
+    kind_detail = models.CharField("tipo (división personalizada)", max_length=80, blank=True)
     position = models.PositiveIntegerField(default=0)
     notes = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+    # 1.7.0 — restricciones propias («inherit» = las de la unidad o división superior)
+    description = models.TextField("descripción", blank=True)
+    usage_mode = models.CharField("modalidad de uso", max_length=12, default=INHERIT,
+                                  choices=[(INHERIT, "Heredar de la unidad")] + list(UsageMode.choices))
+    sections = models.ManyToManyField("core.Section", blank=True, related_name="storage_compartments",
+                                      verbose_name="secciones autorizadas")
+    purpose = models.CharField("finalidad", max_length=10, default=INHERIT,
+                               choices=[(INHERIT, "Heredar de la unidad")] + list(Purpose.choices))
+    conditions = models.CharField("condiciones especiales de almacenamiento", max_length=200, blank=True)
+    capacity = models.PositiveIntegerField("capacidad", null=True, blank=True)
+    capacity_unit = models.CharField("unidad de capacidad", max_length=40, blank=True,
+                                     help_text="Racks, cajas, posiciones… La ocupación se expresa en esta unidad.")
+    barcode = models.CharField("código de barras o QR", max_length=60, null=True, blank=True, unique=True)
 
     class Meta:
         ordering = ["position", "name"]
