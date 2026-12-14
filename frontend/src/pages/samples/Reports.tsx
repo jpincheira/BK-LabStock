@@ -28,7 +28,7 @@ export default function SamplesReports() {
         </div>
         <div className="card space-y-3 p-4">
           <h3 className="font-semibold">Ocupación</h3>
-          <p className="text-xs text-slate-500">Capacidad y ocupación por equipo y por sección, con alertas de umbral. Para filtrar, use el panel del módulo.</p>
+          <p className="text-xs text-slate-500">Capacidad y ocupación por unidad de almacenamiento y por sección, con alertas de umbral. Para filtrar, use el panel del módulo.</p>
           <div className="flex gap-2">{FORMATS.map(([k, l]) => <Button key={k} variant="secondary" onClick={() => get("/samples/export/occupancy/", { output: k })}><Download size={14} /> {l}</Button>)}</div>
         </div>
         <div className="card space-y-3 p-4 md:col-span-2">
@@ -79,7 +79,7 @@ function Labels() {
     <div className="card space-y-3 p-4">
       <h3 className="flex items-center gap-2 font-semibold"><Printer size={16} /> Etiquetas</h3>
       <Field label="Imprimir etiquetas de"><select className="input" value={kind} onChange={(e) => { setKind(e.target.value); setIds([]); }}>
-        <option value="rack">Racks</option><option value="sample">Muestras y alícuotas</option><option value="equipment">Equipos</option><option value="compartment">Compartimentos, estantes o cajones</option><option value="node">Sedes, pisos o áreas</option>
+        <option value="rack">Racks</option><option value="sample">Muestras y alícuotas</option><option value="equipment">Unidades de almacenamiento</option><option value="compartment">Compartimentos, estantes o cajones</option><option value="node">Sedes, pisos o áreas</option>
       </select></Field>
       {kind === "sample"
         ? <Field label="Códigos (uno por línea o separados por coma)"><textarea className="input font-mono" rows={4} value={codes} onChange={(e) => setCodes(e.target.value)} /></Field>

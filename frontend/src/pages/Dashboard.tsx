@@ -8,6 +8,7 @@ import { useFilters, useOptions } from "../hooks";
 import { ErrorNote, PageHeader } from "../ui";
 import { useAuth } from "../auth";
 import { PriorityBadge, Wait } from "./purchasing/common";
+import { PhysicalFilters } from "./organization/common";
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(2, 4)}`;
@@ -27,10 +28,16 @@ const tooltipStyle = { contentStyle: { background: "var(--tw-bg, #fff)", borderR
 const axis = { tick: { fill: "var(--chart-ink)", fontSize: 12 }, axisLine: { stroke: "var(--chart-grid)" }, tickLine: false as const };
 
 export default function Dashboard() {
-  const [f, setF] = useFilters("dashboard", { section: "", category: "" });
+  // Los filtros viven en la URL y en el navegador: la actualización automática (cada 60 s) reutiliza los mismos
+  // parámetros, de modo que la selección se conserva.
+  const [f, setF] = useFilters("dashboard", { section: "", category: "", brand: "", temperature: "", site: "", building: "", floor: "", unit: "", compartment: "", usage_mode: "" });
+  const { can } = useAuth();
+  const brands = useOptions("brands", {}, can("suppliers.view"));
+  const temps = useQuery({ queryKey: ["option-lists", "temperaturas_almacenamiento"], queryFn: () => api("/option-lists/temperaturas_almacenamiento/").catch(() => null) });
+  const filtered = Object.values(f).some(Boolean);
   const sections = useOptions("sections");
   const categories = useOptions("categories");
-  const q = useQuery({ queryKey: ["dashboard", f], queryFn: () => api("/dashboard/", { params: f }), refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ["dashboard", f], queryFn: () => api("/dashboard/", { params: f }), refetchInterval: 60_000, placeholderData: (prev: any) => prev });
   const d = q.data;
   const monthly = (d?.monthly ?? []).map((m: any) => ({ ...m, label: monthLabel(m.month), in: Number(m.in), out: Number(m.out) }));
   const bySection = (d?.by_section ?? []).map((s: any) => ({ ...s, out: Number(s.out) }));
@@ -48,6 +55,19 @@ export default function Dashboard() {
           {categories.map((c: any) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
         </select>
       </PageHeader>
+      <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Filtros de ubicación física" data-testid="dashboard-filters">
+        {can("organization.view") && <PhysicalFilters values={f} set={setF} />}
+        {brands.length > 0 && <select className="input w-auto max-w-[15rem]" value={f.brand} onChange={(e) => setF({ brand: e.target.value })} aria-label="Marca">
+          <option value="">Todas las marcas</option>
+          {brands.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>}
+        {(temps.data?.items ?? []).length > 0 && <select className="input w-auto max-w-[15rem]" value={f.temperature} onChange={(e) => setF({ temperature: e.target.value })} aria-label="Temperatura de almacenamiento">
+          <option value="">Cualquier temperatura</option>
+          {temps.data.items.filter((t: any) => t.is_active).map((t: any) => <option key={t.id} value={t.id}>{t.label}</option>)}
+        </select>}
+        {filtered && <button type="button" className="text-sm text-primary hover:underline" onClick={() => setF({ section: "", category: "", brand: "", temperature: "", site: "", building: "", floor: "", unit: "", compartment: "", usage_mode: "" })}>Quitar filtros</button>}
+      </div>
+      {d && filtered && <p className="mb-3 text-xs text-slate-500" role="status">Indicadores filtrados. El stock compartido se cuenta una sola vez: {d.stock_lines} existencia(s), {d.shared_lines} compartida(s) y {d.reserved_lines} reservada(s) a una sección.</p>}
       {q.isError && <ErrorNote>{(q.error as Error).message}</ErrorNote>}
       {d && (
         <div className="space-y-4">
@@ -95,7 +115,7 @@ export default function Dashboard() {
 
             <section className="card p-4">
               <h2 className="text-sm font-semibold">Consumo por sección</h2>
-              <p className="mb-2 text-xs text-slate-500">Unidades egresadas, últimos 6 meses.</p>
+              <p className="mb-2 text-xs text-slate-500">Unidades egresadas por sección consumidora, últimos 6 meses.</p>
               {bySection.length ? (
                 <div style={{ height: Math.max(120, bySection.length * 40 + 30) }}>
                   <ResponsiveContainer>

@@ -106,7 +106,7 @@ def lot_label_data(lot, fields=None):
 
 def location_label_data(location, fields=None):
     values = {
-        "section": location.section.name, "type": location.get_type_display(),
+        "section": location.section.name if location.section_id else "", "type": location.get_type_display(),
         "temperature": (f"{location.temp_min} a {location.temp_max} °C"
                         if location.temp_min is not None and location.temp_max is not None else ""),
         "parent": f"En: {location.parent.code}" if location.parent_id else "",

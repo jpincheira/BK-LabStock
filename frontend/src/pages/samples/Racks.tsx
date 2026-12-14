@@ -20,12 +20,13 @@ export default function Racks() {
   return (
     <div>
       <PageHeader title="Racks" subtitle="Racks físicos creados a partir de plantillas, con su identificador permanente y su ubicación actual.">
+        {can("organization.view") && <Link className="text-sm text-primary hover:underline" to="/organizacion/unidades">Unidades de almacenamiento</Link>}
         {can("samples.racks_create") && <Button onClick={() => setCreating(true)}><Plus size={15} /> Nuevo rack</Button>}
       </PageHeader>
       <div className="card mb-3 flex flex-wrap items-end gap-2 p-3">
         <Field label="Buscar o escanear" className="min-w-[260px] flex-1"><div className="relative"><Search size={14} className="absolute left-2.5 top-3 text-slate-400" /><input className="input pl-8" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Identificador o código de barras" /></div></Field>
         <Field label="Sección"><select className="input" value={f.section} onChange={(e) => setF({ ...f, section: e.target.value })}><option value="">Todas</option>{o?.sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-        <Field label="Equipo"><select className="input" value={f.equipment} onChange={(e) => setF({ ...f, equipment: e.target.value })}><option value="">Todos</option>{o?.equipment.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <Field label="Unidad de almacenamiento"><select className="input" value={f.equipment} onChange={(e) => setF({ ...f, equipment: e.target.value })}><option value="">Todos</option>{o?.equipment.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label="Ocupación"><select className="input" value={f.occupancy} onChange={(e) => setF({ ...f, occupancy: e.target.value })}><option value="">Todas</option><option value="empty">Vacíos</option><option value="partial">Parcialmente ocupados</option><option value="full">Completos</option></select></Field>
         <Field label="Estado"><select className="input" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">Todos (sin archivados)</option>{o?.rack_states.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
       </div>
@@ -176,7 +177,7 @@ function EditRackModal({ rack, onClose, onDone }: { rack: any; onClose: () => vo
   return (
     <ModalForm title="Datos administrativos del rack" onClose={onClose} onSubmit={submit} error={error}>
       <p className="text-xs text-slate-500">El identificador visible y el código de barras son permanentes y no se modifican.</p>
-      <Field label="Temperatura propia del rack" hint="Vacío: se hereda del compartimento o del equipo."><input className="input" value={v.temperature_label} onChange={(e) => setV({ ...v, temperature_label: e.target.value })} /></Field>
+      <Field label="Temperatura propia del rack" hint="Vacío: se hereda del compartimento o de la unidad."><input className="input" value={v.temperature_label} onChange={(e) => setV({ ...v, temperature_label: e.target.value })} /></Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Mínima (°C)"><input type="number" step="0.1" className="input" value={v.temp_min} onChange={(e) => setV({ ...v, temp_min: e.target.value })} /></Field>
         <Field label="Máxima (°C)"><input type="number" step="0.1" className="input" value={v.temp_max} onChange={(e) => setV({ ...v, temp_max: e.target.value })} /></Field>

@@ -41,7 +41,10 @@ Ejemplo: 5 kits de «Control hematológico nivel normal», lote HC7781, vence 26
 
 **Dónde:** Operación → Consumos.
 
-1. Elija sección y motivo (p. ej. *Consumo rutinario*). Si corresponde, indique el **equipo o la
+1. Compruebe la **sección consumidora** (franja superior): es la sección a cuyo nombre se descuenta. Si
+   pertenece a una sola sección, ya está elegida; si pertenece a varias, se propone la predeterminada y puede
+   cambiarla. Queda activa durante toda la sesión de escaneo (ver [29](29_ORGANIZACION_DEL_LABORATORIO.md)
+   §29.7). Elija el motivo (p. ej. *Consumo rutinario*). Si corresponde, indique el **equipo o la
    metodología** (la lista los muestra agrupados) para los informes de consumo por equipo.
 2. Lea la etiqueta o el código del fabricante, o escríbalo y presione Enter.
 3. Si el código corresponde a varios lotes, elija uno (aparecen en orden de rotación).

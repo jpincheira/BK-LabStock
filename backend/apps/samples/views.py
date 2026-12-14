@@ -161,9 +161,10 @@ class StorageEquipmentViewSet(ModuleEnabled, NoDeleteModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        qs = StorageEquipment.objects.select_related("node", "section")
+        qs = StorageEquipment.objects.select_related("node", "section").prefetch_related("sections")
         ids = self.request.user.section_ids()
-        return qs if ids is None else qs.filter(Q(section_id__in=ids) | Q(section__isnull=True))
+        # 1.7.0: unidades de uso general o autorizadas para alguna sección del usuario.
+        return qs if ids is None else qs.filter(Q(usage_mode="general") | Q(sections__in=ids)).distinct()
 
     @action(detail=False, methods=["get"])
     def cards(self, request):
@@ -199,7 +200,7 @@ class StorageCompartmentViewSet(ModuleEnabled, NoDeleteModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        return StorageCompartment.objects.select_related("equipment", "parent")
+        return StorageCompartment.objects.select_related("equipment", "parent").prefetch_related("sections")
 
 
 class TreeView(ModuleEnabled, APIView):
@@ -213,7 +214,7 @@ class TreeView(ModuleEnabled, APIView):
         ids = user.section_ids()
         eq_qs = StorageEquipment.objects.filter(is_active=True)
         if ids is not None:
-            eq_qs = eq_qs.filter(Q(section_id__in=ids) | Q(section__isnull=True))
+            eq_qs = eq_qs.filter(Q(usage_mode="general") | Q(sections__in=ids)).distinct()
         equipment = list(eq_qs)
         comps = list(StorageCompartment.objects.filter(is_active=True, equipment__in=equipment))
         racks = list(services.visible_racks(user).exclude(state=Rack.State.ARCHIVED).select_related("section"))
@@ -1020,9 +1021,11 @@ class OptionsView(ModuleEnabled, APIView):
         sections = Section.objects.filter(is_active=True)
         if ids is not None:
             sections = sections.filter(pk__in=ids)
-        eq = StorageEquipment.objects.filter(is_active=True)
+        # 1.7.0: solo unidades cuya finalidad admite muestras y que el usuario puede usar (uso general o autorizadas
+        # para alguna de sus secciones). Las unidades solo para reactivos no se ofrecen.
+        eq = StorageEquipment.objects.filter(is_active=True, purpose__in=["samples", "both"])
         if ids is not None:
-            eq = eq.filter(Q(section_id__in=ids) | Q(section__isnull=True))
+            eq = eq.filter(Q(usage_mode="general") | Q(sections__in=ids)).distinct()
         return Response({
             "sections": [{"id": s.id, "code": s.code, "name": s.name} for s in sections],
             "all_sections": [{"id": s.id, "code": s.code, "name": s.name} for s in Section.objects.filter(is_active=True)],
@@ -1031,7 +1034,9 @@ class OptionsView(ModuleEnabled, APIView):
             "templates": [{"id": t.id, "name": t.name, "rows": t.rows, "cols": t.cols, "container_type": t.container_type_id,
                            "capacity": t.rows * t.cols - len(t.disabled_positions or [])} for t in RackTemplate.objects.filter(is_active=True)],
             "equipment": [{"id": e.id, "code": e.code, "name": e.name, "temperature": e.temperature_label, "status": e.status,
-                           "section": e.section_id, "location": services.place_info(e)["text"]} for e in eq.select_related("node", "section")],
+                           "section": e.section_id, "usage_mode": e.usage_mode, "sections": [x.id for x in e.sections.all()],
+                           "location": services.place_info(e)["text"]}
+                          for e in eq.select_related("node", "section").prefetch_related("sections")],
             "compartments": [{"id": c.id, "equipment": c.equipment_id, "name": c.name, "code": c.code, "path": " / ".join(x.name for x in c.chain()),
                               "temperature": c.temperature_label}
                              for c in StorageCompartment.objects.filter(is_active=True, equipment__in=eq).select_related("parent")],

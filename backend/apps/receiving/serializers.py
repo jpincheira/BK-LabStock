@@ -94,6 +94,7 @@ class LineSerializer(serializers.ModelSerializer):
     location_code = serializers.CharField(source="location.code", read_only=True, default=None)
     section = serializers.IntegerField(source="location.section_id", read_only=True, default=None)
     section_name = serializers.CharField(source="location.section.name", read_only=True, default=None)
+    location_path = serializers.SerializerMethodField()
     state_label = serializers.CharField(source="get_state_display", read_only=True)
     packaging = serializers.CharField(source="product_code.get_packaging_display", read_only=True, default=None)
     scan_count = serializers.SerializerMethodField()
@@ -106,7 +107,7 @@ class LineSerializer(serializers.ModelSerializer):
         fields = ["id", "line_no", "source", "product", "product_name", "product_code_internal", "brand",
                   "catalog_number", "category_name", "product_code", "packaging", "match_method", "unit", "unit_name",
                   "base_unit_name", "has_expiry", "gtin", "reference", "lot_number", "expiry_date", "manufacture_date",
-                  "serial_number", "extra", "quantity", "location", "location_code", "section", "section_name",
+                  "serial_number", "extra", "quantity", "location", "location_code", "section", "section_name", "location_path",
                   "unit_price", "observations", "raw_code", "interpretation", "candidate_index", "reviewed",
                   "pending_identification", "serial_authorized_by", "state", "state_label", "messages", "scan_count",
                   "receipt_item", "receipt_number", "created_at", "updated_at", "exception_kind", "exception_reason",
@@ -114,6 +115,11 @@ class LineSerializer(serializers.ModelSerializer):
 
     def get_category_name(self, obj):
         return str(obj.product.category) if obj.product_id and obj.product.category_id else None
+
+    def get_location_path(self, obj):
+        from apps.organization.services import location_path
+
+        return location_path(obj.location)["text"] if obj.location_id else None
 
     def get_scan_count(self, obj):
         return obj.scans.filter(status=ScanEvent.Status.COUNTED).count()

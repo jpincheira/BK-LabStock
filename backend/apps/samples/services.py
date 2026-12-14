@@ -38,10 +38,12 @@ def section_filter(user, field="section_id"):
 
 
 def visible_racks(user):
-    """Racks de las secciones del usuario o guardados en equipos de sus secciones."""
+    """Racks de las secciones del usuario (sección responsable del rack).
+
+    1.7.0: compartir una unidad de almacenamiento con otra sección NO da acceso a sus racks."""
     ids = user.section_ids()
     qs = Rack.objects.all()
-    return qs if ids is None else qs.filter(Q(section_id__in=ids) | Q(equipment__section_id__in=ids))
+    return qs if ids is None else qs.filter(section_id__in=ids)
 
 
 def visible_samples(user):
@@ -49,8 +51,8 @@ def visible_samples(user):
     qs = Sample.objects.all()
     if ids is None:
         return qs
-    return qs.filter(Q(section_id__in=ids) | Q(position__rack__section_id__in=ids) |
-                     Q(position__rack__equipment__section_id__in=ids))
+    # 1.7.0: la visibilidad depende de la sección de la muestra o del rack, nunca de la unidad física compartida.
+    return qs.filter(Q(section_id__in=ids) | Q(position__rack__section_id__in=ids))
 
 
 def check_section(user, section_id, what="esta sección"):
@@ -65,8 +67,12 @@ def check_rack(user, rack):
 
 
 def check_equipment(user, equipment):
-    if equipment is not None and equipment.section_id is not None and not user.can_access_section(equipment.section_id):
-        raise PermissionDeniedError(f"No tiene acceso a la sección del equipo {equipment.name}.")
+    """Acceso a una unidad de almacenamiento: de uso general, o autorizada para alguna sección del usuario."""
+    from apps.organization import rules as R
+
+    if equipment is not None and not R.effective(equipment).usable_by_user(user):
+        raise PermissionDeniedError(f"No tiene acceso a la unidad de almacenamiento {equipment.name}: no está "
+                                    "autorizada para sus secciones.")
 
 
 def check_sample(user, sample):
@@ -115,10 +121,10 @@ def place_info(equipment, compartment=None, rack=None):
         else:
             info["levels"].append({"kind": n.get_kind_display(), "name": n.name})
     if equipment is not None:
-        if equipment.section_id:
-            info["section"] = equipment.section.name
-        elif info["area"]:
-            info["section"] = info["area"]
+        # 1.7.0: la unidad no pertenece a una sección; se informa su modalidad de uso.
+        from apps.organization import rules as R
+
+        info["usage_mode"] = R.effective(equipment, compartment).mode.label
         info["equipment"] = {"id": equipment.id, "code": equipment.code, "name": equipment.name,
                              "type": equipment.get_equipment_type_display(), "status": equipment.status}
     comps = compartment.chain() if compartment else []
@@ -129,6 +135,7 @@ def place_info(equipment, compartment=None, rack=None):
     info["temp_min"], info["temp_max"] = _num(temp["min"]), _num(temp["max"])
     if rack is not None:
         info["rack"] = {"id": rack.id, "display_name": rack.display_name, "barcode": rack.barcode}
+        info["section"] = rack.section.name  # sección responsable del rack: independiente de la ubicación física
     parts = [n.name for n in nodes]
     if equipment is not None:
         parts.append(equipment.name + (f" ({info['temperature']})" if info["temperature"] else ""))
@@ -266,7 +273,11 @@ def build_positions(rack, g):
         for p in g.positions()])
 
 
-def validate_placement(equipment, compartment):
+def validate_placement(equipment, compartment, section_id=None, moving_rack=None):
+    """Valida el destino de un rack contra la organización central (1.7.0): unidad y compartimento activos,
+    finalidad «muestras», sección responsable del rack autorizada y capacidad del compartimento (si está en racks)."""
+    from apps.organization import rules as R
+
     if compartment is not None and equipment is None:
         equipment = compartment.equipment
     if compartment is not None and compartment.equipment_id != equipment.id:
@@ -275,6 +286,20 @@ def validate_placement(equipment, compartment):
         raise BusinessError(f"El equipo {equipment.name} está desactivado.")
     if compartment is not None and not compartment.is_active:
         raise BusinessError(f"El compartimento {compartment.name} está desactivado.")
+    if equipment is not None:
+        rules = R.effective(equipment, compartment)
+        if not rules.allows_kind("samples"):
+            raise BusinessError(f"{rules.name} no está autorizada para almacenar muestras biológicas.", reason="purpose")
+        if section_id is not None and not rules.allows_section(section_id):
+            raise BusinessError(f"{rules.name} no está autorizada para la sección responsable del rack "
+                                f"({rules.mode.label.lower()}).", reason="section")
+        if compartment is not None and compartment.capacity and (compartment.capacity_unit or "").lower().startswith("rack"):
+            used = Rack.objects.filter(compartment=compartment).exclude(state=Rack.State.ARCHIVED)
+            if moving_rack is not None:
+                used = used.exclude(pk=moving_rack.pk)
+            if used.count() >= compartment.capacity:
+                raise BusinessError(f"El compartimento {compartment.name} está completo ({compartment.capacity} "
+                                    f"{compartment.capacity_unit}).", reason="capacity")
     return equipment, compartment
 
 
@@ -288,7 +313,7 @@ def create_rack(*, user, section, template=None, geometry=None, container_type=N
         raise BusinessError("La plantilla está desactivada.")
     if template is None and not geometry:
         raise BusinessError("Seleccione una plantilla de rack.")
-    equipment, compartment = validate_placement(equipment, compartment)
+    equipment, compartment = validate_placement(equipment, compartment, section_id=section.id)
     check_equipment(user, equipment)
     cfg_geom = {k: v for k, v in (template.config() if template else geometry).items()}
     g = validate_geometry(cfg_geom)
@@ -976,12 +1001,10 @@ def move_rack(*, rack, equipment, compartment=None, user, reason, request=None, 
     with transaction.atomic():
         rack = Rack.objects.select_for_update(of=("self",)).select_related("equipment", "compartment").get(pk=rack.pk)
         check_rack(user, rack)
-        equipment, compartment = validate_placement(equipment, compartment)
+        equipment, compartment = validate_placement(equipment, compartment, section_id=rack.section_id, moving_rack=rack)
         if equipment is None:
             raise BusinessError("Seleccione el equipo de destino.")
         check_equipment(user, equipment)
-        if rack.equipment_id:
-            check_equipment(user, rack.equipment)
         _in_session_by_other(rack, user)
         if equipment.status != StorageEquipment.Status.OPERATIONAL:
             raise BusinessError(f"El equipo de destino no está operativo ({equipment.get_status_display().lower()}).")

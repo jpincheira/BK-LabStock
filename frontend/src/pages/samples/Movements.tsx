@@ -49,7 +49,7 @@ function MoveSample({ initial }: { initial?: string }) {
         <SampleCodeInput initial={initial} onFound={(s) => { setSample(s); setDone(null); }} />
         {sample && <SampleCard s={sample} />}
         {sample && sample.status !== "stored" && <ErrorNote>Solo se trasladan muestras almacenadas. {sample.status === "withdrawn" ? "Use «Retiros y devoluciones» para devolverla." : ""}</ErrorNote>}
-        <Field label="Motivo del traslado" required><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reorganización, cambio de equipo…" /></Field>
+        <Field label="Motivo del traslado" required><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reorganización, cambio de unidad…" /></Field>
         <ErrorNote>{error}</ErrorNote>
         <Button onClick={submit} disabled={busy || !sample || sample.status !== "stored" || !rack || !reason.trim()}><ArrowLeftRight size={14} /> Confirmar traslado</Button>
         {done && <div className="rounded-md bg-green-50 p-3 text-sm text-green-900 dark:bg-green-950/40 dark:text-green-200">Trasladada <b className="font-mono">{done.barcode}</b> a {done.location?.text}.</div>}

@@ -16,7 +16,9 @@ Django 5.2 LTS + Django REST Framework (Gunicorn)
    ├── apps.accounts   usuarios, roles, catálogo de permisos, acceso
    ├── apps.catalog    categorías, unidades, proveedores, productos
    ├── apps.inventory  ubicaciones, lotes, saldos, movimientos, ingresos, consumo
-   └── apps.samples    almacenamiento de muestras: equipos, racks, posiciones, escaneo, trazabilidad (1.6.0)
+   ├── apps.samples    almacenamiento de muestras: racks, posiciones, escaneo, trazabilidad (1.6.0); sus tablas de
+   │                   niveles, equipos y compartimentos son la estructura física central desde la 1.7.0
+   └── apps.organization  organización del laboratorio: reglas de uso, árbol, contenido, duplicados, «Acerca de» (1.7.0)
         ▼                         ▼
 PostgreSQL 16 (datos)       Redis 7 (caché, bloqueo de accesos; cola de Celery en fases siguientes)
 ```
@@ -29,6 +31,13 @@ PostgreSQL 16 (datos)       Redis 7 (caché, bloqueo de accesos; cola de Celery 
   llama a ese mismo servicio dentro de una sola transacción. El intérprete de códigos
   (`apps/receiving/barcode/`: GS1, GTIN y reglas propietarias) es Python puro y no accede a la base de datos.
   Los módulos futuros (transferencias, conteos, módulos personalizados) deben usarlo; no escriben saldos.
+- **Sección y ubicación son independientes (1.7.0).** La sección dice quién usa o administra; la ubicación,
+  dónde está. La estructura física (niveles → unidad de almacenamiento → compartimentos) es única y la
+  comparten inventario y muestras. `inventory.Location` es la «dirección de stock» enlazada a una unidad o
+  compartimento. Un saldo sin sección es stock compartido (lo consumen las secciones autorizadas en
+  `Product.sections`); con sección, está reservado. Cada consumo registra su `consumer_section`. Las reglas
+  efectivas (herencia que solo restringe) están en `apps/organization/rules.py`. Modelo de datos y API: 29.16 y
+  29.17.
 - El almacenamiento de muestras (`apps/samples`, 1.6.0) es independiente del inventario: las muestras no son
   productos ni lotes y no mueven saldos. Sus reglas están en `apps/samples/services.py` (asignación de
   posiciones, sesiones de escaneo con bloqueo del rack, traslados, retiros, conservación y descarte); la

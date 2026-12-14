@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "apps.custom",
     "apps.receiving",
     "apps.samples",
+    "apps.organization",
 ]
 
 MIDDLEWARE = [
@@ -185,4 +186,4 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
 }
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.7.0"

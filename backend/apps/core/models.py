@@ -96,6 +96,8 @@ class SystemSetting(models.Model):
         "reception_gs_substitute": "",  # carácter que el lector envía en lugar del separador GS (ASCII 29)
         # 1.5.0
         "reception_purchase_without_order": "permission",  # allow | permission | deny
+        # 1.7.0 — organización del laboratorio
+        "storage_temperature_policy": "warn",  # warn = advertir y pedir confirmación | block = impedir el almacenamiento
         "app_icon": None,  # {"data": base64, "mime", "sha256", "width", "height", "filename"} (ver apps.custom.branding)
     }
     PUBLIC_KEYS = ("app_name", "lab_name", "primary_color", "setup_completed", "theme", "language")

@@ -10,13 +10,16 @@ blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;paddin
 </style></head><body><h1 id="07-configuración-inicial-del-inventario">07. Configuración inicial del inventario</h1>
 <p>Siga el orden: cada elemento depende del anterior.</p>
 <h2 id="71-secciones">7.1 Secciones</h2>
-<p><strong>Catálogo → Secciones</strong> (permiso <code>sections.manage</code>) → <strong>Nueva</strong>. Código corto (<code>HEM</code>, <code>BQ</code>, <code>MIC</code>, <code>BM</code>) y
+<p><strong>Organización del laboratorio → Secciones</strong> (permiso <code>sections.manage</code>) → <strong>Nueva</strong>. Código corto (<code>HEM</code>, <code>BQ</code>, <code>MIC</code>, <code>BM</code>) y
 nombre. Pueden anidarse (sección superior). Las secciones se desactivan, no se eliminan.</p>
 <h2 id="72-ubicaciones">7.2 Ubicaciones</h2>
-<p><strong>Catálogo → Ubicaciones</strong> → <strong>Nueva</strong>. Código único y legible (<code>HEM-REF01</code>), nombre, sección, tipo
-(bodega, refrigerador, congelador, estante…), ubicación superior (p. ej. una repisa dentro de un
-refrigerador) y rango de temperatura. Al recibir un producto cuyo rango de almacenamiento no calza con
-el de la ubicación, el sistema advierte. Cada ubicación puede tener su etiqueta con QR.</p>
+<p>Desde la versión 1.7.0 las ubicaciones se administran en <strong>Organización del laboratorio</strong>
+(<a href="29_ORGANIZACION_DEL_LABORATORIO.html">capítulo 29</a>): registre cada refrigerador, congelador, bodega o armario
+en <strong>Unidades de almacenamiento → Nueva unidad</strong> (código único y legible, p. ej. <code>REF-01</code>; tipo; modalidad de
+uso general, compartido o exclusivo; finalidad; rango de temperatura) y sus estantes o cajones en
+<strong>Ubicaciones y compartimentos</strong>. La sección indica quién usa un producto; la ubicación, dónde está. Al
+recibir un producto cuyo rango de almacenamiento no calza con el de la ubicación, el sistema advierte (o lo
+impide, según la política). Cada unidad y compartimento puede tener su etiqueta con código de barras.</p>
 <h2 id="73-categorías-unidades-y-listas">7.3 Categorías, unidades y listas</h2>
 <p><strong>Catálogo → Categorías y listas</strong> (permiso <code>catalogs.manage</code>). Todas las listas funcionan igual: buscar,
 <strong>Agregar</strong>, <strong>Modificar</strong>, ordenar con ↑ ↓, <strong>Desactivar</strong> y <strong>Reactivar</strong>, <strong>Registros asociados</strong>
@@ -138,4 +141,4 @@ y queda en el libro de movimientos.</p>
 <li><strong>Informes → Inventario actual</strong> y <strong>Inventario valorizado</strong>: exporte a Excel y contraste.</li>
 <li><strong>Movimientos</strong>: cada línea importada aparece como ingreso con su usuario y fecha.</li>
 <li>Realice un <strong>inventario físico</strong> inicial (manual de usuario) para partir con existencias verificadas.</li>
-</ul><p class="pie">LabStock Manager 1.6.0 · 07. Configuración inicial del inventario</p></body></html>
+</ul><p class="pie">LabStock Manager 1.7.0 · 07. Configuración inicial del inventario</p></body></html>

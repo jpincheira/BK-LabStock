@@ -15,6 +15,8 @@ from apps.core.exceptions import BusinessError
 from . import services
 from .models import (Location, Lot, OpenedReagent, QualityEvaluation, OpenedReagentUsage, PhysicalInventory, PhysicalInventoryItem,
                      StockBalance, StockMovement, Transfer, TransferItem)
+from apps.organization import rules as R
+
 from .services import Forbidden, _apply, _check_section
 
 # --------------------------------------------------------------------------- transferencias
@@ -43,9 +45,15 @@ def request_transfer(*, user, origin_section, dest_section, items, notes=""):
         lot, origin, dest, qty = item["lot"], item["origin_location"], item.get("dest_location"), Decimal(item["quantity"])
         if qty <= 0:
             raise BusinessError("Las cantidades deben ser mayores que cero.")
-        if origin.section_id != origin_section.id:
-            raise BusinessError(f"La ubicación {origin.code} no pertenece a la sección de origen.")
-        if dest is not None and dest.section_id != dest_section.id:
+        # 1.7.0: una transferencia entre secciones mueve stock RESERVADO a la sección de origen. El stock compartido
+        # no se transfiere entre secciones (ya lo usan todas las autorizadas): se traslada físicamente.
+        origin_bal = StockBalance.objects.filter(lot=lot, location=origin).first()
+        if (origin_bal.section_id if origin_bal else services.default_reservation(origin)) != origin_section.id:
+            raise BusinessError(f"La ubicación {origin.code} no pertenece a la sección de origen."
+                                if origin.storage_unit_id is None else
+                                f"Las existencias del lote {lot.lot_number} en {origin.code} no están reservadas a la "
+                                "sección de origen. El stock compartido se traslada desde Inventario → Trasladar.")
+        if dest is not None and not R.location_rules(dest).allows_section(dest_section.id):
             raise BusinessError(f"La ubicación {dest.code} no pertenece a la sección de destino.")
         if dest is not None and dest.pk == origin.pk:
             raise BusinessError("La ubicación de destino debe ser distinta de la de origen.")
@@ -114,8 +122,12 @@ def receive_transfer(*, transfer, user, destinations=None):
         dest = destinations.get(item.pk) or item.dest_location
         if dest is None:
             raise BusinessError(f"Indique la ubicación de destino del lote {item.lot.lot_number}.")
-        if dest.section_id != transfer.dest_section_id or not dest.is_active:
+        if not R.location_rules(dest).allows_section(transfer.dest_section_id) or not dest.is_active:
             raise BusinessError(f"La ubicación {dest.code} no es válida para la sección de destino.")
+        existing = StockBalance.objects.filter(lot=item.lot, location=dest, quantity__gt=0).first()
+        if existing is not None and existing.section_id != transfer.dest_section_id:
+            raise BusinessError(f"En {dest.code} ya hay existencias del lote {item.lot.lot_number} con otra reserva de "
+                                "sección. Elija otra ubicación de destino.")
         if dest.pk == item.origin_location_id:
             raise BusinessError("La ubicación de destino debe ser distinta de la de origen.")
         if item.dest_location_id != dest.pk:
@@ -123,7 +135,7 @@ def receive_transfer(*, transfer, user, destinations=None):
             item.save(update_fields=["dest_location"])
         _apply(lot=item.lot, location=dest, delta=item.quantity, type=StockMovement.Type.TRANSFER_IN, user=user,
                transfer_item=item, reason_label="Transferencia",
-               notes=f"{transfer.number} ← {transfer.origin_section.name}")
+               notes=f"{transfer.number} ← {transfer.origin_section.name}", reserve=transfer.dest_section_id)
     transfer.status, transfer.received_by, transfer.received_at = Transfer.Status.RECEIVED, user, timezone.now()
     transfer.closed_at = transfer.received_at
     transfer.save()
@@ -167,12 +179,14 @@ def start_inventory(*, user, section=None, location=None, category=None, blind=T
         section = None
     else:
         if section is None and location is not None:
-            section = location.section
-        if section is None and lot is None and product is None:
+            section = location.section if location.storage_unit_id is None else None
+        if section is None and lot is None and product is None and location is None:
             raise BusinessError("Seleccione la sección del inventario.")
         if section is not None:
             _check_section(user, section.id)
-    if location is not None and section is not None and location.section_id != section.id:
+        elif location is not None and not R.location_rules(location).usable_by_user(user):
+            raise Forbidden("No tiene acceso a esta ubicación.")
+    if location is not None and section is not None and not R.location_rules(location).allows_section(section.id):
         raise BusinessError("La ubicación no pertenece a la sección.")
     required = {S.CATEGORY: category, S.LOCATION: location, S.EQUIPMENT: equipment, S.PRODUCT: product, S.LOT: lot}
     if scope in required and required[scope] is None:
@@ -182,9 +196,9 @@ def start_inventory(*, user, section=None, location=None, category=None, blind=T
     balances = StockBalance.objects.filter(quantity__gt=0).select_related("lot")
     ids = user.section_ids()
     if section is not None:
-        balances = balances.filter(section=section)
+        balances = balances.filter(R.section_stock_q(section.id))
     elif ids is not None:
-        balances = balances.filter(section_id__in=ids)
+        balances = balances.filter(R.stock_scope_q(user))
     if location is not None:
         balances = balances.filter(location=location)
     if category is not None:
@@ -216,11 +230,13 @@ def _lock_inventory(inventory, expected):
 def _check_inventory_access(user, inventory, location=None):
     if inventory.section_id:
         _check_section(user, inventory.section_id)
-    elif user.section_ids() is not None:
+    elif user.section_ids() is not None and inventory.scope == PhysicalInventory.Scope.GENERAL:
         raise Forbidden("El inventario general requiere acceso a todas las secciones.")
     if location is not None:
-        _check_section(user, location.section_id)
-        if inventory.section_id and location.section_id != inventory.section_id:
+        rules = R.location_rules(location)
+        if not rules.usable_by_user(user):
+            raise Forbidden("No tiene acceso a la sección indicada.")
+        if inventory.section_id and not rules.allows_section(inventory.section_id):
             raise BusinessError("La ubicación no pertenece a la sección del inventario.")
 
 
@@ -623,7 +639,8 @@ def open_reagent(*, user, lot, location, reason, initial_amount=None, amount_uni
                                 notes="Apertura de reactivo", confirm_fefo=confirm_fefo, justification=justification,
                                 confirm_duplicate=True)
     opened = OpenedReagent.objects.create(
-        product=product, lot=lot, section=location.section, location=location, movement=movement,
+        product=product, lot=lot, section=movement.consumer_section or movement.section or location.section,
+        location=location, movement=movement,
         opened_at=opened_at, reconstituted_at=reconstituted_at, amount_unit=amount_unit.strip(),
         initial_amount=Decimal(initial_amount), remaining_amount=Decimal(initial_amount), opened_by=user, notes=notes)
     opened.code = f"AB-{opened.pk:06d}"
@@ -739,7 +756,7 @@ def evaluate_answers(criteria, answers):
 
 def _check_lot_access(user, lot):
     ids = user.section_ids()
-    if ids is not None and not StockBalance.objects.filter(lot=lot, section_id__in=ids).exists():
+    if ids is not None and not StockBalance.objects.filter(R.stock_scope_q(user), lot=lot).exists():
         raise Forbidden("No tiene acceso a las secciones donde se encuentra este lote.")
 
 

@@ -1,6 +1,6 @@
 // Prueba de extremo a extremo del módulo «Almacenamiento de muestras» en un navegador real.
 // Uso: BASE_URL=http://127.0.0.1:5183 SEED_CMD="… seed_demo" node e2e/samples.mjs  (base de datos vacía)
-// Recorre: configuración, equipos y ubicaciones, diseñador, creación de rack, almacenamiento por escaneo
+// Recorre: configuración, unidades de almacenamiento y ubicaciones, diseñador, creación de rack, almacenamiento por escaneo
 // (incluidos duplicados y lecturas inválidas), búsqueda y «Ver ubicación», búsqueda múltiple, retiro y
 // devolución, traslado, conservación, panel y modo oscuro. Guarda capturas en e2e/screenshots/muestras-*.png.
 import { execSync } from "node:child_process";
@@ -70,31 +70,36 @@ try {
   check("Configuración: vista previa del identificador del rack", /\d{2}\/\d{2}\/\d{4} .+ 001/.test(await page.getByText("Vista previa:").innerText()));
   await shot("01-configuracion");
 
-  // 3. Equipos y ubicaciones: sede → piso, equipo creado desde la interfaz, división interna
+  // 3. Organización del laboratorio (1.7.0): sede → piso, unidad de almacenamiento creada desde la interfaz, compartimento
   const sections = (await api("GET", "/samples/options/")).sections;
   const sec = sections.find((s) => /hemato|bioq|micro|qu[ií]m/i.test(s.name)) ?? sections[0];
-  const site = await api("POST", "/samples/nodes/", { code: "SEDE", name: "Sede central", kind: "site" });
-  const floor = await api("POST", "/samples/nodes/", { code: "P2", name: "Piso 2", kind: "floor", parent: site.id });
+  const site = await api("POST", "/organization/nodes/", { code: "SEDE", name: "Sede central", kind: "site" });
+  const floor = await api("POST", "/organization/nodes/", { code: "P2", name: "Piso 2", kind: "floor", parent: site.id });
   await page.goto(`${BASE}/muestras/ubicaciones`);
-  await page.getByRole("button", { name: "Equipo", exact: true }).click();
+  await page.waitForURL(/\/organizacion\/ubicaciones/);
+  check("La ruta anterior «Equipos y ubicaciones» redirige a «Organización del laboratorio»", /\/organizacion\/ubicaciones/.test(page.url()));
+  await page.goto(`${BASE}/organizacion/unidades`);
+  await page.getByRole("button", { name: "Nueva unidad" }).click();
   const dlg = page.getByRole("dialog");
-  await dlg.getByLabel("Código").fill("CONG-01");
-  await dlg.getByLabel(/^Nombre/).fill("Congelador 01");
-  await dlg.getByLabel("Ubicación física (sede / piso / área)").selectOption(String(floor.id));
-  await dlg.getByLabel("Sección del laboratorio").selectOption(String(sec.id));
-  await dlg.getByLabel("Temperatura nominal").fill("−20 °C");
-  await dlg.getByLabel("Mínima permitida (°C)").fill("-25");
-  await dlg.getByLabel("Máxima permitida (°C)").fill("-15");
+  await dlg.locator('select[name="equipment_type"]').selectOption("freezer");
+  await dlg.locator('input[name="code"]').fill("CONG-01");
+  await dlg.locator('input[name="name"]').fill("Congelador 01");
+  await dlg.locator('select[name="node"]').selectOption(String(floor.id));
+  await dlg.locator('select[name="purpose"]').selectOption("samples");
+  await dlg.locator('input[name="temperature_label"]').fill("−20 °C");
+  await dlg.locator('input[name="temp_min"]').fill("-25");
+  await dlg.locator('input[name="temp_max"]').fill("-15");
   await dlg.getByRole("button", { name: "Guardar" }).click();
   await dlg.waitFor({ state: "detached" });
   const eq = (await api("GET", "/samples/options/")).equipment.find((e) => e.code === "CONG-01");
-  check("Equipos: se crea un congelador desde la interfaz", !!eq);
-  const drawer = await api("POST", "/samples/compartments/", { equipment: eq.id, code: "CAJ-02", name: "Cajón 02", kind: "drawer" });
-  await page.reload();
-  await page.getByRole("button", { name: /Congelador 01/ }).first().click();
-  await page.getByText("Temperatura nominal: −20 °C").waitFor();
-  check("Equipos: ficha del equipo con temperatura nominal y divisiones", (await page.getByRole("button", { name: /Cajón 02/ }).count()) > 0);
-  await shot("02-equipos-y-ubicaciones");
+  check("Unidades: se crea un congelador desde la interfaz y queda disponible para muestras", !!eq);
+  const drawer = await api("POST", "/organization/compartments/", { equipment: eq.id, code: "CAJ-02", name: "Cajón 02", kind: "drawer" });
+  await page.goto(`${BASE}/organizacion/ubicaciones?sel=unit:${eq.id}`);
+  await page.locator('[data-testid="full-path"]').waitFor();
+  check("Ubicaciones: ruta completa de la unidad", (await page.locator('[data-testid="full-path"]').innerText()) === "Sede central → Piso 2 → Congelador 01");
+  await page.getByRole("button", { name: "Expandir Congelador 01" }).click();
+  check("Ubicaciones: ficha con temperatura nominal y compartimentos", (await page.getByText("−20 °C").count()) > 0 && (await page.locator('[data-testid="tree-compartment:' + drawer.id + '"]').count()) > 0);
+  await shot("02-unidades-y-ubicaciones");
 
   // 4. Diseñador: plantilla 8 × 12 con una posición deshabilitada
   await page.goto(`${BASE}/muestras/disenador`);
@@ -115,7 +120,7 @@ try {
   await page.getByRole("button", { name: /Crear un rack nuevo/ }).click();
   await page.getByLabel("Sección propietaria").selectOption(String(sec.id));
   await page.getByLabel("Plantilla de rack").selectOption({ label: "Caja E2E 8 × 12 (95 posiciones)" });
-  await page.getByLabel("Equipo de almacenamiento").selectOption(String(eq.id));
+  await page.getByLabel("Unidad de almacenamiento").selectOption(String(eq.id));
   await page.getByLabel("Compartimento / estante / bandeja").selectOption(String(drawer.id));
   await page.getByText("Identificador que se asignará").waitFor();
   const expectedId = await page.getByText("Identificador que se asignará").locator("..").locator(".text-base").innerText();
@@ -156,7 +161,8 @@ try {
   await page.locator('[data-testid="view-location"]').click();
   await page.locator('[data-highlight="1"]').waitFor();
   check("Ver ubicación: abre el rack en su equipo y resalta la posición", (await page.locator('[data-highlight="1"]').getAttribute("data-label")) === "B2");
-  check("Ver ubicación: la jerarquía queda expandida hasta el rack", (await page.locator('[data-tree^="rack:"]').count()) > 0);
+  const rackView = await page.locator("main").innerText();
+  check("Ver ubicación: muestra la ruta física completa del rack (sede, piso, unidad y compartimento)", ["Sede central", "Piso 2", "Congelador 01", "Cajón 02"].every((t) => rackView.includes(t)));
   await shot("09-ver-ubicacion");
 
   // 7. Búsqueda múltiple
@@ -211,7 +217,7 @@ try {
   check("Panel: indicadores calculados", (await page.locator(".card", { hasText: "Muestras almacenadas" }).first().innerText()).includes("27"));
   await shot("14-panel");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await page.goto(`${BASE}/muestras/ubicaciones?rack=${back.sample.location.rack.id}&pos=${back.sample.location.position_id}`);
+  await page.goto(`${BASE}/muestras/racks?rack=${back.sample.location.rack.id}&pos=${back.sample.location.position_id}`);
   await page.locator('[data-highlight="1"]').waitFor();
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.waitForTimeout(300);

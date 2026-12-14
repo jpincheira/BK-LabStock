@@ -16,6 +16,7 @@ from apps.core.audit import audit
 from apps.core.exceptions import BusinessError, ConfirmationRequired
 from apps.core.models import SystemSetting
 from apps.inventory.models import Location, Lot, ReceiptItem
+from apps.organization import rules as R
 
 from .barcode import gtin as gtin_mod
 from .barcode.interpret import interpret
@@ -138,6 +139,39 @@ def public_interpretation(result):
 
 # --------------------------------------------------------------------------- permisos y bloqueo
 
+def _loc_usable(user, loc):
+    """1.7.0: una ubicación es utilizable si es de uso general o está autorizada para alguna sección del usuario."""
+    return R.location_rules(loc).usable_by_user(user)
+
+
+def _loc_allows(loc, section_id):
+    return R.location_rules(loc).allows_section(section_id)
+
+
+def receipt_section(loc, draft, user):
+    """Sección administrativa de la recepción de una fila: la exclusiva de la ubicación; si la ubicación es general o
+    compartida, la sección del borrador, la predeterminada del responsable o la primera que ambos admiten."""
+    from apps.core.models import Section
+
+    rules = R.location_rules(loc)
+    if rules.sections is not None and len(rules.sections) == 1:
+        return Section.objects.get(pk=next(iter(rules.sections)))
+    if draft.section_id and rules.allows_section(draft.section_id):
+        return draft.section
+    if user.default_section_id and rules.allows_section(user.default_section_id):
+        return user.default_section
+    qs = Section.objects.filter(is_active=True)
+    if rules.sections is not None:
+        qs = qs.filter(pk__in=rules.sections)
+    ids = user.section_ids()
+    if ids is not None:
+        qs = qs.filter(pk__in=ids)
+    section = qs.order_by("name").first()
+    if section is None:
+        raise Forbidden(f"No tiene acceso a ninguna sección autorizada para la ubicación {loc.code}.")
+    return section
+
+
 def _check_draft(draft, user, write=True):
     if draft.user_id != user.id and not user.has_code("receipts.manage_drafts"):
         raise Forbidden("Este borrador pertenece a otro usuario.")
@@ -199,7 +233,7 @@ def update_header(draft_id, user, changes):
             setattr(draft, key, value)
     if "section" in diff and draft.section_id and not user.can_access_section(draft.section_id):
         raise Forbidden("No tiene acceso a la sección indicada.")
-    if draft.default_location_id and draft.section_id and draft.default_location.section_id != draft.section_id:
+    if draft.default_location_id and draft.section_id and not _loc_allows(draft.default_location, draft.section_id):
         draft.default_location = None
     if "reason" in diff and draft.purchase_order_id and not is_purchase_reason(draft.reason):
         # El motivo dejó de ser «Compra»: se quita la orden asociada (la interfaz pide confirmación si ya hay
@@ -248,13 +282,13 @@ def _default_location(draft, product):
         return None
     # Ubicación predeterminada del reactivo (catálogo), si pertenece a la sección de destino.
     loc = product.default_location if product.default_location_id else None
-    if loc is not None and loc.is_active and (not draft.section_id or loc.section_id == draft.section_id):
+    if loc is not None and loc.is_active and (not draft.section_id or _loc_allows(loc, draft.section_id)):
         return loc
     qs = ReceiptItem.objects.filter(product=product, location__is_active=True).select_related("location__section")
-    if draft.section_id:
-        qs = qs.filter(location__section_id=draft.section_id)
-    last = qs.order_by("-id").first()
-    return last.location if last else None
+    for ri in qs.order_by("-id")[:20]:
+        if not draft.section_id or _loc_allows(ri.location, draft.section_id):
+            return ri.location
+    return None
 
 
 def serial_conflicts(product_id, gtin, serial, exclude_line=None, draft=None):
@@ -383,13 +417,17 @@ def validate_line(line, draft=None):
     else:
         if not loc.is_active:
             msgs.append(_msg("error", "location_inactive", f"La ubicación {loc.code} está inactiva."))
-        if not draft.user.can_access_section(loc.section_id):
+        rules = R.location_rules(loc)
+        if not rules.usable_by_user(draft.user):
             msgs.append(_msg("error", "location_forbidden", f"El responsable no tiene acceso a la sección de {loc.code}."))
-        conflict = loc.storage_conflict(product)
+        if not rules.allows_kind("reagents"):
+            msgs.append(_msg("error", "location_purpose", f"{loc.code} no está autorizada para almacenar reactivos e insumos."))
+        conflict = R.temperature_conflict(rules, *product.temperature_limits(), product.name)
         if conflict:
-            msgs.append(_msg("warning", "storage", conflict))
-        allowed = list(product.sections.values_list("pk", flat=True))
-        if allowed and loc.section_id not in allowed:
+            blocking = R.temperature_policy() == "block"
+            msgs.append(_msg("error" if blocking else "warning", "storage", conflict))
+        allowed = set(product.sections.values_list("pk", flat=True))
+        if allowed and rules.sections is not None and not (allowed & set(rules.sections)):
             msgs.append(_msg("warning", "section", f"{product.name} no está autorizado para la sección de {loc.code}."))
     if draft.purchase_order_id:
         msgs += order_messages(line, draft, product)
@@ -714,7 +752,7 @@ def update_line(draft_id, line_id, user, changes):
         if key == "gtin" and value:
             g = gtin_mod.normalize(value)
             value = g or value
-        if key == "location" and value is not None and not user.can_access_section(value.section_id):
+        if key == "location" and value is not None and not _loc_usable(user, value):
             raise Forbidden("No tiene acceso a la sección de esa ubicación.")
         old = getattr(line, key)
         if old != value:
@@ -997,7 +1035,7 @@ def add_manual_line(draft_id, user, data):
         line.reference = product.catalog_number
     if line.location is None:
         line.location = _default_location(draft, product)
-    if line.location is not None and not user.can_access_section(line.location.section_id):
+    if line.location is not None and not _loc_usable(user, line.location):
         raise Forbidden("No tiene acceso a la sección de esa ubicación.")
     validate_line(line, draft)
     _recompute_key(line)
@@ -1073,7 +1111,7 @@ def summary(draft):
         by_state[ln.state] = by_state.get(ln.state, 0) + 1
     products = {ln.product_id or f"raw:{ln.raw_code}" for ln in lines}
     lots = {(ln.product_id, ln.lot_number) for ln in lines if ln.lot_number}
-    sections = sorted({ln.location.section.name for ln in lines if ln.location})
+    sections = sorted({receipt_section(ln.location, draft, draft.user).name for ln in lines if ln.location})
     locations = sorted({ln.location.code for ln in lines if ln.location})
     return {
         "scans": counted,
@@ -1137,7 +1175,8 @@ def confirm(draft_id, user, confirm_key, request=None):
     groups = {}
     for ln in lines:
         out_of_order = bool(draft.purchase_order_id and ln.exception_kind == "not_in_order")
-        groups.setdefault((ln.location.section_id, out_of_order), []).append(ln)
+        ln._receipt_section = receipt_section(ln.location, draft, user)
+        groups.setdefault((ln._receipt_section.pk, out_of_order), []).append(ln)
     header = {"purchase_order_number": draft.purchase_order_number, "document_number": draft.document_number,
               "received_at": draft.received_at, "transport_conditions": draft.transport_conditions,
               "reception_temperature": draft.reception_temperature, "packaging_ok": draft.packaging_ok,
@@ -1160,7 +1199,7 @@ def confirm(draft_id, user, confirm_key, request=None):
                                  for ln in group))
         notes = "\n".join(x for x in (draft.notes, f"Recepción por escaneo {draft.number}.", extra) if x)
         receipt, warnings = inv.register_receipt(
-            user=user, section=group[0].location.section, items=items, supplier=draft.supplier,
+            user=user, section=group[0]._receipt_section, items=items, supplier=draft.supplier,
             purchase_order=None if out_of_order else draft.purchase_order,
             over_receipt_justification=draft.over_receipt_justification,
             notes=notes, **{**header, "purchase_order_number": "" if out_of_order else header["purchase_order_number"]})
@@ -1197,13 +1236,15 @@ def visible_drafts(user):
 
 
 def location_choices(user, section_id=None):
+    from apps.inventory.views import location_scope_q
+
     qs = Location.objects.filter(is_active=True)
     ids = user.section_ids()
     if ids is not None:
-        qs = qs.filter(section_id__in=ids)
+        qs = qs.filter(location_scope_q(ids))
     if section_id:
-        qs = qs.filter(section_id=section_id)
-    return qs
+        qs = qs.filter(location_scope_q([int(section_id)]))
+    return qs.distinct()
 
 
 __all__ = ["analyze", "scan", "confirm", "ConfirmationRequired"]

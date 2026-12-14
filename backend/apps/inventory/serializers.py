@@ -27,13 +27,39 @@ class HidePricesMixin:
 class LocationSerializer(CustomFieldsMixin, serializers.ModelSerializer):
     custom_entity = "location"
     path = serializers.CharField(read_only=True)
-    section_name = serializers.CharField(source="section.name", read_only=True)
+    section_name = serializers.CharField(source="section.name", read_only=True, default=None)
     type_label = serializers.CharField(source="get_type_display", read_only=True)
+    physical_path = serializers.SerializerMethodField()
+    usage_mode = serializers.SerializerMethodField()
+    authorized_sections = serializers.SerializerMethodField()
 
     class Meta:
         model = Location
         fields = ["custom", "id", "code", "name", "type", "type_label", "section", "section_name", "parent", "path",
-                  "temp_min", "temp_max", "responsible", "capacity", "is_active"]
+                  "temp_min", "temp_max", "responsible", "capacity", "is_active", "storage_unit", "compartment",
+                  "physical_path", "usage_mode", "authorized_sections"]
+        read_only_fields = ["storage_unit", "compartment"]
+        extra_kwargs = {"section": {"required": False, "allow_null": True}}
+
+    def _rules(self, obj):
+        from apps.organization import rules as R
+
+        if not hasattr(obj, "_rules_cache"):
+            obj._rules_cache = R.location_rules(obj)
+        return obj._rules_cache
+
+    def get_physical_path(self, obj):
+        from apps.organization.services import location_path
+
+        return location_path(obj)["text"]
+
+    def get_usage_mode(self, obj):
+        return self._rules(obj).mode.value
+
+    def get_authorized_sections(self, obj):
+        """None = todas las secciones (uso general)."""
+        sections = self._rules(obj).sections
+        return None if sections is None else sorted(sections)
 
     def validate(self, attrs):
         parent = attrs.get("parent", getattr(self.instance, "parent", None))
@@ -43,9 +69,11 @@ class LocationSerializer(CustomFieldsMixin, serializers.ModelSerializer):
             if self.instance is not None and node.pk == self.instance.pk:
                 raise serializers.ValidationError({"parent": "Una ubicación no puede contenerse a sí misma."})
             node = node.parent
-        if parent is not None and section is not None and parent.section_id != section.id:
+        if parent is not None and section is not None and parent.storage_unit_id is None \
+                and parent.section_id is not None and parent.section_id != section.id:
             raise serializers.ValidationError({"parent": "La ubicación superior pertenece a otra sección."})
-        if self.instance is not None and "section" in attrs and attrs["section"].id != self.instance.section_id \
+        if self.instance is not None and "section" in attrs \
+                and getattr(attrs["section"], "id", None) != self.instance.section_id \
                 and self.instance.balances.filter(quantity__gt=0).exists():
             raise serializers.ValidationError(
                 {"section": "La ubicación tiene existencias; no puede cambiar de sección."})
@@ -110,17 +138,47 @@ class StockBalanceSerializer(HidePricesMixin, serializers.ModelSerializer):
     days_to_expiry = serializers.IntegerField(source="lot.days_to_expiry", read_only=True)
     quality_status = serializers.CharField(source="lot.quality_status", read_only=True)
     state = serializers.SerializerMethodField()
-    section_name = serializers.CharField(source="section.name", read_only=True)
+    # 1.7.0: `section` es la reserva del saldo (vacío = stock compartido).
+    section_name = serializers.CharField(source="section.name", read_only=True, default=None)
+    reservation = serializers.SerializerMethodField()
+    authorized_sections = serializers.SerializerMethodField()
+    physical = serializers.SerializerMethodField()
     location_code = serializers.CharField(source="location.code", read_only=True)
-    location_path = serializers.CharField(source="location.path", read_only=True)
+    location_path = serializers.SerializerMethodField()
     unit_price = serializers.DecimalField(source="lot.unit_price", max_digits=14, decimal_places=2, read_only=True)
     currency = serializers.CharField(source="lot.currency", read_only=True)
 
     class Meta:
         model = StockBalance
         fields = ["id", "product", "product_name", "product_code", "unit", "lot", "lot_number", "lot_code",
-                  "expiry_date", "days_to_expiry", "quality_status", "state", "section", "section_name", "location",
-                  "location_code", "location_path", "quantity", "unit_price", "currency"]
+                  "expiry_date", "days_to_expiry", "quality_status", "state", "section", "section_name", "reservation",
+                  "authorized_sections", "location", "location_code", "location_path", "physical", "quantity",
+                  "unit_price", "currency"]
+
+    def _physical(self, obj):
+        from apps.organization.services import location_path
+
+        if not hasattr(obj, "_physical_cache"):
+            obj._physical_cache = location_path(obj.location)
+        return obj._physical_cache
+
+    def get_location_path(self, obj):
+        return self._physical(obj)["text"]
+
+    def get_physical(self, obj):
+        p = self._physical(obj)
+        return {"site": p["site"], "building": p["building"], "floor": p["floor"],
+                "unit": p["unit"]["name"] if p["unit"] else None, "unit_id": p["unit"]["id"] if p["unit"] else None,
+                "compartment": " → ".join(c["name"] for c in p["compartments"]) or None,
+                "compartment_id": p["compartments"][-1]["id"] if p["compartments"] else None,
+                "temperature": p["temperature"], "usage_mode": p["usage_mode"], "usage_label": p["usage_label"]}
+
+    def get_reservation(self, obj):
+        return "reserved" if obj.section_id else "shared"
+
+    def get_authorized_sections(self, obj):
+        """Secciones autorizadas a usar el producto; lista vacía = todas."""
+        return [s.name for s in obj.product.sections.all()]
 
     def get_state(self, obj):
         return lot_state(obj.lot, obj.quantity)
@@ -132,8 +190,11 @@ class StockMovementSerializer(CustomFieldsMixin, HidePricesMixin, serializers.Mo
     product_name = serializers.CharField(source="product.name", read_only=True)
     product_code = serializers.CharField(source="product.internal_code", read_only=True)
     lot_number = serializers.CharField(source="lot.lot_number", read_only=True)
-    section_name = serializers.CharField(source="section.name", read_only=True)
+    section_name = serializers.CharField(source="section.name", read_only=True, default=None)
+    # Sección que realizó el consumo. None en movimientos anteriores a 1.7.0: «no determinada».
+    consumer_section_name = serializers.CharField(source="consumer_section.name", read_only=True, default=None)
     location_code = serializers.CharField(source="location.code", read_only=True)
+    location_path = serializers.CharField(source="location.path", read_only=True)
     equipment_label = serializers.CharField(source="equipment.label", read_only=True, default=None)
     username = serializers.CharField(source="user.username", read_only=True)
     is_reversed = serializers.SerializerMethodField()
@@ -141,7 +202,8 @@ class StockMovementSerializer(CustomFieldsMixin, HidePricesMixin, serializers.Mo
     class Meta:
         model = StockMovement
         fields = ["custom", "id", "uid", "type", "type_label", "product", "product_name", "product_code", "lot", "lot_number",
-                  "section", "section_name", "location", "location_code", "quantity", "balance_before",
+                  "section", "section_name", "consumer_section", "consumer_section_name", "location", "location_code",
+                  "location_path", "relocation", "quantity", "balance_before",
                   "balance_after", "reason", "reason_label", "equipment", "equipment_label", "notes", "justification", "unit_price", "currency",
                   "user", "username", "authorized_by", "created_at", "reverses", "is_reversed", "session"]
 
@@ -262,11 +324,16 @@ class ConsumeInputSerializer(serializers.Serializer):
     use_session = serializers.BooleanField(required=False, default=True)
     unit = serializers.PrimaryKeyRelatedField(queryset=UnitOfMeasure.objects.all(), required=False, allow_null=True)
     custom = serializers.JSONField(required=False, help_text="Campos personalizados del egreso.")
+    consumer_section = serializers.PrimaryKeyRelatedField(
+        queryset=Section.objects.all(), required=False, allow_null=True, default=None,
+        help_text="Sección que realiza el consumo. Sin indicar: la reserva del saldo, la sección activa de la sesión "
+                  "o la predeterminada del usuario.")
 
     def validate(self, attrs):
         user = getattr(self.context.get("request"), "user", None)
+        cs = attrs.get("consumer_section")
         attrs["custom"] = clean_values("movement", attrs.get("custom") or {}, user=user,
-                                       section_id=attrs["location"].section_id,
+                                       section_id=cs.pk if cs else attrs["location"].section_id,
                                        category_id=attrs["lot"].product.category_id)
         unit = attrs.pop("unit", None)
         entered = attrs["quantity"]

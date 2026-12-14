@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   pruebas:
-    name: Pruebas (backend + motor)
+    name: Pruebas (backend + motor + frontend)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -47,6 +47,14 @@ jobs:
         run: |
           pip install -r installer/requirements-dev.txt
           python -m pytest -q installer/tests/test_engine_unit.py installer/tests/test_tray_core.py
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Pruebas del frontend (tipos + Vitest)
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm test
 
   linux:
     name: Linux (paquetes + pruebas reales en Ubuntu 24.04)
