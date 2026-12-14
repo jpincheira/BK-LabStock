@@ -161,9 +161,10 @@ class StorageEquipmentViewSet(ModuleEnabled, NoDeleteModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        qs = StorageEquipment.objects.select_related("node", "section")
+        qs = StorageEquipment.objects.select_related("node", "section").prefetch_related("sections")
         ids = self.request.user.section_ids()
-        return qs if ids is None else qs.filter(Q(section_id__in=ids) | Q(section__isnull=True))
+        # 1.7.0: unidades de uso general o autorizadas para alguna sección del usuario.
+        return qs if ids is None else qs.filter(Q(usage_mode="general") | Q(sections__in=ids)).distinct()
 
     @action(detail=False, methods=["get"])
     def cards(self, request):
@@ -199,7 +200,7 @@ class StorageCompartmentViewSet(ModuleEnabled, NoDeleteModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        return StorageCompartment.objects.select_related("equipment", "parent")
+        return StorageCompartment.objects.select_related("equipment", "parent").prefetch_related("sections")
 
 
 class TreeView(ModuleEnabled, APIView):
@@ -213,7 +214,7 @@ class TreeView(ModuleEnabled, APIView):
         ids = user.section_ids()
         eq_qs = StorageEquipment.objects.filter(is_active=True)
         if ids is not None:
-            eq_qs = eq_qs.filter(Q(section_id__in=ids) | Q(section__isnull=True))
+            eq_qs = eq_qs.filter(Q(usage_mode="general") | Q(sections__in=ids)).distinct()
         equipment = list(eq_qs)
         comps = list(StorageCompartment.objects.filter(is_active=True, equipment__in=equipment))
         racks = list(services.visible_racks(user).exclude(state=Rack.State.ARCHIVED).select_related("section"))

@@ -547,10 +547,12 @@ def consolidate(source, target, *, user, notes="", request=None):
             comp.parent = new_comp
         comp.save(update_fields=["code", "equipment", "parent"])
     whole = Location.objects.filter(storage_unit=source, compartment__isnull=True).first()
+    if whole is not None:  # primero la dirección «unidad completa»: pasa a ser la del nuevo compartimento
+        whole.compartment, whole.storage_unit = new_comp, target
+        whole.save(update_fields=["compartment", "storage_unit"])
     Location.objects.filter(storage_unit=source).update(storage_unit=target)
-    if whole is not None:
-        whole.compartment = new_comp
-        whole.save(update_fields=["compartment"])
+    if whole is None and R.KIND_REAGENTS in src_rules.kinds:
+        sync_compartment(new_comp)
     racks = list(Rack.objects.filter(equipment=source))
     for rack in racks:
         rack.equipment = target

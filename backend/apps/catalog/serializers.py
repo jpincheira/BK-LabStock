@@ -208,6 +208,10 @@ class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
     equipment_labels = serializers.SerializerMethodField()
     methodology_labels = serializers.SerializerMethodField()
     default_location_name = serializers.SerializerMethodField()
+    default_location_path = serializers.SerializerMethodField()
+    # 1.7.0: modalidad de uso explícita para que una lista vacía de secciones no resulte ambigua.
+    section_mode = serializers.SerializerMethodField()
+    section_names = serializers.SerializerMethodField()
     conversions = ProductUnitSerializer(many=True, required=False)
 
     class Meta:
@@ -225,6 +229,21 @@ class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
 
     def get_default_location_name(self, obj):
         return str(obj.default_location) if obj.default_location_id else None
+
+    def get_default_location_path(self, obj):
+        """Ruta física completa de la ubicación predeterminada (sugerencia para los ingresos, no la ubicación real
+        de cada lote)."""
+        from apps.organization.services import location_path
+
+        return location_path(obj.default_location)["text"] if obj.default_location_id else None
+
+    def get_section_mode(self, obj):
+        n = len(obj.sections.all())
+        return {"mode": "all" if n == 0 else "one" if n == 1 else "several",
+                "label": "Todas las secciones" if n == 0 else "Una sección" if n == 1 else f"{n} secciones"}
+
+    def get_section_names(self, obj):
+        return [x.name for x in obj.sections.all()]
 
     def get_supplier_details(self, obj):
         return [{"id": link.supplier_id, "name": supplier_name(link.supplier), "is_active": link.supplier.is_active,

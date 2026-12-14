@@ -15,7 +15,9 @@ from . import export, service, stats
 from .definitions import all_reports, get_report
 from .models import ReportSchedule
 
-FILTER_KEYS = ("section", "category", "date_from", "date_to", "days", "lot", "user", "supplier")
+FILTER_KEYS = ("section", "category", "date_from", "date_to", "days", "lot", "user", "supplier",
+               # 1.7.0: filtros de ubicación física, independientes del filtro por sección
+               "brand", "site", "building", "floor", "unit", "compartment", "usage_mode")
 
 
 def clean_params(query):
@@ -29,6 +31,9 @@ def clean_params(query):
         try:
             if key in ("date_from", "date_to"):
                 datetime.date.fromisoformat(value)
+            elif key == "usage_mode":
+                if value not in ("general", "shared", "exclusive"):
+                    raise ValueError
             else:
                 value = int(value)
         except ValueError:
@@ -43,6 +48,24 @@ def describe_filters(params):
         out.append(("Sección", Section.objects.filter(pk=params["section"]).values_list("name", flat=True).first() or ""))
     if params.get("category"):
         out.append(("Categoría", Category.objects.filter(pk=params["category"]).values_list("name", flat=True).first() or ""))
+    if params.get("brand"):
+        from apps.catalog.models import Brand
+        out.append(("Marca", Brand.objects.filter(pk=params["brand"]).values_list("name", flat=True).first() or ""))
+    if params.get("unit"):
+        from apps.samples.models import StorageEquipment
+        out.append(("Unidad de almacenamiento",
+                    StorageEquipment.objects.filter(pk=params["unit"]).values_list("name", flat=True).first() or ""))
+    if params.get("compartment"):
+        from apps.samples.models import StorageCompartment
+        out.append(("Compartimento",
+                    StorageCompartment.objects.filter(pk=params["compartment"]).values_list("name", flat=True).first() or ""))
+    for key, label in (("site", "Sede"), ("building", "Edificio"), ("floor", "Piso")):
+        if params.get(key):
+            from apps.samples.models import StorageNode
+            out.append((label, StorageNode.objects.filter(pk=params[key]).values_list("name", flat=True).first() or ""))
+    if params.get("usage_mode"):
+        out.append(("Modalidad de uso", {"general": "Uso general", "shared": "Uso compartido",
+                                         "exclusive": "Uso exclusivo"}[params["usage_mode"]]))
     if params.get("lot"):
         lot = Lot.objects.filter(pk=params["lot"]).select_related("product").first()
         out.append(("Lote", f"{lot.product.name} · {lot.lot_number}" if lot else ""))

@@ -91,7 +91,66 @@ class LocationViewSet(NoDeleteModelViewSet):
     search_fields = ["code", "name"]
 
     def get_queryset(self):
-        return scoped(super().get_queryset(), self.request.user)
+        qs = scoped(super().get_queryset().select_related("storage_unit__node", "compartment"), self.request.user)
+        p = self.request.query_params
+        if p.get("for_section"):
+            qs = qs.filter(location_scope_q([int(p["for_section"])])).distinct()
+        if p.get("unit"):
+            qs = qs.filter(storage_unit_id=p["unit"])
+        return qs
+
+    def perform_create(self, serializer):
+        """Compatibilidad con la API de 1.6.0: crear una ubicación registra también su unidad de almacenamiento (si es
+        raíz) o su compartimento (si tiene ubicación superior) en la estructura central, sin duplicar nada."""
+        from django.db import transaction
+
+        from apps.organization import services as org
+        from apps.samples.models import StorageCompartment, StorageEquipment
+
+        with transaction.atomic():
+            super().perform_create(serializer)
+            loc = serializer.instance
+            parent = loc.parent
+            if parent is not None and parent.storage_unit_id is None:
+                return  # ubicación heredada sin anclar: conserva el comportamiento de 1.6.0
+            if parent is None:
+                code, i = loc.code, 2
+                while StorageEquipment.objects.filter(code=code).exists():
+                    code, i = f"{loc.code[:36]}-{i}", i + 1
+                unit = StorageEquipment.objects.create(
+                    code=code, name=loc.name, equipment_type=org_unit_type(loc.type), temp_min=loc.temp_min,
+                    temp_max=loc.temp_max, purpose="reagents", section=loc.section,
+                    usage_mode="exclusive" if loc.section_id else "general",
+                    notes="Creada desde la API de ubicaciones (/api/locations/).")
+                if loc.section_id:
+                    unit.sections.add(loc.section_id)
+                loc.storage_unit = unit
+                loc.save(update_fields=["storage_unit"])
+                audit("create", request=self.request, obj=unit, entity="storage_unit",
+                      detail=f"Unidad creada junto con la ubicación {loc.code}")
+            else:
+                unit = parent.storage_unit
+                comp = StorageCompartment.objects.create(
+                    equipment=unit, parent=parent.compartment, code=org._unique_comp_code(unit, loc.code),
+                    name=loc.name, kind=loc.type if loc.type in ("shelf", "drawer", "tray") else "compartment",
+                    notes="Creado desde la API de ubicaciones (/api/locations/).")
+                loc.storage_unit, loc.compartment = unit, comp
+                loc.save(update_fields=["storage_unit", "compartment"])
+
+    def perform_update(self, serializer):
+        from apps.core.exceptions import BusinessError
+
+        inst = serializer.instance
+        if serializer.validated_data.get("is_active") is False and inst.is_active \
+                and inst.balances.filter(quantity__gt=0).exists():
+            raise BusinessError("No se puede desactivar la ubicación: contiene existencias. Trasládelas primero.",
+                                reason="has_contents")
+        super().perform_update(serializer)
+
+
+def org_unit_type(location_type):
+    return {"warehouse": "warehouse", "fridge": "fridge", "freezer": "freezer", "ult_freezer": "ult_freezer",
+            "shelf": "shelving", "cabinet": "gabinete"}.get(location_type, "other")
 
 
 class LotViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.ListModelMixin,
@@ -414,21 +473,45 @@ class DashboardView(APIView):
         alert_days = int(SystemSetting.get("expiry_alert_days"))
         balances = scoped(StockBalance.objects.filter(quantity__gt=0), user)
         movements = scoped(StockMovement.objects.all(), user)
-        section = request.query_params.get("section")
+        p = request.query_params
+        section = p.get("section")
         if section:
-            balances, movements = balances.filter(section_id=section), movements.filter(section_id=section)
-        category = request.query_params.get("category")
+            # Filtro por SECCIÓN (quién usa): exclusivos, compartidos y generales que la sección puede usar. Los
+            # movimientos se atribuyen a la sección consumidora registrada.
+            balances = section_filter(balances, section)
+            movements = movements.filter(Q(consumer_section_id=section) |
+                                         Q(consumer_section__isnull=True, section_id=section))
+        # Filtros por UBICACIÓN FÍSICA (dónde está): independientes del filtro por sección.
+        balances, movements = physical_filters(balances, p), physical_filters(movements, p)
+        category = p.get("category")
         if category:
             balances = balances.filter(product__category_id=category)
             movements = movements.filter(product__category_id=category)
+        if p.get("brand"):
+            balances = balances.filter(product__brand_id=p["brand"])
+            movements = movements.filter(product__brand_id=p["brand"])
+        if p.get("temperature"):
+            balances = balances.filter(product__storage_temperature_id=p["temperature"])
+            movements = movements.filter(product__storage_temperature_id=p["temperature"])
+        physical = any(p.get(k) for k in ("site", "building", "floor", "node", "unit", "compartment", "usage_mode",
+                                           "unit_type"))
 
         stock = {r["product_id"]: r["t"] for r in balances.values("product_id").annotate(t=Sum("quantity"))}
         products = Product.objects.filter(is_active=True)
         if category:
             products = products.filter(category_id=category)
+        if p.get("brand"):
+            products = products.filter(brand_id=p["brand"])
+        if p.get("temperature"):
+            products = products.filter(storage_temperature_id=p["temperature"])
         ids = user.section_ids()
         if ids is not None:
             products = products.filter(Q(sections__isnull=True) | Q(sections__in=ids)).distinct()
+        if section:
+            products = products.filter(Q(sections__isnull=True) | Q(sections=section)).distinct()
+        if physical:
+            # Con filtro físico, «sin stock» y «bajo mínimo» solo tienen sentido para productos presentes allí.
+            products = products.filter(pk__in=balances.values("product_id"))
         prod_rows = list(products.values("id", "name", "internal_code", "min_stock"))
         out_of_stock = [p for p in prod_rows if stock.get(p["id"], 0) <= 0]
         low = [dict(p, stock=stock.get(p["id"], 0)) for p in prod_rows
@@ -446,6 +529,12 @@ class DashboardView(APIView):
         data = {
             "active_products": len(prod_rows),
             "total_units": balances.aggregate(t=Sum("quantity"))["t"] or 0,
+            # 1.7.0: cada saldo físico se cuenta UNA vez aunque el producto sirva a varias secciones.
+            "stock_lines": balances.count(),
+            "shared_lines": balances.filter(section__isnull=True).count(),
+            "reserved_lines": balances.filter(section__isnull=False).count(),
+            "filters": {k: p.get(k) for k in ("section", "category", "brand", "temperature", "site", "building",
+                                              "floor", "unit", "compartment", "usage_mode") if p.get(k)},
             "out_of_stock": len(out_of_stock),
             "below_min": len(low),
             "expiring_lots": expiring.values("lot_id").distinct().count(),

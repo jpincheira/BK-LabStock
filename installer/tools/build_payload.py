@@ -21,6 +21,39 @@ def version():
     return re.search(r'^APP_VERSION\s*=\s*"([^"]+)"', text, re.M).group(1)
 
 
+def build_info():
+    """Datos de compilación para «Acerca de». Solo se incluye lo que realmente se conoce; nada se inventa."""
+    import datetime
+    import os
+    import subprocess
+
+    info = {"version": version(), "packaged": True,
+            "build_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
+    commit = os.environ.get("GITHUB_SHA")
+    if not commit:
+        try:
+            commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                    check=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            commit = ""
+    if commit:
+        info["commit"] = commit[:7]
+    if os.environ.get("GITHUB_RUN_NUMBER"):
+        info["build_number"] = os.environ["GITHUB_RUN_NUMBER"]
+    for name in ("LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCIA", "LICENCIA.md", "COPYING"):
+        if (REPO / name).is_file():
+            info["license"] = name
+            break
+    return info
+
+
+def write_build_info(out):
+    import json
+
+    (Path(out) / "backend" / "build_info.json").write_text(json.dumps(build_info(), ensure_ascii=False, indent=2),
+                                                         encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
@@ -42,6 +75,7 @@ def main():
             shutil.copy2(src, out / item)
     for secret in out.rglob(".env"):
         secret.unlink()
+    write_build_info(out)
     if a.tar:
         with tarfile.open(a.tar, "w:gz") as tar:
             tar.add(out, arcname=f"bk-labstock-{version()}")

@@ -380,6 +380,248 @@ def user_audit(user, params):
         for a in qs.order_by("created_at")[:20000]]
 
 
+# --------------------------------------------------------------------------- organización del laboratorio (1.7.0)
+
+ORG = ("section", "category", "brand", "unit", "compartment", "floor", "usage_mode")
+ORG_DATES = ORG + ("date_from", "date_to")
+PLACE_COLS = ["Sede", "Edificio", "Piso", "Unidad de almacenamiento", "Compartimento", "Temperatura nominal",
+              "Modalidad de uso"]
+
+
+def _brand(qs, params, field="product__brand_id"):
+    return qs.filter(**{field: params["brand"]}) if params.get("brand") else qs
+
+
+def _place(location):
+    from apps.organization.services import location_path
+
+    p = location_path(location)
+    return [p["site"], p["building"], p["floor"], p["unit"]["name"] if p["unit"] else location.name,
+            " → ".join(c["name"] for c in p["compartments"]), p["temperature"], p.get("usage_label", "")]
+
+
+def _org_balances(user, params):
+    qs = StockBalance.objects.filter(quantity__gt=0).select_related(
+        "product__unit", "product__brand", "lot", "section", "location__storage_unit__node",
+        "location__compartment").prefetch_related("product__sections")
+    return _scope(_brand(qs, params), user, params)
+
+
+def _authorized(product):
+    names = [x.name for x in product.sections.all()]
+    return "Todas las secciones" if not names else "; ".join(names)
+
+
+@report("stock_by_location", "Existencias por ubicación física", filters=ORG)
+def stock_by_location(user, params):
+    rows = [_place(b.location) + [b.product.internal_code, b.product.name, b.lot.lot_number, d(b.lot.effective_expiry),
+                                  b.quantity, b.product.unit.name, sec(b), _authorized(b.product)]
+            for b in _org_balances(user, params)]
+    rows.sort(key=lambda r: tuple(str(x) for x in r[:5]) + (r[8],))
+    return PLACE_COLS + ["Código", "Producto", "Lote", "Vencimiento", "Cantidad", "Unidad", "Reserva",
+                         "Secciones autorizadas"], rows
+
+
+@report("stock_by_unit", "Existencias por unidad de almacenamiento", filters=ORG)
+def stock_by_unit(user, params):
+    """Totales por unidad de almacenamiento y producto. Cada producto conserva su unidad de medida: no se suman
+    cantidades de productos distintos."""
+    acc = {}
+    for b in _org_balances(user, params):
+        place = _place(b.location)
+        key = (place[3], b.product_id)
+        row = acc.setdefault(key, [place[0], place[2], place[3], place[5], place[6], b.product.internal_code,
+                                   b.product.name, Decimal(0), b.product.unit.name, 0])
+        row[7] += b.quantity
+        row[9] += 1
+    return ["Sede", "Piso", "Unidad de almacenamiento", "Temperatura nominal", "Modalidad de uso", "Código", "Producto",
+            "Cantidad", "Unidad", "Lotes"], sorted(acc.values(), key=lambda r: (r[2], r[6]))
+
+
+@report("stock_shared", "Existencias compartidas", filters=ORG)
+def stock_shared(user, params):
+    """Saldos físicos únicos sin reserva de sección: los usan todas las secciones autorizadas por el producto."""
+    rows = [[b.product.internal_code, b.product.name, _authorized(b.product), b.lot.lot_number, d(b.lot.effective_expiry),
+             b.quantity, b.product.unit.name] + _place(b.location)
+            for b in _org_balances(user, {**params, "reservation": "shared"})]
+    return ["Código", "Producto", "Secciones autorizadas", "Lote", "Vencimiento", "Cantidad", "Unidad"] + PLACE_COLS, rows
+
+
+@report("stock_exclusive", "Existencias exclusivas (reservadas a una sección)", filters=ORG)
+def stock_exclusive(user, params):
+    rows = [[sec(b), b.product.internal_code, b.product.name, b.lot.lot_number, d(b.lot.effective_expiry), b.quantity,
+             b.product.unit.name] + _place(b.location)
+            for b in _org_balances(user, {**params, "reservation": "reserved"})]
+    return ["Sección reservada", "Código", "Producto", "Lote", "Vencimiento", "Cantidad", "Unidad"] + PLACE_COLS, \
+        sorted(rows, key=lambda r: (r[0], r[2]))
+
+
+@report("expiring_by_location", "Reactivos próximos a vencer por ubicación", filters=ORG + ("days",))
+def expiring_by_location(user, params):
+    days = int(params.get("days") or SystemSetting.get("expiry_alert_days"))
+    rows = [_place(b.location) + [b.product.name, b.lot.lot_number, d(b.lot.effective_expiry), b.lot.days_to_expiry,
+                                  b.quantity, b.product.unit.name, sec(b)]
+            for b in _org_balances(user, params)
+            if b.lot.days_to_expiry is not None and 0 <= b.lot.days_to_expiry <= days]
+    rows.sort(key=lambda r: (str(r[3]), str(r[4]), r[10]))
+    return PLACE_COLS + ["Producto", "Lote", "Vencimiento", "Días restantes", "Cantidad", "Unidad", "Reserva"], rows
+
+
+def _net(user, params):
+    return _brand(net_consumption(user, params), params)
+
+
+@report("consumption_by_section", "Consumo por sección", filters=ORG_DATES)
+def consumption_by_section(user, params):
+    """Consumo neto por sección CONSUMIDORA registrada en cada movimiento (no se infiere de la ubicación física).
+    Los movimientos anteriores a 1.7.0 figuran como «No determinada»."""
+    rows = (_net(user, params).values("csec", "product__internal_code", "product__name", "product__unit__name")
+            .annotate(t=Sum("quantity")).order_by("csec", "product__name"))
+    return ["Sección consumidora", "Código", "Producto", "Consumo", "Unidad"], [
+        [r["csec"], r["product__internal_code"], r["product__name"], -r["t"], r["product__unit__name"]]
+        for r in rows if r["t"]]
+
+
+@report("consumption_shared", "Consumo de productos compartidos", filters=ORG_DATES)
+def consumption_shared(user, params):
+    """Consumo, por sección consumidora, de productos autorizados para varias secciones o para todas."""
+    from django.db.models import Count
+
+    from apps.catalog.models import Product
+
+    shared_ids = [p["id"] for p in Product.objects.annotate(n=Count("sections")).exclude(n=1).values("id")]
+    rows = (_net(user, params).filter(product_id__in=shared_ids)
+            .values("product__internal_code", "product__name", "product__unit__name", "csec")
+            .annotate(t=Sum("quantity")).order_by("product__name", "csec"))
+    totals = {}
+    out = []
+    for r in rows:
+        if not r["t"]:
+            continue
+        out.append([r["product__internal_code"], r["product__name"], r["csec"], -r["t"], r["product__unit__name"]])
+        totals[r["product__name"]] = totals.get(r["product__name"], Decimal(0)) - r["t"]
+    return ["Código", "Producto", "Sección consumidora", "Consumo", "Unidad"], out
+
+
+@report("consumption_by_product", "Consumo por producto", filters=ORG_DATES)
+def consumption_by_product(user, params):
+    rows = (_net(user, params).values("product__internal_code", "product__name", "product__unit__name")
+            .annotate(t=Sum("quantity")).order_by("t"))
+    return ["Código", "Producto", "Consumo", "Unidad"], [
+        [r["product__internal_code"], r["product__name"], -r["t"], r["product__unit__name"]] for r in rows if r["t"]]
+
+
+@report("consumption_by_category", "Consumo por categoría", filters=ORG_DATES)
+def consumption_by_category(user, params):
+    """Por categoría y producto: las cantidades de productos con distinta unidad de medida no se suman entre sí."""
+    rows = (_net(user, params).values("product__category__name", "product__name", "product__unit__name")
+            .annotate(t=Sum("quantity")).order_by("product__category__name", "product__name"))
+    return ["Categoría", "Producto", "Consumo", "Unidad"], [
+        [r["product__category__name"] or "Sin categoría", r["product__name"], -r["t"], r["product__unit__name"]]
+        for r in rows if r["t"]]
+
+
+@report("consumption_by_brand", "Consumo por marca", filters=ORG_DATES)
+def consumption_by_brand(user, params):
+    rows = (_net(user, params).values("product__brand__name", "product__name", "product__unit__name")
+            .annotate(t=Sum("quantity")).order_by("product__brand__name", "product__name"))
+    return ["Marca", "Producto", "Consumo", "Unidad"], [
+        [r["product__brand__name"] or "Sin marca", r["product__name"], -r["t"], r["product__unit__name"]]
+        for r in rows if r["t"]]
+
+
+@report("relocations", "Historial de traslados entre ubicaciones", filters=("section", "category", "brand", "unit",
+                                                                            "date_from", "date_to"))
+def relocations(user, params):
+    from apps.inventory.models import StockRelocation
+    from apps.organization import rules as R
+
+    qs = StockRelocation.objects.filter(R.stock_scope_q(user)).select_related("product", "lot", "user", "section")
+    if params.get("section"):
+        qs = qs.filter(R.section_stock_q(params["section"]))
+    if params.get("category"):
+        qs = qs.filter(product__category_id=params["category"])
+    qs = _brand(qs, params)
+    if params.get("unit"):
+        qs = qs.filter(Q(from_location__storage_unit_id=params["unit"]) | Q(to_location__storage_unit_id=params["unit"]))
+    if params.get("date_from"):
+        qs = qs.filter(created_at__date__gte=params["date_from"])
+    if params.get("date_to"):
+        qs = qs.filter(created_at__date__lte=params["date_to"])
+    return ["Fecha", "Producto", "Lote", "Cantidad", "Origen", "Destino", "Motivo", "Observaciones", "Usuario",
+            "Reserva"], [
+        [dt(r.created_at), r.product.name, r.lot.lot_number, r.quantity, r.from_path, r.to_path, r.reason, r.notes,
+         r.user.username, r.section.name if r.section_id else SHARED] for r in qs.order_by("created_at")]
+
+
+def _racks(user, params):
+    from apps.samples.models import Rack
+    from apps.samples.services import visible_racks
+
+    qs = visible_racks(user).exclude(state=Rack.State.ARCHIVED).select_related("section", "equipment__node", "compartment")
+    if params.get("section"):
+        qs = qs.filter(section_id=params["section"])
+    if params.get("unit"):
+        qs = qs.filter(equipment_id=params["unit"])
+    return qs
+
+
+def _rack_place(rack):
+    from apps.organization.services import physical_path
+
+    if rack.equipment_id is None:
+        return ["", "", "", "Sin ubicación física", "", "", ""]
+    p = physical_path(rack.equipment, rack.compartment)
+    return [p["site"], p["building"], p["floor"], p["unit"]["name"], " → ".join(c["name"] for c in p["compartments"]),
+            p["temperature"], p["usage_label"]]
+
+
+@report("racks_by_unit", "Racks por unidad de almacenamiento", perm="samples.locations_view", filters=("section", "unit"))
+def racks_by_unit(user, params):
+    from apps.samples.services import rack_counts
+
+    racks = list(_racks(user, params))
+    counts = rack_counts([r.id for r in racks])
+    rows = [_rack_place(r) + [r.display_name, r.section.name, r.get_state_display(), counts[r.id]["enabled"],
+                              counts[r.id]["occupied"], counts[r.id]["free"]] for r in racks]
+    return PLACE_COLS + ["Rack", "Sección responsable", "Estado", "Capacidad", "Ocupadas", "Disponibles"], \
+        sorted(rows, key=lambda r: tuple(str(x) for x in r[:5]) + (r[7],))
+
+
+@report("rack_occupancy", "Ocupación de racks", perm="samples.locations_view", filters=("section", "unit"))
+def rack_occupancy(user, params):
+    from apps.samples.services import rack_counts
+
+    racks = list(_racks(user, params))
+    counts = rack_counts([r.id for r in racks])
+    rows = []
+    for r in racks:
+        c = counts[r.id]
+        pct = round(c["occupied"] * 100 / c["enabled"], 1) if c["enabled"] else 0
+        rows.append([r.display_name, r.section.name, _rack_place(r)[3], c["enabled"], c["occupied"], c["free"], pct])
+    return ["Rack", "Sección responsable", "Unidad de almacenamiento", "Posiciones", "Ocupadas", "Disponibles",
+            "Ocupación (%)"], sorted(rows, key=lambda r: -r[6])
+
+
+@report("samples_by_section", "Muestras almacenadas por sección", perm="samples.search", filters=("section", "unit"))
+def samples_by_section(user, params):
+    from django.db.models import Count
+
+    from apps.samples.models import Sample
+    from apps.samples.services import visible_samples
+
+    qs = visible_samples(user).filter(status=Sample.Status.STORED)
+    if params.get("section"):
+        qs = qs.filter(section_id=params["section"])
+    if params.get("unit"):
+        qs = qs.filter(position__rack__equipment_id=params["unit"])
+    rows = (qs.values("section__name", "position__rack__equipment__name", "sample_type__name")
+            .annotate(n=Count("id")).order_by("section__name", "position__rack__equipment__name"))
+    return ["Sección responsable", "Unidad de almacenamiento", "Tipo de muestra", "Muestras"], [
+        [r["section__name"], r["position__rack__equipment__name"] or "Sin ubicación física",
+         r["sample_type__name"] or "Sin tipo", r["n"]] for r in rows]
+
+
 # --------------------------------------------------------------------------- informes diseñados por el usuario
 
 def _custom_spec(defn):
