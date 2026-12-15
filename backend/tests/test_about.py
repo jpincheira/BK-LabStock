@@ -1,6 +1,5 @@
-"""«Acerca de» (sección 34): versión instalada, autoría, enlaces, información técnica y comprobación manual."""
+"""«Acerca de» (sección 34): versión instalada, autoría, repositorio e información de compilación."""
 import json
-import urllib.error
 
 import pytest
 from django.conf import settings
@@ -25,15 +24,18 @@ def test_about_is_available_to_any_authenticated_user_and_matches_installed_vers
         assert r.status_code == 200
     data = r.json()
     assert data["version"] == settings.APP_VERSION == data["technical"]["version"] == data["technical"]["backend_version"]
-    assert data["software"] == "BK-LabStock" and data["subtitle"] == "Laboratory Inventory & Sample Management"
-    assert data["tagline"] == "Sistema integral de gestión de laboratorios"
-    assert data["author"] == {"role": "Conceptualización, diseño y dirección del proyecto",
+    assert data["software"] == "BK-LabStock" and data["subtitle"] == "Gestión de inventario y muestras"
+    assert data["author"] == {"role": "Conceptualización y dirección del proyecto por",
                               "name": "TM. Jorge Pincheira Torres", "country": "Chile"}
-    assert data["ai"] == [{"name": "ChatGPT", "by": "OpenAI"}, {"name": "Claude", "by": "Anthropic"}]
+    # Solo los nombres de las herramientas: sin presentar a sus fabricantes como responsables del software.
+    assert data["ai"] == [{"name": "ChatGPT"}, {"name": "Claude"}]
     assert data["copyright"] == {"holder": "Jorge Pincheira Torres", "since": 2026}
     assert data["links"]["repository"] == "https://github.com/jpincheira/BK-LabStock"
-    assert data["links"]["releases"].endswith("/releases") and data["links"]["issues"].endswith("/issues")
-    assert data["links"]["documentation"].endswith("#readme")
+    # 1.7.1: la ventana es solo informativa; sin eslogan, descripción ni enlaces adicionales.
+    assert set(data) == {"software", "subtitle", "author", "ai", "copyright", "version", "app_name", "customized_name",
+                         "links", "technical"}
+    assert set(data["links"]) <= {"repository", "license"}
+    assert "openai" not in r.content.decode().lower() and "anthropic" not in r.content.decode().lower()
 
 
 def test_about_version_is_consistent_across_backend_frontend_and_installer():
@@ -89,68 +91,16 @@ def test_build_info_reads_file_and_environment(tmp_path, monkeypatch):
     assert about.build_info() == {"commit": "fedcba9"}
 
 
-def _release(tag, **extra):
-    return lambda timeout=6: {"tag": tag, "url": f"https://github.com/jpincheira/BK-LabStock/releases/tag/{tag}",
-                              "published_at": "2027-01-01T00:00:00Z", "prerelease": False, "draft": False, **extra}
+def test_about_has_no_update_check(w, monkeypatch):
+    """1.7.1: la comprobación de actualizaciones es de BK-LabStock Manager. La aplicación web no la ofrece ni hace
+    conexiones salientes al consultar «Acerca de»."""
+    import urllib.request
 
+    def no_network(*args, **kwargs):
+        raise AssertionError("«Acerca de» no debe abrir conexiones salientes")
 
-def test_check_updates_states(w, monkeypatch):
+    monkeypatch.setattr(urllib.request, "urlopen", no_network)
     c = w.client(w.operator)
-    assert APIClient().post("/api/about/check-updates/").status_code in (401, 403)
-    monkeypatch.setattr(about, "fetch_latest_release", _release(f"v{settings.APP_VERSION}"))
-    assert c.post("/api/about/check-updates/").json() == {"status": "up_to_date", "installed": settings.APP_VERSION,
-                                                          "latest": settings.APP_VERSION}
-    monkeypatch.setattr(about, "fetch_latest_release", _release("v1.6.0"))
-    assert c.post("/api/about/check-updates/").json()["status"] == "up_to_date"
-    monkeypatch.setattr(about, "fetch_latest_release", _release("v99.0.0"))
-    data = c.post("/api/about/check-updates/").json()
-    assert data["status"] == "update_available" and data["latest"] == "99.0.0" and data["url"].endswith("/releases/tag/v99.0.0")
-    # No se anuncian versiones preliminares ni etiquetas no reconocidas.
-    monkeypatch.setattr(about, "fetch_latest_release", _release("v99.0.0", prerelease=True))
-    assert c.post("/api/about/check-updates/").json()["status"] == "unavailable"
-    monkeypatch.setattr(about, "fetch_latest_release", _release("nightly"))
-    assert c.post("/api/about/check-updates/").json()["status"] == "unavailable"
-
-
-@pytest.mark.parametrize("error", [urllib.error.URLError("sin red"), TimeoutError(), OSError("dns"), ValueError("json")])
-def test_check_updates_handles_missing_connectivity(w, monkeypatch, error):
-    def offline(timeout=6):
-        raise error
-    monkeypatch.setattr(about, "fetch_latest_release", offline)
-    r = w.client(w.operator).post("/api/about/check-updates/")
-    assert r.status_code == 200 and r.json() == {"status": "unavailable", "installed": settings.APP_VERSION}
-
-
-def test_update_check_sends_no_local_data(w, monkeypatch):
-    """La consulta es un GET a la API pública de versiones: sin cuerpo, sin credenciales y sin datos de la instalación."""
-    seen = {}
-
-    class FakeResponse:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-        def read(self):
-            return json.dumps({"tag_name": "v1.7.0", "html_url": "https://example.invalid/r"}).encode()
-
-    def fake_urlopen(req, timeout=None):
-        seen.update(url=req.full_url, method=req.get_method(), data=req.data, headers=dict(req.header_items()), timeout=timeout)
-        return FakeResponse()
-
-    SystemSetting.put("app_name", "Hospital Secreto")
-    monkeypatch.setattr(about.urllib.request, "urlopen", fake_urlopen)
-    assert w.client(w.operator).post("/api/about/check-updates/").json()["status"] == "up_to_date"
-    assert seen["url"] == "https://api.github.com/repos/jpincheira/BK-LabStock/releases/latest"
-    assert seen["method"] == "GET" and seen["data"] is None and seen["timeout"] and seen["timeout"] <= 10
-    assert set(seen["headers"]) == {"Accept", "User-agent"}
-    sent = json.dumps(seen).lower()
-    for private in ("hospital", w.operator.username, settings.APP_VERSION, "authorization", "cookie"):
-        assert private not in sent
-
-
-def test_parse_version():
-    assert about.parse_version("v1.7.0") == (1, 7, 0) and about.parse_version("1.7") == (1, 7, 0)
-    assert about.parse_version("v1.10.0") > about.parse_version("v1.9.9")
-    assert about.parse_version("1.7.0-rc1") is None and about.parse_version("") is None and about.parse_version(None) is None
+    assert c.get("/api/about/").status_code == 200
+    assert c.post("/api/about/check-updates/").status_code == 404
+    assert not hasattr(about, "CheckUpdatesView") and not hasattr(about, "fetch_latest_release")

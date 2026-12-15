@@ -26,7 +26,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 </ol>
 <h2 id="pruebas">Pruebas</h2>
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-<p>141 pruebas, 91 críticas.</p>
+<p>142 pruebas, 91 críticas.</p>
 <table>
 <thead>
 <tr>
@@ -1164,8 +1164,16 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <td>Acerca de</td>
 <td>No</td>
 <td>Acerca de</td>
-<td>Automatizada (backend/tests/test_about.py, frontend/src/test/about.test.tsx y e2e/organization.mjs) y verificación manual: Abra «Acerca de» con cualquier usuario, despliegue la información técnica, cópiela y pulse «Buscar actualizaciones» con y sin Internet.</td>
-<td>Muestra la versión instalada y la autoría; la información técnica no contiene datos sensibles; sin conexión informa que no fue posible comprobar y la aplicación sigue funcionando; no se envía ningún dato.</td>
+<td>Automatizada (backend/tests/test_about.py, frontend/src/test/about.test.tsx y e2e/about.mjs) y verificación manual: Abra «Acerca de» con cualquier usuario, con el menú expandido y contraído, en modo claro y oscuro, y sin Internet.</td>
+<td>Ventana compacta con logotipo, nombre, versión instalada, autoría, desarrollo asistido por IA, repositorio y pie; sin botón de actualizaciones ni información técnica; la versión coincide con la instalada.</td>
+</tr>
+<tr>
+<td>VAL-O14</td>
+<td>Acerca de</td>
+<td>No</td>
+<td>Ventana modal sobre la pantalla de origen</td>
+<td>Automatizada (frontend/src/test/about.test.tsx y e2e/about.mjs) y verificación manual: Abra «Acerca de» desde el dashboard (con el gráfico «Ingresos y egresos por mes» detrás), desde Inventario, desde Consumos con un texto escrito y desde Almacenar muestras; lea un código de barras con la ventana abierta; ciérrela con X, Escape y un clic fuera.</td>
+<td>Ningún gráfico, botón, campo, menú ni aviso queda sobre la ventana; el fondo se oscurece y no responde; la lectura no registra nada; el foco no sale de la ventana y al cerrar vuelve al acceso; se conservan filtros y datos escritos.</td>
 </tr>
 </tbody>
 </table>
@@ -1176,4 +1184,4 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <li>100 % de las pruebas críticas aprobadas.</li>
 <li>Las no críticas rechazadas tienen un plan de corrección con fecha y responsable.</li>
 <li>Repetir las pruebas afectadas después de cada actualización mayor o cambio de servidor.</li>
-</ul><p class="pie">LabStock Manager 1.7.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>
+</ul><p class="pie">LabStock Manager 1.7.1 · 18. Validación funcional antes de la puesta en producción</p></body></html>

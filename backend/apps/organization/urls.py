@@ -20,5 +20,4 @@ urlpatterns = [
     path("organization/release-reservations/", views.ReleaseReservationsView.as_view()),
     path("organization/labels/", views.LabelView.as_view()),
     path("about/", about.AboutView.as_view()),
-    path("about/check-updates/", about.CheckUpdatesView.as_view()),
 ] + router.urls

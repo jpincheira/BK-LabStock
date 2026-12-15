@@ -16,6 +16,17 @@
   --series-2: #1fa0d8;
   --chart-ink: #666666;
   --chart-grid: #e5e7eb;
+
+  /* Jerarquía de capas (1.7.1). Única definición de z-index de la aplicación, de menor a mayor. Tailwind las expone
+     como z-raised … z-modal (tailwind.config.js); las clases numéricas anteriores equivalen a estos mismos valores.
+     El contenido principal y los gráficos no llevan z-index: quedan en la capa base. */
+  --z-raised: 10;    /* resaltes dentro del contenido (posición de rack destacada) */
+  --z-sticky: 20;    /* menús cortos de una fila; elementos fijos que deban quedar sobre su contenido */
+  --z-dropdown: 30;  /* menús desplegables y listas de sugerencias */
+  --z-overlay: 40;   /* ventanas de trabajo (Modal) y asistente de puesta en marcha */
+  --z-tour: 45;      /* elemento destacado por un recorrido guiado */
+  --z-popover: 50;   /* notificaciones, avisos emergentes, selectores abiertos dentro de una ventana, recorrido */
+  --z-modal: 60;     /* capa modal global (portal en <body>): fondo oscuro y, dentro de ella, la ventana */
 }
 .dark {
   --series-1: #5b8ee6;
@@ -34,6 +45,18 @@ body { @apply bg-surface text-slate-900 antialiased dark:bg-slate-950 dark:text-
   .card { @apply rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900; }
   .th { @apply whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400; }
   .td { @apply px-3 py-2 text-sm align-middle; }
+}
+
+/* Capa modal global (components/ModalLayer.tsx). Se monta en <body> mediante un portal, así que su z-index compite
+   en la raíz del documento y no dentro del contexto de apilamiento de la barra lateral. El fondo cubre todo el
+   viewport; la ventana es opaca y crea su propio contexto (isolate) para sus tooltips o menús. */
+.modal-layer {
+  position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center;
+  padding: 1rem; overflow: hidden; background: rgb(2 6 23 / 0.55);
+}
+.modal-panel {
+  @apply rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100;
+  position: relative; isolation: isolate; max-height: 100%; overflow-y: auto; overflow-x: hidden;
 }
 
 /* Densidad de la interfaz (Personalización › Apariencia). */
