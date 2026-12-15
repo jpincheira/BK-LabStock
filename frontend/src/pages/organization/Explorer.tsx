@@ -123,6 +123,8 @@ function Detail({ node, trail, unit, onForm }: { node: TreeNode; trail: TreeNode
   const param: Record<string, number> = node.type === "unit" ? { unit: node.id } : { compartment: node.id };
   const contents = useQuery({ queryKey: ["organization", "contents", node.type, node.id], queryFn: () => api("/organization/contents/", { params: param }), enabled: !isNode });
   const d = contents.data;
+  // El servidor entrega las condiciones como lista (unidad y compartimentos); se acepta también un texto.
+  const conditions = [d?.rules.conditions ?? []].flat().map((c: unknown) => String(c).trim()).filter(Boolean).join(" · ");
   const resource = isNode ? "nodes" : node.type === "unit" ? "units" : "compartments";
   const managePerm = isNode ? "organization.infrastructure_manage" : node.type === "unit" ? "organization.units_manage" : "organization.compartments_manage";
   const edit = async () => {
@@ -165,7 +167,7 @@ function Detail({ node, trail, unit, onForm }: { node: TreeNode; trail: TreeNode
           <div><dt className="text-xs uppercase tracking-wide text-slate-500">Modalidad de uso</dt><dd className="flex flex-wrap items-center gap-2"><ModeBadge mode={node.usage_mode} label={node.usage_label} /><span><SectionNames ids={node.sections} options={options} /></span></dd></div>
           <div><dt className="text-xs uppercase tracking-wide text-slate-500">Puede almacenar</dt><dd>{(node.kinds ?? []).map((k) => KIND_LABEL[k] ?? k).join(" y ") || "—"}</dd></div>
           <div><dt className="text-xs uppercase tracking-wide text-slate-500">Temperatura nominal</dt><dd>{node.temperature || "Sin temperatura declarada"}</dd></div>
-          {d?.rules.conditions?.trim() && <div><dt className="text-xs uppercase tracking-wide text-slate-500">Condiciones</dt><dd>{d.rules.conditions}</dd></div>}
+          {conditions && <div><dt className="text-xs uppercase tracking-wide text-slate-500">Condiciones</dt><dd>{conditions}</dd></div>}
         </dl>
         {d && !d.rules.active && d.rules.inactive_reason && <p className="mt-2 rounded-md bg-yellow-50 px-3 py-2 text-sm text-yellow-900 dark:bg-yellow-950 dark:text-yellow-200">{d.rules.inactive_reason}</p>}
         <div className="mt-4 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">

@@ -66,7 +66,7 @@ describe("árbol de ubicaciones: filtros", () => {
 describe("pantalla «Ubicaciones y compartimentos»", () => {
   const contents = {
     path: { text: "Laboratorio Central → Primer piso → Refrigerador 01 → Estante 02" },
-    rules: { usage_mode: "shared", usage_label: "Uso compartido", sections: [1, 2], kinds: ["reagents"], temperature: "2–8 °C", conditions: "", active: true, inactive_reason: "" },
+    rules: { usage_mode: "shared", usage_label: "Uso compartido", sections: [1, 2], kinds: ["reagents"], temperature: "2–8 °C", conditions: [], active: true, inactive_reason: "" },
     tabs: { reagents: true, samples: false },
     summary: { products: 1, lots: 1, racks: 0, samples: 0, compartments: 0, rack_capacity: 0, rack_occupied: 0, capacity: null },
     products: [{ product_id: 5, product: "EuroArray HPV", internal_code: "EA-HPV", unit: "kit", quantity: "4.000", lots: 1 }],
