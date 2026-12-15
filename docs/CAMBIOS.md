@@ -1,5 +1,46 @@
 # Historial de cambios
 
+## 1.8.0 — 15-12-2026 (almacenamiento masivo de muestras desde el CSV de equipos de extracción)
+
+**Nuevas funcionalidades**
+- Almacenamiento masivo de muestras mediante archivos CSV exportados por equipos de extracción: modalidad
+  **Importar desde CSV** dentro de *Almacenar muestras*, junto a *Escanear muestras*, en la misma sesión.
+- Detección automática de códigos de muestra (`General:Sample Name`) y coordenadas del extractor
+  (`General:Pos`); mapeo manual de columnas para archivos de otros equipos.
+- Ordenamiento automático de las muestras por columnas del extractor (A1, B1 … H1, A2 …), con orden natural.
+- Asignación automática de posiciones según la configuración del rack (geometría, orden de llenado,
+  estrategia, cursor, posición manual y posiciones bloqueadas, reservadas o deshabilitadas). La posición del
+  extractor nunca es la posición de destino.
+- Vista previa gráfica de las posiciones propuestas en la cuadrícula del rack, enlazada con la tabla.
+- Compatibilidad con racks nuevos y parcialmente ocupados, y con racks de otra capacidad que el extractor.
+- Integración del escaneo individual y la importación CSV dentro de una misma sesión (varias importaciones
+  intercaladas con escaneos, un solo cursor y un solo contador).
+- Exclusión automática de registros sin muestra (`No Sample`, vacíos). Las anotaciones del extractor
+  (p. ej. `Failed R04`) se ignoran por completo: ni advertencias ni confirmaciones, y no se guardan.
+- Trazabilidad del origen de las importaciones: método «Importación CSV», archivo, posición en el extractor e
+  identificador del lote en el historial, las lecturas y la auditoría.
+
+**Mejoras**
+- Reducción del tiempo necesario para almacenar grandes cantidades de muestras.
+- Reutilización del motor de almacenamiento existente: el escaneo individual y el lote comparten
+  `services.store_read()`.
+- Validación transaccional de lotes (todo o nada), con control de capacidad alcanzable y división explícita en
+  lotes cuando el rack no alcanza.
+- Protección frente a duplicados y operaciones simultáneas: clave de idempotencia por lote e invalidación de
+  vistas previas desactualizadas.
+
+**Compatibilidad**
+- Migración `samples.0004`, solo aditiva (una tabla nueva y dos campos opcionales). No cambia racks,
+  geometrías, órdenes de llenado ni ubicaciones existentes, ni el inventario de reactivos, compras,
+  organización del laboratorio o BK-LabStock Manager, que reconoce la nueva versión sin cambios.
+- API nueva: `POST /api/samples/sessions/{id}/csv-preview/` y `POST /api/samples/sessions/{id}/csv-commit/`
+  (permiso `samples.store`). Las lecturas de la sesión incluyen `source` y `source_position`; el resumen de la
+  sesión, `imports`.
+- Sin dependencias nuevas; funciona sin conexión a Internet.
+
+**Pruebas:** `backend/tests/test_samples_csv.py`, `frontend/src/test/samples-csv.test.tsx` y el recorrido de
+navegador `e2e/run.sh samples-csv`. Procedimiento: capítulo 28, sección 28.5 bis.
+
 ## 1.7.1 — 14-12-2026 (rediseño de «Acerca de» y corrección de ventanas superpuestas)
 
 Versión de mantenimiento. No cambia el inventario, las muestras, la organización del laboratorio, los permisos

@@ -8,6 +8,42 @@ blockquote{border-left:4px solid #f59e0b;background:#fffbeb;margin:1rem 0;paddin
 .pie{margin-top:3rem;font-size:.8em;color:#64748b;border-top:1px solid #e2e8f0;padding-top:.5rem}
 @media print{body{max-width:none;margin:0}pre{white-space:pre-wrap}a{color:inherit}h2{break-after:avoid}tr{break-inside:avoid}}
 </style></head><body><h1 id="historial-de-cambios">Historial de cambios</h1>
+<h2 id="180--15-12-2026-almacenamiento-masivo-de-muestras-desde-el-csv-de-equipos-de-extracción">1.8.0 — 15-12-2026 (almacenamiento masivo de muestras desde el CSV de equipos de extracción)</h2>
+<p><strong>Nuevas funcionalidades</strong>
+- Almacenamiento masivo de muestras mediante archivos CSV exportados por equipos de extracción: modalidad
+  <strong>Importar desde CSV</strong> dentro de <em>Almacenar muestras</em>, junto a <em>Escanear muestras</em>, en la misma sesión.
+- Detección automática de códigos de muestra (<code>General:Sample Name</code>) y coordenadas del extractor
+  (<code>General:Pos</code>); mapeo manual de columnas para archivos de otros equipos.
+- Ordenamiento automático de las muestras por columnas del extractor (A1, B1 … H1, A2 …), con orden natural.
+- Asignación automática de posiciones según la configuración del rack (geometría, orden de llenado,
+  estrategia, cursor, posición manual y posiciones bloqueadas, reservadas o deshabilitadas). La posición del
+  extractor nunca es la posición de destino.
+- Vista previa gráfica de las posiciones propuestas en la cuadrícula del rack, enlazada con la tabla.
+- Compatibilidad con racks nuevos y parcialmente ocupados, y con racks de otra capacidad que el extractor.
+- Integración del escaneo individual y la importación CSV dentro de una misma sesión (varias importaciones
+  intercaladas con escaneos, un solo cursor y un solo contador).
+- Exclusión automática de registros sin muestra (<code>No Sample</code>, vacíos). Las anotaciones del extractor
+  (p. ej. <code>Failed R04</code>) se ignoran por completo: ni advertencias ni confirmaciones, y no se guardan.
+- Trazabilidad del origen de las importaciones: método «Importación CSV», archivo, posición en el extractor e
+  identificador del lote en el historial, las lecturas y la auditoría.</p>
+<p><strong>Mejoras</strong>
+- Reducción del tiempo necesario para almacenar grandes cantidades de muestras.
+- Reutilización del motor de almacenamiento existente: el escaneo individual y el lote comparten
+  <code>services.store_read()</code>.
+- Validación transaccional de lotes (todo o nada), con control de capacidad alcanzable y división explícita en
+  lotes cuando el rack no alcanza.
+- Protección frente a duplicados y operaciones simultáneas: clave de idempotencia por lote e invalidación de
+  vistas previas desactualizadas.</p>
+<p><strong>Compatibilidad</strong>
+- Migración <code>samples.0004</code>, solo aditiva (una tabla nueva y dos campos opcionales). No cambia racks,
+  geometrías, órdenes de llenado ni ubicaciones existentes, ni el inventario de reactivos, compras,
+  organización del laboratorio o BK-LabStock Manager, que reconoce la nueva versión sin cambios.
+- API nueva: <code>POST /api/samples/sessions/{id}/csv-preview/</code> y <code>POST /api/samples/sessions/{id}/csv-commit/</code>
+  (permiso <code>samples.store</code>). Las lecturas de la sesión incluyen <code>source</code> y <code>source_position</code>; el resumen de la
+  sesión, <code>imports</code>.
+- Sin dependencias nuevas; funciona sin conexión a Internet.</p>
+<p><strong>Pruebas:</strong> <code>backend/tests/test_samples_csv.py</code>, <code>frontend/src/test/samples-csv.test.tsx</code> y el recorrido de
+navegador <code>e2e/run.sh samples-csv</code>. Procedimiento: capítulo 28, sección 28.5 bis.</p>
 <h2 id="171--14-12-2026-rediseño-de-acerca-de-y-corrección-de-ventanas-superpuestas">1.7.1 — 14-12-2026 (rediseño de «Acerca de» y corrección de ventanas superpuestas)</h2>
 <p>Versión de mantenimiento. No cambia el inventario, las muestras, la organización del laboratorio, los permisos
 ni BK-LabStock Manager. <strong>Sin migraciones de base de datos.</strong></p>
@@ -319,4 +355,4 @@ restauración, tokens de API.</p>
 <p>Transferencias, inventario físico, reactivos abiertos, alertas y notificaciones, etiquetas.</p>
 <h2 id="010--28-11-2026-fases-1-y-2">0.1.0 — 28-11-2026 (fases 1 y 2)</h2>
 <p>Núcleo: autenticación, usuarios y permisos, secciones, productos, lotes, ubicaciones, ingresos, consumos,
-inventario y auditoría.</p><p class="pie">LabStock Manager 1.7.1 · Historial de cambios</p></body></html>
+inventario y auditoría.</p><p class="pie">LabStock Manager 1.8.0 · Historial de cambios</p></body></html>

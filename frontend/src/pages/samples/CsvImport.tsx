@@ -215,8 +215,8 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
             </div>
           )}
 
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-            <div className="card max-h-[32rem] overflow-auto" data-testid="csv-rows">
+          <div className="grid gap-3 min-[1800px]:grid-cols-2">
+            <div className="card max-h-[24rem] overflow-auto" data-testid="csv-rows">
               <table className="min-w-full text-sm">
                 <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900"><tr><th className="th">Orden</th><th className="th">Código de muestra</th><th className="th">Posición extractor</th><th className="th">Posición destino</th><th className="th">Estado</th></tr></thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

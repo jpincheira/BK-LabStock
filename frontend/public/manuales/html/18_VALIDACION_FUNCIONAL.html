@@ -26,7 +26,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 </ol>
 <h2 id="pruebas">Pruebas</h2>
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-<p>142 pruebas, 91 críticas.</p>
+<p>146 pruebas, 94 críticas.</p>
 <table>
 <thead>
 <tr>
@@ -1175,6 +1175,38 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <td>Automatizada (frontend/src/test/about.test.tsx y e2e/about.mjs) y verificación manual: Abra «Acerca de» desde el dashboard (con el gráfico «Ingresos y egresos por mes» detrás), desde Inventario, desde Consumos con un texto escrito y desde Almacenar muestras; lea un código de barras con la ventana abierta; ciérrela con X, Escape y un clic fuera.</td>
 <td>Ningún gráfico, botón, campo, menú ni aviso queda sobre la ventana; el fondo se oscurece y no responde; la lectura no registra nada; el foco no sale de la ventana y al cerrar vuelve al acceso; se conservan filtros y datos escritos.</td>
 </tr>
+<tr>
+<td>VAL-C01</td>
+<td>Muestras: importación CSV del extractor</td>
+<td><strong>Sí</strong></td>
+<td>Lectura y orden del CSV del extractor</td>
+<td>Automatizada (backend/tests/test_samples_csv.py, frontend/src/test/samples-csv.test.tsx y e2e/samples-csv.mjs) y verificación manual: En una sesión de almacenamiento elija «Importar desde CSV» y cargue el CSV del extractor (96 posiciones, con registros «No Sample» y notas «Failed»).</td>
+<td>Se reconocen solas las columnas de código y posición; se informan registros leídos, muestras y registros sin muestra; la tabla sigue el orden A1, B1 … H1, A2 … sin los «No Sample»; ninguna advertencia por las notas del extractor; no se guarda nada.</td>
+</tr>
+<tr>
+<td>VAL-C02</td>
+<td>Muestras: importación CSV del extractor</td>
+<td><strong>Sí</strong></td>
+<td>Posiciones según el rack, no según el extractor</td>
+<td>Automatizada (backend/tests/test_samples_csv.py, frontend/src/test/samples-csv.test.tsx y e2e/samples-csv.mjs) y verificación manual: Repita la vista previa en un rack por filas, uno por columnas y uno parcialmente ocupado; confirme el lote en uno de ellos.</td>
+<td>Las posiciones de destino siguen el orden de llenado, la estrategia y la próxima posición del rack (no las coordenadas del extractor) y omiten las ocupadas, bloqueadas y reservadas; quedan iguales a las propuestas; los «No Sample» no dejan huecos.</td>
+</tr>
+<tr>
+<td>VAL-C03</td>
+<td>Muestras: importación CSV del extractor</td>
+<td><strong>Sí</strong></td>
+<td>Lote todo o nada, capacidad y duplicados</td>
+<td>Automatizada (backend/tests/test_samples_csv.py, frontend/src/test/samples-csv.test.tsx y e2e/samples-csv.mjs) y verificación manual: Cargue un archivo con más muestras que posiciones alcanzables, otro con un código ya almacenado; pulse dos veces «Almacenar»; escanee una muestra entre la vista previa y la confirmación.</td>
+<td>Con falta de capacidad o errores no se almacena nada y se ofrecen otro rack o un lote controlado; el doble clic no duplica; si el rack cambió se pide revisar de nuevo las posiciones.</td>
+</tr>
+<tr>
+<td>VAL-C04</td>
+<td>Muestras: importación CSV del extractor</td>
+<td>No</td>
+<td>Sesión mixta y trazabilidad</td>
+<td>Automatizada (backend/tests/test_samples_csv.py, frontend/src/test/samples-csv.test.tsx y e2e/samples-csv.mjs) y verificación manual: Escanee 5 muestras, importe un CSV, escanee otra, finalice. Busque una muestra importada y abra su historial.</td>
+<td>Un solo contador y un cursor continuo; la búsqueda muestra la ubicación definitiva; el historial indica «Importación CSV», archivo, posición en el extractor y lote.</td>
+</tr>
 </tbody>
 </table>
 <!-- PRUEBAS:FIN -->
@@ -1184,4 +1216,4 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <li>100 % de las pruebas críticas aprobadas.</li>
 <li>Las no críticas rechazadas tienen un plan de corrección con fecha y responsable.</li>
 <li>Repetir las pruebas afectadas después de cada actualización mayor o cambio de servidor.</li>
-</ul><p class="pie">LabStock Manager 1.7.1 · 18. Validación funcional antes de la puesta en producción</p></body></html>
+</ul><p class="pie">LabStock Manager 1.8.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>

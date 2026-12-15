@@ -3,7 +3,8 @@
 Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.0.0: fases 1 a 6 de la
 especificación, incluido el motor de personalización sin programar (sección 36). Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
-(también en la aplicación, menú Ayuda). **Versión 1.7.1:** rediseño de «Acerca de» y corrección de la
+(también en la aplicación, menú Ayuda). **Versión 1.8.0:** almacenamiento masivo de muestras desde el CSV de
+equipos de extracción ([docs/28, 28.5 bis](docs/28_ALMACENAMIENTO_DE_MUESTRAS.md)). **Versión 1.7.1:** rediseño de «Acerca de» y corrección de la
 superposición de ventanas ([cambios](docs/CAMBIOS.md)). **Versión 1.7.0:** organización del laboratorio centralizada y stock
 compartido entre secciones ([docs/29](docs/29_ORGANIZACION_DEL_LABORATORIO.md)); para actualizar desde la
 1.6.0 sin perder datos, [docs/30](docs/30_ACTUALIZACION_A_1.7.0.md). Windows: [docs/02_INSTALACION_WINDOWS.md](docs/02_INSTALACION_WINDOWS.md).
