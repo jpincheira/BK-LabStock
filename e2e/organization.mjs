@@ -1,8 +1,8 @@
-// Prueba de extremo a extremo de «Organización del laboratorio» y «Acerca de» (1.7.0) en un navegador real.
+// Prueba de extremo a extremo de «Organización del laboratorio» (1.7.0) en un navegador real.
 // Uso: BASE_URL=http://127.0.0.1:5183 node e2e/organization.mjs  (base de datos vacía; ver e2e/run.sh organization)
 // Recorre: menú nuevo y redirecciones, árbol de ubicaciones, refrigerador compartido por dos secciones, bodega de uso
-// general con consumo por sección (100 − 1 − 1), traslado físico, filtros del dashboard, revisión de duplicados y la
-// ventana «Acerca de» (claro, oscuro y móvil). Guarda capturas en e2e/screenshots/organizacion-*.png.
+// general con consumo por sección (100 − 1 − 1), traslado físico, filtros del dashboard y revisión de duplicados.
+// La ventana «Acerca de» tiene su propio recorrido (e2e/about.mjs). Guarda capturas en e2e/screenshots/organizacion-*.png.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -185,32 +185,12 @@ try {
   check("Desactivación: una unidad con existencias no se puede desactivar", blocked.status() === 400 && (await blocked.json()).reason === "has_contents");
   void twin;
 
-  // 9. «Acerca de»
-  await page.waitForTimeout(4500); // deja desaparecer los avisos emergentes antes de las capturas
+  // 9. «Acerca de»: el recorrido completo de la ventana (diseño, apilamiento, teclado, lector) está en e2e/about.mjs.
   check("Barra lateral: versión discreta que coincide con el servidor", (await page.locator('[data-testid="sidebar-version"]').innerText()) === `BK-LabStock · v${(await api("GET", "/about/")).version}`);
   await page.getByRole("button", { name: "Acerca de", exact: true }).click();
-  const about = page.getByRole("dialog");
-  await about.waitFor();
-  const aboutText = await about.innerText();
-  check("Acerca de: identidad, autoría y colaboración de IA", ["BK-LabStock", "Laboratory Inventory & Sample Management", "Sistema integral de gestión de laboratorios", "TM. Jorge Pincheira Torres", "ChatGPT — OpenAI", "Claude — Anthropic", "Diseñado en Chile", "Desarrollado por profesionales de laboratorio, para laboratorios."].every((t) => aboutText.includes(t)));
-  const repo = about.getByRole("link", { name: /Repositorio oficial/ });
-  check("Acerca de: el repositorio abre en una pestaña nueva de forma segura", (await repo.getAttribute("href")) === "https://github.com/jpincheira/BK-LabStock" && (await repo.getAttribute("target")) === "_blank" && (await repo.getAttribute("rel")).includes("noopener"));
-  check("Acerca de: sin archivo de licencia en el repositorio no se muestra el enlace", (await about.getByRole("link", { name: /Licencia/ }).count()) === 0);
-  await shot("09-acerca-de");
-  await about.getByRole("button", { name: "Información técnica" }).click();
-  await about.getByRole("button", { name: "Buscar actualizaciones" }).click();
-  await about.locator('[role="status"]', { hasText: /última versión|nueva versión disponible|No fue posible comprobar/ }).waitFor({ timeout: 20000 });
-  check("Acerca de: «Buscar actualizaciones» informa un estado sin errores", true, (await about.locator('[role="status"]').first().innerText()).trim());
-  await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await page.waitForTimeout(300);
-  await shot("10-acerca-de-oscuro-con-informacion-tecnica");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(300);
-  const box = await about.locator(".card").boundingBox();
-  check("Acerca de: en un teléfono la ventana cabe completa, sin desbordamiento horizontal", box.x >= 0 && box.x + box.width <= 390 && (await about.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)));
-  await shot("11-acerca-de-movil");
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  const about = page.getByRole("dialog", { name: "Acerca de" });
+  await about.getByTestId("about-version").waitFor();
+  check("Acerca de: se abre desde el menú y muestra la versión instalada", (await about.getByTestId("about-version").innerText()) === `Versión ${(await api("GET", "/about/")).version}`);
   await page.keyboard.press("Escape");
   await about.waitFor({ state: "detached" });
   check("Acerca de: se cierra con Escape", true);

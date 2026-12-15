@@ -1,5 +1,43 @@
 # Historial de cambios
 
+## 1.7.1 — 14-12-2026 (rediseño de «Acerca de» y corrección de ventanas superpuestas)
+
+Versión de mantenimiento. No cambia el inventario, las muestras, la organización del laboratorio, los permisos
+ni BK-LabStock Manager. **Sin migraciones de base de datos.**
+
+**Mejoras**
+- Rediseño minimalista de la ventana «Acerca de»: compacta (460 px), centrada y solo informativa.
+- Nueva presentación de los créditos de autoría y de desarrollo asistido por IA.
+- Simplificación de la información y los enlaces del software: una sola fila para el repositorio en GitHub.
+- Mejor compatibilidad visual con los modos claro y oscuro (ventana siempre opaca).
+
+**Correcciones**
+- Corrección de la superposición de gráficos, botones, campos de texto y otros componentes sobre la ventana
+  «Acerca de» (el gráfico «Ingresos y egresos por mes» del dashboard se dibujaba encima).
+- Corrección de los contextos de apilamiento mediante una arquitectura modal adecuada: la ventana se dibuja con
+  un portal en el cuerpo del documento y existe una única jerarquía de capas (capítulo 00, § 7.1).
+- Bloqueo de interacciones accidentales con los componentes de fondo: quedan oscurecidos e inertes.
+- Mejoras en la gestión del foco y accesibilidad mediante teclado: el foco permanece en la ventana (Tab,
+  Shift+Tab), Escape la cierra y el foco vuelve al acceso que la abrió.
+- Prevención de operaciones accidentales mediante lectores de códigos de barras mientras la ventana modal
+  permanece abierta.
+- Eliminación de la funcionalidad redundante de comprobación de actualizaciones en la ventana «Acerca de»: se
+  consultan e instalan con BK-LabStock Manager. Se retiran también la información técnica desplegable y los
+  enlaces a versiones, problemas y documentación.
+
+**Compatibilidad**
+- Actualización directa desde 1.7.0 con BK-LabStock Manager o con `scripts/update`: conserva datos,
+  configuración institucional, usuarios, permisos y personalizaciones. No requiere reinstalar.
+- API: se elimina `POST /api/about/check-updates/` (solo lo usaba esta ventana). `GET /api/about/` se mantiene;
+  deja de incluir `tagline`, `description`, `footer`, `ai[].by` y los enlaces `releases`, `issues` y
+  `documentation`, y cambia el texto de `subtitle` y `author.role`.
+- Los logotipos de ChatGPT y Claude no se incluyen (son marcas de terceros): se muestran los nombres. Para
+  mostrarlos, copie un SVG autorizado en `frontend/src/assets/ai/` (ver el README de esa carpeta).
+
+**Pruebas:** backend y frontend actualizadas; recorrido nuevo en navegador `e2e/run.sh about`, que comprueba el
+apilamiento real en dashboard, inventario, formularios, muestras, menús y avisos, modo oscuro, teclado, lector
+de códigos, personalización institucional, funcionamiento sin Internet y seis resoluciones.
+
 ## 1.7.0 — 14-12-2026 (organización del laboratorio y almacenamiento compartido)
 
 **Regla nueva:** la sección identifica **quién** usa o administra un elemento; la ubicación, **dónde** está.

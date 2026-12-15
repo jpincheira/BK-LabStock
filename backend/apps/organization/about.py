@@ -1,17 +1,14 @@
-"""«Acerca de» (1.7.0): identidad del software, versión instalada y comprobación manual de actualizaciones.
+"""«Acerca de»: identidad del software, versión instalada y créditos.
 
 - La versión es SIEMPRE la instalada: `settings.APP_VERSION`, la misma fuente que leen el instalador, el flujo de
   GitHub Actions y la documentación. Los datos de compilación (commit, fecha, número) vienen de `build_info.json`,
   que genera `installer/tools/build_payload.py`, o de variables de entorno; si no existen, se omiten.
 - Los créditos de autoría son constantes del software: no dependen de la personalización institucional.
-- La comprobación de actualizaciones es manual, consulta solo la API pública de GitHub y no envía ningún dato de la
-  instalación (ni versión, ni institución, ni usuarios). No descarga ni instala nada. No hay telemetría.
+- Desde 1.7.1 la aplicación web no comprueba actualizaciones: eso corresponde a BK-LabStock Manager. Este módulo no
+  hace ninguna conexión saliente. No hay telemetría.
 """
 import json
 import os
-import re
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from django.conf import settings
@@ -22,21 +19,16 @@ from apps.core.models import SystemSetting
 
 SOFTWARE = "BK-LabStock"
 REPOSITORY = "https://github.com/jpincheira/BK-LabStock"
-RELEASES_API = "https://api.github.com/repos/jpincheira/BK-LabStock/releases/latest"
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 CREDITS = {
     "software": SOFTWARE,
-    "subtitle": "Laboratory Inventory & Sample Management",
-    "tagline": "Sistema integral de gestión de laboratorios",
-    "description": ("BK-LabStock es un sistema integral diseñado para optimizar la gestión de reactivos, insumos y "
-                    "muestras biológicas, fortaleciendo la trazabilidad, la organización y la eficiencia operativa del "
-                    "laboratorio clínico."),
-    "author": {"role": "Conceptualización, diseño y dirección del proyecto", "name": "TM. Jorge Pincheira Torres",
+    "subtitle": "Gestión de inventario y muestras",
+    "author": {"role": "Conceptualización y dirección del proyecto por", "name": "TM. Jorge Pincheira Torres",
                "country": "Chile"},
-    "ai": [{"name": "ChatGPT", "by": "OpenAI"}, {"name": "Claude", "by": "Anthropic"}],
+    # Herramientas de IA empleadas en el desarrollo. Solo el nombre: sus fabricantes no patrocinan ni avalan el software.
+    "ai": [{"name": "ChatGPT"}, {"name": "Claude"}],
     "copyright": {"holder": "Jorge Pincheira Torres", "since": 2026},
-    "footer": ["Diseñado en Chile 🇨🇱", "Desarrollado por profesionales de laboratorio, para laboratorios."],
 }
 
 
@@ -85,12 +77,7 @@ def install_type(info):
 def about_payload():
     info = build_info()
     lic = license_file(info)
-    links = {
-        "repository": REPOSITORY,
-        "releases": f"{REPOSITORY}/releases",
-        "issues": f"{REPOSITORY}/issues",
-        "documentation": f"{REPOSITORY}#readme",
-    }
+    links = {"repository": REPOSITORY}
     if lic:
         links["license"] = f"{REPOSITORY}/blob/main/{lic}"
     technical = {"software": SOFTWARE, "version": settings.APP_VERSION, "backend_version": settings.APP_VERSION}
@@ -114,39 +101,3 @@ class AboutView(APIView):
 
     def get(self, request):
         return Response(about_payload())
-
-
-def parse_version(text):
-    m = re.match(r"^v?(\d+)\.(\d+)(?:\.(\d+))?$", (text or "").strip())
-    return tuple(int(x or 0) for x in m.groups()) if m else None
-
-
-def fetch_latest_release(timeout=6):
-    """Última versión estable publicada. Solo lectura de la API pública; la solicitud no incluye datos locales."""
-    req = urllib.request.Request(RELEASES_API, headers={"Accept": "application/vnd.github+json",
-                                                        "User-Agent": "BK-LabStock-update-check"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (URL fija, https)
-        data = json.loads(resp.read().decode("utf-8"))
-    return {"tag": data.get("tag_name"), "url": data.get("html_url"), "published_at": data.get("published_at"),
-            "prerelease": bool(data.get("prerelease")), "draft": bool(data.get("draft"))}
-
-
-class CheckUpdatesView(APIView):
-    """Comprobación MANUAL. Estados: `up_to_date`, `update_available` o `unavailable` (sin conexión, sin versiones
-    publicadas o respuesta no reconocida). Nunca falla con error: la aplicación sigue funcionando sin Internet."""
-
-    perm_map = {"POST": None}
-
-    def post(self, request):
-        installed = settings.APP_VERSION
-        try:
-            latest = fetch_latest_release()
-        except (urllib.error.URLError, OSError, ValueError, TimeoutError):
-            return Response({"status": "unavailable", "installed": installed})
-        latest_v, installed_v = parse_version(latest.get("tag")), parse_version(installed)
-        if latest_v is None or installed_v is None or latest["prerelease"] or latest["draft"]:
-            return Response({"status": "unavailable", "installed": installed})
-        if latest_v > installed_v:
-            return Response({"status": "update_available", "installed": installed, "latest": latest["tag"].lstrip("v"),
-                             "url": latest["url"], "published_at": latest["published_at"]})
-        return Response({"status": "up_to_date", "installed": installed, "latest": latest["tag"].lstrip("v")})

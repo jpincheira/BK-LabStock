@@ -69,12 +69,10 @@ export const OPTIONS = {
 };
 
 export const ABOUT = {
-  software: "BK-LabStock", subtitle: "Laboratory Inventory & Sample Management", tagline: "Sistema integral de gestión de laboratorios",
-  description: "BK-LabStock es un sistema integral diseñado para optimizar la gestión de reactivos, insumos y muestras biológicas.",
+  software: "BK-LabStock", subtitle: "Gestión de inventario y muestras",
   version: "9.8.7", app_name: "BK-LabStock", customized_name: false,
-  author: { role: "Conceptualización, diseño y dirección del proyecto", name: "TM. Jorge Pincheira Torres", country: "Chile" },
-  ai: [{ name: "ChatGPT", by: "OpenAI" }, { name: "Claude", by: "Anthropic" }], copyright: { holder: "Jorge Pincheira Torres", since: 2026 },
-  footer: ["Diseñado en Chile 🇨🇱", "Desarrollado por profesionales de laboratorio, para laboratorios."],
-  links: { repository: "https://github.com/jpincheira/BK-LabStock", releases: "https://github.com/jpincheira/BK-LabStock/releases", issues: "https://github.com/jpincheira/BK-LabStock/issues", documentation: "https://github.com/jpincheira/BK-LabStock#readme" },
+  author: { role: "Conceptualización y dirección del proyecto por", name: "TM. Jorge Pincheira Torres", country: "Chile" },
+  ai: [{ name: "ChatGPT" }, { name: "Claude" }], copyright: { holder: "Jorge Pincheira Torres", since: 2026 },
+  links: { repository: "https://github.com/jpincheira/BK-LabStock" },
   technical: { software: "BK-LabStock", version: "9.8.7", backend_version: "9.8.7", commit: "abc1234" },
 };

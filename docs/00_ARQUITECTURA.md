@@ -18,7 +18,7 @@ Django 5.2 LTS + Django REST Framework (Gunicorn)
    ├── apps.inventory  ubicaciones, lotes, saldos, movimientos, ingresos, consumo
    ├── apps.samples    almacenamiento de muestras: racks, posiciones, escaneo, trazabilidad (1.6.0); sus tablas de
    │                   niveles, equipos y compartimentos son la estructura física central desde la 1.7.0
-   └── apps.organization  organización del laboratorio: reglas de uso, árbol, contenido, duplicados, «Acerca de» (1.7.0)
+   └── apps.organization  organización del laboratorio: reglas de uso, árbol, contenido, duplicados, «Acerca de» (1.7.0; rediseñada en 1.7.1)
         ▼                         ▼
 PostgreSQL 16 (datos)       Redis 7 (caché, bloqueo de accesos; cola de Celery en fases siguientes)
 ```
@@ -162,6 +162,46 @@ con permiso específico y registro en auditoría. Rechazado y retirado bloquean 
   para que no puedan quedar desactualizados.
 - **Filtros en la URL y recordados por pantalla**: sobreviven a recargar, navegar y a la actualización
   automática del dashboard.
+
+### 7.1 Capas visuales y ventanas modales (1.7.1)
+
+**Una sola jerarquía de capas.** Los valores de `z-index` se definen una vez, como variables en
+`frontend/src/index.css`, y Tailwind los expone con nombre (`tailwind.config.js`). De menor a mayor:
+
+| Capa | Variable / clase | Valor | Qué contiene |
+|------|------------------|-------|--------------|
+| Base | (sin `z-index`) | auto | Contenido principal, tarjetas, tablas y **gráficos**; barra lateral (`sticky`) y barra superior |
+| Resaltes | `--z-raised` / `z-raised` | 10 | Posición de rack destacada |
+| Fijos | `--z-sticky` / `z-sticky` | 20 | Menús cortos de una fila; reservada para elementos fijos que deban quedar sobre su contenido |
+| Desplegables | `--z-dropdown` / `z-dropdown` | 30 | Menús desplegables y listas de sugerencias |
+| Ventanas de trabajo | `--z-overlay` / `z-overlay` | 40 | `Modal` (formularios) y asistente de puesta en marcha |
+| Recorrido | `--z-tour` / `z-tour` | 45 | Elemento destacado por un recorrido guiado |
+| Emergentes | `--z-popover` / `z-popover` | 50 | Notificaciones, avisos, selectores abiertos dentro de una ventana, tarjeta del recorrido |
+| Modal global | `--z-modal` / `z-modal` | 60 | `ModalLayer`: fondo oscuro y, dentro, la ventana |
+
+Las clases numéricas que ya existían (`z-10` … `z-50`) coinciden con estos valores; el código nuevo debe usar los
+nombres. No se usan valores «muy altos» para ganar una disputa de capas: si algo queda debajo de lo que debería,
+la causa es un **contexto de apilamiento**, no un número pequeño.
+
+**Por qué un portal.** Un `z-index` solo compite dentro del contexto de apilamiento de su antecesor. La barra
+lateral es `position: sticky`, lo que crea un contexto propio en la capa base; hasta la 1.7.0 «Acerca de» se
+dibujaba dentro de ella, así que su `z-50` no salía de ese contexto y cualquier elemento posicionado del
+contenido que viniera después en el documento (el contenedor `position: relative` de los gráficos, sus
+tooltips) se pintaba encima. Además heredaba el color de texto de la barra lateral. Subir el número no lo
+resolvía.
+
+**`ModalLayer`** (`frontend/src/components/ModalLayer.tsx`) dibuja la ventana con `createPortal` en
+`document.body`, de modo que compite en la raíz del documento. El portal conserva los contextos de React
+(sesión, personalización, consultas) y hereda el tema y las variables CSS, que viven en `<html>`. Mientras
+está abierta: el resto de `<body>` queda `inert` (sin clics, sin foco —tampoco el que piden por programa los
+campos de escaneo— y fuera del árbol de accesibilidad), la página no se desplaza, Tab y Shift+Tab circulan
+dentro de la ventana, las teclas que no van dirigidas a ella se descartan (una lectura de código de barras no
+llega a la pantalla de fondo) y Escape o un clic en el fondo la cierran devolviendo el foco a quien la abrió.
+La ventana crea su propio contexto (`isolation: isolate`), donde pueden vivir sus tooltips o menús.
+
+**Otras ventanas.** `Modal` (`ui.tsx`) y el asistente de puesta en marcha se dibujan dentro de `<main>`, que no
+crea contexto de apilamiento, por lo que no sufren la superposición; sí carecen de `inert` y de retención del
+foco. Pueden migrarse a `ModalLayer` sin cambiar su contenido; se dejó fuera del alcance de la 1.7.1.
 
 ## 8. Riesgos y limitaciones identificados
 

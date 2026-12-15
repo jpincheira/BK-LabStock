@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\restore.ps1 backups\<archivo 
 ```
 
 En Linux: `./scripts/update.sh --rollback` y `./scripts/restore.sh backups/<archivo>`. Envíe a soporte el
-archivo `logs\update-<fecha>.log` y, desde «Acerca de», la información técnica copiada.
+archivo `logs\update-<fecha>.log` y la versión que muestra «Acerca de».
 
 ## 30.6 Integraciones
 

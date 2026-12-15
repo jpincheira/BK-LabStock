@@ -20,7 +20,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 ## Pruebas
 
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-141 pruebas, 91 críticas.
+142 pruebas, 91 críticas.
 
 | ID | Área | Crítica | Descripción | Procedimiento | Resultado esperado |
 |---|---|---|---|---|---|
@@ -164,7 +164,8 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 | VAL-O10 | Organización del laboratorio | **Sí** | Filtros del dashboard | Automatizada (backend/tests/test_organization.py, caso 10, y frontend/src/test/flows.test.tsx) y verificación manual: Combine filtros de sección, unidad, modalidad, categoría y marca en el Dashboard y espere la actualización automática. | Los totales corresponden a los filtros; el stock compartido se cuenta una vez; los filtros se conservan. |
 | VAL-O11 | Organización del laboratorio | **Sí** | Consumos simultáneos | Automatizada (backend/tests/test_organization.py, caso 11) y verificación manual: Desde dos sesiones consuma a la vez las últimas unidades de un producto compartido. | El saldo nunca queda negativo ni inconsistente; los consumos sobrantes se rechazan con un mensaje claro. |
 | VAL-O12 | Organización del laboratorio | **Sí** | Traslado físico de existencias | Automatizada (backend/tests/test_organization.py y e2e/organization.mjs) y verificación manual: Traslade parte de un lote a otra ubicación con motivo. | Cambia la ubicación, no el stock total ni las secciones autorizadas; queda en Movimientos, en el informe de traslados y en Auditoría. |
-| VAL-O13 | Acerca de | No | Acerca de | Automatizada (backend/tests/test_about.py, frontend/src/test/about.test.tsx y e2e/organization.mjs) y verificación manual: Abra «Acerca de» con cualquier usuario, despliegue la información técnica, cópiela y pulse «Buscar actualizaciones» con y sin Internet. | Muestra la versión instalada y la autoría; la información técnica no contiene datos sensibles; sin conexión informa que no fue posible comprobar y la aplicación sigue funcionando; no se envía ningún dato. |
+| VAL-O13 | Acerca de | No | Acerca de | Automatizada (backend/tests/test_about.py, frontend/src/test/about.test.tsx y e2e/about.mjs) y verificación manual: Abra «Acerca de» con cualquier usuario, con el menú expandido y contraído, en modo claro y oscuro, y sin Internet. | Ventana compacta con logotipo, nombre, versión instalada, autoría, desarrollo asistido por IA, repositorio y pie; sin botón de actualizaciones ni información técnica; la versión coincide con la instalada. |
+| VAL-O14 | Acerca de | No | Ventana modal sobre la pantalla de origen | Automatizada (frontend/src/test/about.test.tsx y e2e/about.mjs) y verificación manual: Abra «Acerca de» desde el dashboard (con el gráfico «Ingresos y egresos por mes» detrás), desde Inventario, desde Consumos con un texto escrito y desde Almacenar muestras; lea un código de barras con la ventana abierta; ciérrela con X, Escape y un clic fuera. | Ningún gráfico, botón, campo, menú ni aviso queda sobre la ventana; el fondo se oscurece y no responde; la lectura no registra nada; el foco no sale de la ventana y al cerrar vuelve al acceso; se conservan filtros y datos escritos. |
 <!-- PRUEBAS:FIN -->
 
 ## Criterio de aceptación

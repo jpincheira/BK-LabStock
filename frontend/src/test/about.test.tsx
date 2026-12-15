@@ -1,9 +1,10 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AboutEntry, FRONTEND_VERSION, technicalRows, technicalText } from "../components/About";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AboutEntry, aiIcon, FRONTEND_VERSION } from "../components/About";
 import { ABOUT, authValue, mockApi, renderApp } from "./helpers";
 
 const apiMock = vi.hoisted(() => ({ current: null as any }));
@@ -12,118 +13,193 @@ vi.mock("../api", async (orig) => ({ ...(await orig<any>()), api: (...a: any[]) 
 vi.mock("../auth", () => ({ useAuth: () => auth.current }));
 
 let api: ReturnType<typeof mockApi>;
-const open = async (about: any = ABOUT, update: any = { status: "up_to_date", installed: "9.8.7", latest: "9.8.7" }) => {
-  api = mockApi({ "/about/": about, "POST /about/check-updates/": typeof update === "function" ? update : () => update });
+let onScan: ReturnType<typeof vi.fn>;
+
+/** Pantalla de origen de ejemplo: barra lateral `sticky` con el acceso y un formulario con campo de escaneo. */
+function Screen({ sidebarOpen = true }: { sidebarOpen?: boolean }) {
+  const [code, setCode] = useState("");
+  return (
+    <div>
+      <aside className="sticky top-0"><AboutEntry open={sidebarOpen} navy={false} /></aside>
+      <main>
+        <input aria-label="Código" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") onScan(code); }} />
+        <select aria-label="Sección" defaultValue="b"><option value="a">A</option><option value="b">B</option></select>
+        <button type="button">Registrar</button>
+      </main>
+    </div>
+  );
+}
+
+const open = async (about: any = ABOUT, ui = <Screen />) => {
+  api = mockApi({ "/about/": about });
   apiMock.current = api.fn;
   const user = userEvent.setup();
-  renderApp(<AboutEntry open navy={false} />);
+  const view = renderApp(ui);
   await user.click(await screen.findByRole("button", { name: "Acerca de" }));
-  await screen.findByRole("dialog");
-  return user;
+  const dialog = await screen.findByRole("dialog", { name: "Acerca de" });
+  await within(dialog).findByTestId("about-version");
+  return { user, dialog, panel: within(dialog).getByTestId("about-panel"), view };
 };
 
 describe("«Acerca de»", () => {
-  beforeEach(() => { auth.current = authValue(["inventory.view"]); }); // usuario sin permisos administrativos
+  beforeEach(() => { auth.current = authValue(["inventory.view"]); onScan = vi.fn(); }); // usuario sin permisos administrativos
+  afterEach(() => { vi.useRealTimers(); });
 
   it("la barra lateral muestra la versión instalada que informa el servidor y abre la ventana", async () => {
-    const user = await open();
-    expect(screen.getByTestId("about-version")).toHaveTextContent("Versión 9.8.7");
+    const { user } = await open();
+    expect(screen.getByTestId("about-version")).toHaveTextContent(/^Versión 9\.8\.7$/);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     const discreet = screen.getByTestId("sidebar-version");
     expect(discreet).toHaveTextContent("BK-LabStock · v9.8.7");
     await user.click(discreet);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Acerca de" })).toBeInTheDocument();
   });
 
-  it("muestra identidad, descripción, autoría, colaboración de IA y pie", async () => {
-    await open();
-    expect(screen.getByRole("heading", { name: "BK-LabStock" })).toBeInTheDocument();
-    for (const text of ["Laboratory Inventory & Sample Management", "Sistema integral de gestión de laboratorios", "Conceptualización, diseño y dirección del proyecto",
-      "TM. Jorge Pincheira Torres", "Chile", "Desarrollo asistido por inteligencia artificial", "Diseñado en Chile 🇨🇱", "Desarrollado por profesionales de laboratorio, para laboratorios."])
-      expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.getByText("ChatGPT").parentElement).toHaveTextContent("ChatGPT — OpenAI");
-    expect(screen.getByText("Claude").parentElement).toHaveTextContent("Claude — Anthropic");
-    expect(screen.getByText(/© 2026.*Jorge Pincheira Torres/)).toBeInTheDocument();
+  it("muestra exclusivamente identificación, versión, autoría, IA, repositorio y pie", async () => {
+    const { panel } = await open();
+    for (const text of ["Acerca de", "BK-LabStock", "Gestión de inventario y muestras", "Versión 9.8.7", "Conceptualización y dirección del proyecto por",
+      "TM. Jorge Pincheira Torres", "Desarrollo asistido por IA", "ChatGPT", "Claude", "Repositorio en GitHub", "github.com/jpincheira/BK-LabStock", "Chile"])
+      expect(within(panel).getByText(text)).toBeInTheDocument();
+    expect(within(panel).getByText(`© ${new Date().getFullYear() > 2026 ? `2026–${new Date().getFullYear()}` : "2026"} Jorge Pincheira Torres`)).toBeInTheDocument();
+    expect(within(panel).getByRole("img", { name: "Bandera de Chile" })).toBeInTheDocument();
+    // El número de versión no se repite y no quedan elementos del diseño anterior.
+    expect(panel.textContent!.match(/9\.8\.7/g)).toHaveLength(1);
+    expect(panel.textContent).not.toMatch(/Buscar actualizaciones|Información técnica|Copiar|Versiones publicadas|Reportar un problema|Documentación|Sistema integral|OpenAI|Anthropic|abc1234/);
+    expect(within(panel).getAllByRole("button")).toHaveLength(1); // solo el cierre
+    expect(within(panel).getAllByRole("link")).toHaveLength(1); // solo el repositorio
+    expect(panel.querySelector("[class*='gradient']")).toBeNull();
+    expect(panel.className).toContain("max-w-[460px]");
   });
 
-  it("los enlaces son correctos y se abren en una pestaña nueva de forma segura; sin archivo de licencia no hay enlace", async () => {
+  it("no consulta actualizaciones: la única llamada es GET /about/", async () => {
     await open();
-    const repo = screen.getByRole("link", { name: /Repositorio oficial/ });
+    expect(api.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /about/"]);
+  });
+
+  it("el repositorio es una sola fila-enlace que se abre en una pestaña nueva de forma segura", async () => {
+    const { panel } = await open();
+    const repo = within(panel).getByRole("link", { name: /Repositorio en GitHub/ });
     expect(repo).toHaveAttribute("href", "https://github.com/jpincheira/BK-LabStock");
-    for (const [name, href] of [[/Versiones publicadas/, ABOUT.links.releases], [/Reportar un problema/, ABOUT.links.issues], [/Documentación/, ABOUT.links.documentation]] as const)
-      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
-    for (const link of screen.getAllByRole("link")) {
-      expect(link).toHaveAttribute("target", "_blank");
-      expect(link.getAttribute("rel")).toContain("noopener");
-    }
-    expect(screen.queryByRole("link", { name: /Licencia/ })).not.toBeInTheDocument();
+    expect(repo).toHaveAttribute("target", "_blank");
+    expect(repo.getAttribute("rel")).toContain("noopener");
+    expect(repo.getAttribute("rel")).toContain("noreferrer");
   });
 
-  it("muestra el enlace de licencia solo si el servidor informa un archivo real", async () => {
-    await open({ ...ABOUT, links: { ...ABOUT.links, license: "https://github.com/jpincheira/BK-LabStock/blob/main/LICENSE" } });
-    expect(screen.getByRole("link", { name: /Licencia/ })).toHaveAttribute("href", expect.stringContaining("/blob/main/LICENSE"));
+  it("no depende de recursos externos: el logotipo y los iconos son locales", async () => {
+    const { panel } = await open();
+    for (const img of panel.querySelectorAll("img")) expect(img.getAttribute("src")).toMatch(/^(\/|data:)/);
+    expect(panel.innerHTML).not.toMatch(/(src|href)="https?:\/\/(?!github\.com\/jpincheira\/BK-LabStock")/);
   });
 
-  it("conserva los créditos aunque la institución personalice el nombre", async () => {
-    await open({ ...ABOUT, app_name: "Inventario Hospital Regional", customized_name: true });
-    expect(screen.getByRole("heading", { name: "BK-LabStock" })).toBeInTheDocument();
-    expect(screen.getByText("TM. Jorge Pincheira Torres")).toBeInTheDocument();
-    expect(screen.getByText(/Instalado como «Inventario Hospital Regional»/)).toBeInTheDocument();
+  it("los iconos de IA solo aparecen si existe un SVG local autorizado; si no, se muestran los nombres", () => {
+    expect(aiIcon("ChatGPT", {})).toBeUndefined();
+    expect(aiIcon("ChatGPT", { chatgpt: "<svg/>" })).toBe("<svg/>");
+    expect(aiIcon("Claude", { chatgpt: "<svg/>" })).toBeUndefined();
   });
 
-  it("la información técnica es desplegable, omite lo desconocido y se copia al portapapeles", async () => {
-    const user = await open();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const toggle = screen.getByRole("button", { name: "Información técnica" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Commit")).not.toBeInTheDocument();
-    await user.click(toggle);
-    expect(screen.getByText("Commit").nextSibling).toHaveTextContent("abc1234");
-    expect(screen.getByText("Versión frontend").nextSibling).toHaveTextContent(FRONTEND_VERSION!);
-    expect(screen.queryByText("Fecha de compilación")).not.toBeInTheDocument(); // dato no disponible: se omite
-    await user.click(screen.getByRole("button", { name: "Copiar información técnica" }));
-    expect(await screen.findByText("Copiada al portapapeles.")).toBeInTheDocument();
-    const copied = writeText.mock.calls[0][0] as string;
-    expect(copied).toContain("Versión: 9.8.7"); expect(copied).toContain("Commit: abc1234");
-    expect(copied).not.toMatch(/password|token|secret|contraseña|localhost|\d+\.\d+\.\d+\.\d+/i);
+  it("conserva la identificación de BK-LabStock y los créditos con un nombre institucional propio", async () => {
+    auth.current = authValue(["inventory.view"], { info: { ...authValue().info, app_name: "Inventario Hospital Regional" } }); // el logotipo institucional se comprueba en e2e/about.mjs
+    const { panel } = await open({ ...ABOUT, app_name: "Inventario Hospital Regional", customized_name: true });
+    expect(within(panel).getByText("BK-LabStock")).toBeInTheDocument();
+    expect(within(panel).getByText("TM. Jorge Pincheira Torres")).toBeInTheDocument();
+    expect(within(panel).getByText("ChatGPT")).toBeInTheDocument();
+    expect(within(panel).getByText("Versión 9.8.7")).toBeInTheDocument();
   });
 
-  it("solo incluye en la información técnica las claves de versión y compilación", () => {
-    const rows = technicalRows({ ...ABOUT, technical: { ...ABOUT.technical, database_url: "postgres://u:p@10.0.0.5/db", secret_key: "x" } } as any, "9.8.7");
-    expect(rows.map(([k]) => k)).toEqual(["Software", "Versión", "Versión backend", "Versión frontend", "Commit"]);
-    expect(technicalText(rows)).not.toContain("postgres");
+  it("se dibuja en un portal de <body>, fuera de la barra lateral y de su contexto de apilamiento", async () => {
+    const { dialog, panel, view } = await open();
+    expect(dialog.parentElement).toBe(document.body);
+    expect(view.container.contains(dialog)).toBe(false);
+    expect(document.querySelector("aside")!.contains(dialog)).toBe(false);
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveAttribute("aria-labelledby", "about-title");
+    expect(dialog).toHaveClass("modal-layer");
+    expect(panel).toHaveClass("modal-panel");
   });
 
-  it.each([
-    [{ status: "up_to_date", installed: "9.8.7", latest: "9.8.7" }, "Está utilizando la última versión."],
-    [{ status: "update_available", installed: "9.8.7", latest: "10.0.0", url: "https://github.com/jpincheira/BK-LabStock/releases/tag/v10.0.0" }, "Hay una nueva versión disponible: 10.0.0."],
-    [{ status: "unavailable", installed: "9.8.7" }, "No fue posible comprobar actualizaciones."],
-  ])("«Buscar actualizaciones» es manual y muestra el estado %#", async (update, text) => {
-    const user = await open(ABOUT, update);
-    expect(api.calls.some((c) => c.path === "/about/check-updates/")).toBe(false); // nada se consulta al abrir
-    await user.click(screen.getByRole("button", { name: "Buscar actualizaciones" }));
-    expect(await screen.findByText(text, { exact: false })).toBeInTheDocument();
-    const call = api.calls.find((c) => c.path === "/about/check-updates/")!;
-    expect(call.method).toBe("POST"); expect(call.body).toBeUndefined(); // no se envía ningún dato
-    if (update.status === "update_available") expect(screen.getByRole("link", { name: /Ver la versión/ })).toHaveAttribute("href", update.url);
-  });
-
-  it("sin conexión informa que no fue posible comprobar y la ventana sigue funcionando", async () => {
-    const user = await open(ABOUT, () => { throw new Error("Failed to fetch"); });
-    await user.click(screen.getByRole("button", { name: "Buscar actualizaciones" }));
-    expect(await screen.findByText("No fue posible comprobar actualizaciones.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Buscar actualizaciones" })).toBeEnabled();
-  });
-
-  it("se cierra con el botón y admite navegación por teclado", async () => {
-    const user = await open();
-    expect(screen.getByRole("button", { name: "Cerrar" })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("link", { name: /Repositorio oficial/ })).toHaveFocus();
+  it("deja inerte la pantalla de fondo, bloquea el desplazamiento y lo restaura todo al cerrar", async () => {
+    const { user, view } = await open();
+    expect(view.container.inert).toBe(true);
+    expect(document.body.style.overflow).toBe("hidden");
     await user.click(screen.getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(view.container.inert).toBe(false);
+    expect(document.body.style.overflow).toBe("");
+    expect(screen.getByRole("button", { name: "Acerca de" })).toHaveFocus(); // el foco vuelve a quien abrió la ventana
+  });
+
+  it("se cierra con Escape y con un clic en el fondo, no con un clic dentro de la ventana", async () => {
+    const { user, dialog, panel } = await open();
+    fireEvent.mouseDown(panel);
+    fireEvent.mouseDown(within(panel).getByText("TM. Jorge Pincheira Torres"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.mouseDown(dialog);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Acerca de" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("mantiene el foco dentro de la ventana con Tab y Shift+Tab", async () => {
+    const { user, panel } = await open();
+    const close = within(panel).getByRole("button", { name: "Cerrar" });
+    const repo = within(panel).getByRole("link", { name: /Repositorio en GitHub/ });
+    expect(panel).toHaveFocus();
+    await user.tab(); expect(close).toHaveFocus();
+    await user.tab(); expect(repo).toHaveFocus();
+    await user.tab(); expect(close).toHaveFocus(); // da la vuelta: no sale hacia la pantalla de fondo
+    await user.tab({ shift: true }); expect(repo).toHaveFocus();
+    await user.tab({ shift: true }); expect(close).toHaveFocus();
+  });
+
+  it("una lectura de código de barras con la ventana abierta no llega a la pantalla de fondo ni cierra la ventana", async () => {
+    const globalShortcut = vi.fn();
+    window.addEventListener("keydown", globalShortcut);
+    const { user, panel } = await open();
+    await user.keyboard("7801234567890{Enter}");
+    expect(onScan).not.toHaveBeenCalled();
+    expect(globalShortcut).not.toHaveBeenCalled(); // tampoco llega a atajos globales
+    expect(screen.getByLabelText("Código")).toHaveValue("");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(panel).toHaveFocus();
+    // Si algo devuelve el foco al campo de escaneo (como hacen las pantallas de lectura), la ventana lo recupera.
+    screen.getByLabelText("Código").focus();
+    expect(panel.contains(document.activeElement)).toBe(true);
+    window.removeEventListener("keydown", globalShortcut);
+  });
+
+  it("conserva los datos del formulario de fondo al abrir y cerrar", async () => {
+    api = mockApi({ "/about/": ABOUT });
+    apiMock.current = api.fn;
+    const user = userEvent.setup();
+    renderApp(<Screen />);
+    await user.type(screen.getByLabelText("Código"), "BORRADOR-1");
+    await user.selectOptions(screen.getByLabelText("Sección"), "a");
+    await user.click(await screen.findByRole("button", { name: "Acerca de" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Código")).toHaveValue("BORRADOR-1");
+    expect(screen.getByLabelText("Sección")).toHaveValue("a");
+    expect(onScan).not.toHaveBeenCalled();
+  });
+
+  it("con el menú lateral contraído el acceso sigue disponible, sin la versión", async () => {
+    await open(ABOUT, <Screen sidebarOpen={false} />);
+    expect(screen.queryByTestId("sidebar-version")).not.toBeInTheDocument();
+    expect(screen.getByTestId("about-version")).toHaveTextContent("Versión 9.8.7");
+  });
+
+  it("si el servidor no responde, la ventana se abre igual e informa el problema", async () => {
+    api = mockApi({ "/about/": () => { throw new Error("Failed to fetch"); } });
+    apiMock.current = api.fn;
+    const user = userEvent.setup();
+    renderApp(<Screen />);
+    await user.click(await screen.findByRole("button", { name: "Acerca de" }));
+    expect(await screen.findByText("No fue posible cargar la información de la versión.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
   });
 });
 

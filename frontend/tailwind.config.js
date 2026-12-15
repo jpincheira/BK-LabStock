@@ -11,6 +11,8 @@ export default {
         accent: "rgb(var(--accent) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
       },
+      // Jerarquía de capas: una sola definición, en src/index.css (--z-*). Ver docs/00_ARQUITECTURA.md § 7.1.
+      zIndex: Object.fromEntries(["raised", "sticky", "dropdown", "overlay", "tour", "popover", "modal"].map((k) => [k, `var(--z-${k})`])),
       fontFamily: { sans: ["Roboto", "Inter", "system-ui", "Segoe UI", "sans-serif"] },
     },
   },

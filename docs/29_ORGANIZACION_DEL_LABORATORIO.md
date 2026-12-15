@@ -229,18 +229,28 @@ indica qué contiene y pide trasladarlo antes. Nada se elimina físicamente.
 
 ## 29.15 «Acerca de»
 
-Al pie del menú lateral, **Acerca de** (disponible para cualquier usuario) muestra el nombre del software, la
-versión instalada, la autoría, el repositorio oficial y sus enlaces. Debajo se ve siempre
-`BK-LabStock · vX.Y.Z`.
+Al pie del menú lateral, **Acerca de** (disponible para cualquier usuario) abre una ventana compacta y solo
+informativa. Debajo del acceso se ve siempre `BK-LabStock · vX.Y.Z`, que también la abre.
 
-- **Información técnica** (desplegable): software, versión, versiones de backend y frontend y, cuando se
-  conocen, compilación, fecha, commit y tipo de instalación. «Copiar información técnica» facilita el
-  soporte. No incluye contraseñas, direcciones ni datos del laboratorio.
-- **Buscar actualizaciones** es **manual**: consulta la lista pública de versiones del repositorio y responde
-  «Está utilizando la última versión», «Hay una nueva versión disponible» (con enlace) o «No fue posible
-  comprobar actualizaciones» (por ejemplo, sin Internet). **No envía ningún dato**, no descarga ni instala
-  nada, y la aplicación funciona igual sin conexión. No hay telemetría.
-- El enlace **Licencia** aparece solo si el repositorio incluye un archivo de licencia.
+Desde la **1.7.1** la ventana muestra únicamente:
+
+- el logotipo, el nombre **BK-LabStock**, «Gestión de inventario y muestras» y la **versión instalada**;
+- la autoría: «Conceptualización y dirección del proyecto por **TM. Jorge Pincheira Torres**»;
+- «Desarrollo asistido por IA»: **ChatGPT** y **Claude** (herramientas empleadas; sus fabricantes no patrocinan
+  ni avalan el software);
+- una fila con el **repositorio en GitHub**, que se abre en una pestaña nueva;
+- el pie con el copyright y el país de origen.
+
+La identificación de BK-LabStock y los créditos se conservan aunque la institución personalice el nombre o el
+logotipo. Todo el contenido es local: la ventana funciona sin Internet.
+
+La ventana se cierra con la **X**, con **Escape** o con un clic fuera de ella. Mientras está abierta, la
+pantalla de origen queda oscurecida y bloqueada: no acepta clics, foco ni lecturas de códigos de barras, y al
+cerrar conserva los filtros y los datos que tenía.
+
+**Ya no incluye** «Buscar actualizaciones», la información técnica desplegable ni los enlaces a versiones,
+problemas y documentación. Las actualizaciones se consultan e instalan desde **BK-LabStock Manager**
+(capítulos 15 y 26). No hay telemetría.
 
 La versión se define en un solo lugar (`APP_VERSION` en `backend/config/settings.py`). El instalador, la
 documentación y el frontend la leen de ahí o se verifican contra ella en las pruebas.
@@ -286,8 +296,7 @@ Todas requieren sesión. Permiso de lectura: `organization.view`, salvo indicaci
 | `POST /api/organization/labels/` | | PDF de etiquetas (`units`, `compartments`) |
 | `GET/POST /api/consumer-sections/` | `consumption.create` | Secciones consumidoras posibles, predeterminada y activa |
 | `GET/POST /api/relocations/` | `movements.view` / `inventory.relocate` | Traslados físicos (`lot`, `from_location`, `to_location`, `quantity`, `reason`, `notes`, `idempotency_key`) |
-| `GET /api/about/` | sesión | Identidad, versión, enlaces e información técnica |
-| `POST /api/about/check-updates/` | sesión | Comprobación manual: `up_to_date`, `update_available` o `unavailable` |
+| `GET /api/about/` | sesión | Identidad, versión instalada, créditos, repositorio y datos de compilación (`technical`). Desde la 1.7.1 ya no existe `POST /api/about/check-updates/`: las actualizaciones se gestionan con BK-LabStock Manager |
 
 **Compatibilidad con 1.6.0.** Las rutas anteriores siguen funcionando:
 
