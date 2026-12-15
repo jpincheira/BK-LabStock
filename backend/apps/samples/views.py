@@ -1,5 +1,6 @@
 """API del módulo «Almacenamiento de muestras» (/api/samples/…). Permisos validados en el backend en cada acción."""
 import datetime
+import json
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Count, Q
@@ -17,7 +18,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.models import Section, SystemSetting
 from apps.core.views import NoDeleteModelViewSet, crud_perms
 
-from . import config, exports, labels, services
+from . import config, csv_batch, exports, labels, services
 from .geometry import FILL_CHOICES, NAMING_CHOICES, preview
 from .models import (ContainerType, Rack, RackMovement, RackPosition, RackTemplate, RetentionPolicy, Sample,
                      SampleDisposal, SampleEvent, SampleType, SampleWithdrawal, StorageCompartment, StorageEquipment,
@@ -44,6 +45,20 @@ def _int(v):
         return int(v)
     except (TypeError, ValueError):
         return None
+
+
+def _json(v, kind):
+    """Campo JSON de un formulario multipart (o ya decodificado si la petición es JSON)."""
+    if v in (None, ""):
+        return None
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            raise BusinessError("Parámetros de la importación no válidos.")
+    if not isinstance(v, kind):
+        raise BusinessError("Parámetros de la importación no válidos.")
+    return v
 
 
 def _date(v):
@@ -507,7 +522,7 @@ def rack_grid(rack, user):
 class StorageSessionViewSet(ModuleEnabled, viewsets.GenericViewSet):
     perm_map = {"create": "samples.store", "retrieve": "samples.store", "list": "samples.store", "scan": "samples.store",
                 "heartbeat": "samples.store", "target": "samples.store", "mode": "samples.store", "finish": "samples.store",
-                "summary": "samples.store"}
+                "summary": "samples.store", "csv_preview": "samples.store", "csv_commit": "samples.store"}
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
@@ -573,6 +588,32 @@ class StorageSessionViewSet(ModuleEnabled, viewsets.GenericViewSet):
     def summary(self, request, pk=None):
         return Response(services.session_summary(self._mine(pk)))
 
+    # ---- 1.8.0: almacenamiento masivo desde el CSV de un equipo de extracción (escaneo masivo virtual)
+
+    def _csv(self, request, pk, commit):
+        session = self._mine(pk)
+        upload = request.FILES.get("file")
+        if upload is None:
+            raise BusinessError("Adjunte el archivo CSV exportado por el equipo de extracción.")
+        result = csv_batch.run(session=session, user=request.user, upload=upload, commit=commit, request=request,
+                               mapping=_json(request.data.get("mapping"), dict), excluded=_json(request.data.get("excluded"), list),
+                               limit=request.data.get("limit") or None, preview_id=str(request.data.get("preview_id") or ""),
+                               idempotency_key=str(request.data.get("idempotency_key") or ""))
+        if commit:
+            result["session"] = session_detail(self._mine(pk))
+        return result
+
+    @action(detail=True, methods=["post"], url_path="csv-preview")
+    def csv_preview(self, request, pk=None):
+        """Lee el CSV, ordena las muestras por columnas del extractor y propone sus posiciones. No guarda nada."""
+        return Response(self._csv(request, pk, commit=False))
+
+    @action(detail=True, methods=["post"], url_path="csv-commit")
+    def csv_commit(self, request, pk=None):
+        """Almacena el lote completo aceptado en la vista previa (todo o nada, idempotente)."""
+        result = self._csv(request, pk, commit=True)
+        return Response(result, status=200 if result.get("replayed") else 201)
+
 
 def session_row(s):
     return {"id": s.id, "uid": str(s.uid), "status": s.status, "rack": s.rack_id, "rack_name": s.rack.display_name,
@@ -583,7 +624,8 @@ def session_row(s):
 
 def session_detail(s):
     scans = [{"seq": e.seq, "client_id": e.client_id, "code": e.code, "result": e.result, "reason": e.reason, "message": e.message,
-              "position": e.position_label, "created_at": e.created_at, "sample": e.sample_id}
+              "position": e.position_label, "created_at": e.created_at, "sample": e.sample_id,
+              "source": "csv" if e.batch_id else "scan", "source_position": e.source_position}
              for e in s.scans.order_by("-seq")[:30]]
     return {**session_row(s), "fill_mode": s.fill_mode, "fill_mode_label": s.get_fill_mode_display(), "defaults": s.defaults,
             "next_target": s.next_target.label if s.next_target_id else None, "next_target_id": s.next_target_id,

@@ -515,8 +515,39 @@ class StorageSession(models.Model):
         constraints = [models.UniqueConstraint(fields=["rack"], condition=Q(status="active"), name="samples_one_active_session_per_rack")]
 
 
+class StorageImportBatch(ImmutableModel):
+    """Lote de importación desde el CSV de un equipo de extracción (1.8.0): un «escaneo masivo virtual» dentro de una
+    sesión. Solo guarda lo necesario para la trazabilidad física; el archivo y las notas del extractor no se conservan.
+    `idempotency_key` impide que un doble clic o un reintento almacene el mismo lote dos veces."""
+
+    uid = models.UUIDField("identificador del lote", default=uuid.uuid4, unique=True, editable=False)
+    session = models.ForeignKey(StorageSession, on_delete=models.PROTECT, related_name="batches")
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    idempotency_key = models.CharField(max_length=64)
+    file_name = models.CharField("archivo de procedencia", max_length=255)
+    file_sha256 = models.CharField(max_length=64)
+    code_column = models.CharField(max_length=120, blank=True)
+    position_column = models.CharField(max_length=120, blank=True)
+    total_rows = models.PositiveIntegerField("registros leídos", default=0)
+    stored_count = models.PositiveIntegerField("muestras almacenadas", default=0)
+    no_sample_count = models.PositiveIntegerField("registros sin muestra", default=0)
+    excluded_count = models.PositiveIntegerField("registros excluidos por el usuario", default=0)
+    deferred_count = models.PositiveIntegerField("muestras dejadas para otro lote", default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["session", "idempotency_key"], name="samples_batch_idempotency_unique")]
+
+    def __str__(self):
+        return f"{self.file_name} ({self.stored_count})"
+
+
 class StorageScanEvent(ImmutableModel):
-    """Cada lectura de una sesión, aceptada o rechazada. `client_id` hace idempotentes los reintentos."""
+    """Cada lectura de una sesión, aceptada o rechazada. `client_id` hace idempotentes los reintentos.
+
+    Las lecturas de una importación CSV (1.8.0) llevan su lote y la posición que la muestra tenía en el extractor;
+    en las lecturas de escaneo individual ambos quedan vacíos."""
 
     class Result(models.TextChoices):
         STORED = "stored", "Almacenada"
@@ -535,6 +566,8 @@ class StorageScanEvent(ImmutableModel):
     sample = models.ForeignKey(Sample, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     position = models.ForeignKey(RackPosition, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     position_label = models.CharField(max_length=20, blank=True)
+    batch = models.ForeignKey(StorageImportBatch, null=True, blank=True, on_delete=models.PROTECT, related_name="scans")
+    source_position = models.CharField("posición en el extractor", max_length=20, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

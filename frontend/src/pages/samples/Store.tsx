@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDot, Hand, Loader2, MapPin, Plus, ScanBarcode, Search, Square, Volume2, VolumeX, Wifi, WifiOff, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDot, FileSpreadsheet, Hand, Loader2, MapPin, Plus, ScanBarcode, Search, Square, Volume2, VolumeX, Wifi, WifiOff, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, fmtDateTime } from "../../api";
 import { useAuth } from "../../auth";
 import { Button, DataTable, ErrorNote, Field, PageHeader, useToast } from "../../ui";
+import CsvImport from "./CsvImport";
 import { beep, CreateRackForm, EquipmentCompartmentSelect, GridPos, LocationBlock, RackGrid, RackStatus, useInvalidateSamples, useRackGrid, useSamplesOptions } from "./common";
 
 type Pending = { code: string; client_id: string; aliquot_of?: number | null };
 type Feedback = { kind: "ok" | "warning" | "error"; title: string; text?: string; result?: any };
 
-/** Almacenar muestras: seleccionar rack → verificar ubicación → escanear consecutivamente → finalizar. */
+/** Almacenar muestras: seleccionar rack → verificar ubicación → escanear consecutivamente o importar el CSV del extractor → finalizar. */
 export default function StoreSamples() {
   const [sp, setSp] = useSearchParams();
   const sessionId = sp.get("session");
@@ -215,9 +216,12 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
   const [selected, setSelected] = useState<GridPos | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null); // rack completo / recorrido agotado
   const busy = useRef(false);
+  // 1.8.0: dos modalidades dentro de la misma sesión. Cambiar de una a otra no pierde lecturas pendientes ni el cursor.
+  const [tab, setTab] = useState<"scan" | "csv">("scan");
+  const [importing, setImporting] = useState(false); // lote CSV confirmándose: no se finaliza ni se cambia de modalidad
 
   const refocus = useCallback(() => setTimeout(() => inputRef.current?.focus(), 20), []);
-  useEffect(() => { refocus(); }, [refocus, s?.id]);
+  useEffect(() => { refocus(); }, [refocus, s?.id, tab]);
   useEffect(() => {
     const t = setInterval(() => { const a = document.activeElement; if (!a || a === document.body) inputRef.current?.focus(); }, 800);
     return () => clearInterval(t);
@@ -305,7 +309,16 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
     catch (e) { toast("error", (e as Error).message); }
     refocus();
   };
+  // Lote CSV confirmado por el servidor: contadores, lecturas recientes y cuadrícula se actualizan con su respuesta.
+  const onImported = (fresh: any) => {
+    qc.setQueryData(["samples-session", sessionId], fresh);
+    setRecent(fresh.scans ?? []);
+    setBlocked(fresh.rack_summary?.next_position ? null : fresh.rack_summary?.next_reason ?? null);
+    setFeedback(null); setSelected(null);
+    inv();
+  };
   const finish = async () => {
+    if (importing) return;
     if (queueRef.current.length) { toast("error", "Hay lecturas pendientes de confirmar. Espere a que se registren antes de finalizar."); return; }
     try { await api(`/samples/sessions/${sessionId}/finish/`, { method: "POST" }); inv(); onFinished(sessionId); }
     catch (e) { toast("error", (e as Error).message); }
@@ -327,10 +340,20 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
         <div className="flex items-center gap-2">
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${online ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"}`}>{online ? <Wifi size={12} /> : <WifiOff size={12} />}{online ? "Conectado" : "Sin conexión"}</span>
           <Button variant="ghost" onClick={() => { const v = !sound; setSound(v); localStorage.setItem(`labstock:samples-sound:${me?.id}`, v ? "on" : "off"); refocus(); }} aria-label="Sonido">{sound ? <Volume2 size={16} /> : <VolumeX size={16} />}</Button>
-          <Button variant="danger" onClick={finish}><Square size={14} /> Finalizar almacenamiento</Button>
+          <Button variant="danger" onClick={finish} disabled={importing}><Square size={14} /> Finalizar almacenamiento</Button>
         </div>
       </div>
+      <div className="mb-3 inline-flex rounded-md border border-slate-300 dark:border-slate-700" role="tablist" aria-label="Modalidad de almacenamiento">
+        {([["scan", "Escanear muestras", ScanBarcode], ["csv", "Importar desde CSV", FileSpreadsheet]] as const).map(([k, label, Icon]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={importing} data-testid={`mode-${k}`} onClick={() => { setTab(k); setPick(false); }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50 ${tab === k ? "bg-primary text-white" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}><Icon size={15} />{label}</button>
+        ))}
+      </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        {tab === "csv" ? (
+          <CsvImport sessionId={sessionId} grid={grid.data} pending={queue.length} onBusy={setImporting} onStored={onImported}
+            onScan={() => setTab("scan")} onFinish={finish} />
+        ) : (
         <div className="space-y-3">
           <div className="card p-3">
             <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex items-center gap-2">
@@ -395,6 +418,7 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
             {selected && !pick && <div className="mt-2 rounded bg-slate-50 p-2 text-sm dark:bg-slate-800/50"><b className="font-mono">{selected.label}</b> · {selected.sample ? `${selected.sample.barcode} · ${selected.sample.sample_type || "sin tipo"} · ${fmtDateTime(selected.sample.stored_at)}` : selected.state === "available" ? "Disponible" : selected.state === "reserved" ? "Reservada" : "Bloqueada"} <button className="ml-2 text-xs underline" onClick={() => setSelected(null)}>cerrar</button></div>}
           </div>
         </div>
+        )}
         <div className="space-y-3">
           <div className="card grid grid-cols-2 gap-2 p-3 text-center">
             <Stat label="Registradas en esta sesión" value={s.stored_count} big />
@@ -411,6 +435,7 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
                 <li key={r.client_id ?? r.seq} className="flex items-center gap-2">
                   {r.result === "stored" ? <CheckCircle2 size={14} className="shrink-0 text-green-600" /> : r.result === "repeated" ? <AlertTriangle size={14} className="shrink-0 text-amber-600" /> : <XCircle size={14} className="shrink-0 text-red-600" />}
                   <span className="font-mono">{r.code}</span>
+                  {r.source === "csv" && <span className="rounded bg-violet-100 px-1 text-[10px] font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-300" title={`Importación CSV · posición ${r.source_position} en el extractor`}>CSV</span>}
                   <span className="ml-auto text-xs">{r.result === "stored" ? <b className="text-primary">{r.position}</b> : <span className="text-red-700 dark:text-red-400" title={r.message}>{r.message?.slice(0, 40)}</span>}</span>
                 </li>
               ))}
@@ -436,7 +461,7 @@ function Summary({ sessionId, onAgain }: { sessionId: number; onAgain: (rack?: n
   const rs = s.rack_summary;
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Resumen del almacenamiento" subtitle={s.status === "active" ? "La sesión sigue abierta." : "Sesión finalizada. Cada muestra quedó registrada al momento de su lectura."} />
+      <PageHeader title="Resumen del almacenamiento" subtitle={s.status === "active" ? "La sesión sigue abierta." : "Sesión finalizada. Cada muestra quedó registrada al momento de su lectura o de su importación."} />
       <div className="card space-y-4 p-4" data-testid="session-summary">
         <dl className="grid grid-cols-[minmax(0,13rem)_1fr] gap-y-1.5 text-sm">
           <dt className="text-slate-500">Rack</dt><dd className="font-semibold">{s.rack.display_name} <span className="font-mono text-xs text-slate-500">{s.rack.barcode}</span></dd>
@@ -448,6 +473,7 @@ function Summary({ sessionId, onAgain }: { sessionId: number; onAgain: (rack?: n
           <dt className="text-slate-500">Primera posición asignada</dt><dd className="font-mono">{s.first_label || "—"}</dd>
           <dt className="text-slate-500">Última posición asignada</dt><dd className="font-mono">{s.last_label || "—"}</dd>
           <dt className="text-slate-500">Posiciones disponibles restantes</dt><dd>{rs.available} de {rs.capacity} · <RackStatus r={{ summary: rs }} /></dd>
+          {!!s.imports?.length && <><dt className="text-slate-500">Importaciones desde CSV</dt><dd>{s.imports.map((i: any) => `${i.file_name} (${i.stored})`).join(" · ")}</dd></>}
           <dt className="text-slate-500">Lecturas rechazadas o duplicadas</dt><dd>{s.rejected_count}</dd>
         </dl>
         {!!s.rejected.length && (
