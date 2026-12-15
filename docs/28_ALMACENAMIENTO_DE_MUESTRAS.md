@@ -1,4 +1,4 @@
-# 28. Almacenamiento y trazabilidad de muestras (1.6.0)
+# 28. Almacenamiento y trazabilidad de muestras (1.6.0; importación desde el CSV del extractor en 1.8.0)
 
 Módulo integrado en BK-LabStock (misma base de datos, mismos usuarios, permisos, secciones, auditoría,
 respaldos y apariencia) para registrar **dónde está físicamente cada muestra biológica**: sede, piso,
@@ -198,6 +198,90 @@ con `samples.configure` puede tomarlo en cualquier momento. La toma queda audita
 **Alícuotas.** Pulse **Registrar una nueva alícuota** sobre una muestra ya almacenada y escanee el código
 **propio** de la alícuota: queda vinculada a la muestra original.
 
+## 28.5 bis Almacenar muestras desde el CSV de un equipo de extracción (1.8.0)
+
+Dentro de una sesión de almacenamiento hay dos modalidades: **Escanear muestras** (la de siempre) e
+**Importar desde CSV**. La segunda es un **escaneo masivo virtual**: en lugar de leer cada tubo con la pistola,
+BK-LabStock toma los códigos del CSV que exporta el extractor y los entrega, uno tras otro, al **mismo motor**
+del escaneo individual. El resultado es exactamente el que se obtendría escaneando cada tubo en el orden del
+extractor. No hay un módulo nuevo en el menú: todo ocurre en **Almacenar muestras**.
+
+**Paso a paso**
+
+1. **Exporte el CSV** desde el software del extractor (por ejemplo `2026-12-14 STI - 1.csv`). No lo edite: se
+   usa tal como sale del equipo.
+2. En BK-LabStock abra **Almacenar muestras** y **seleccione el rack** (escaneando su código o desde la lista),
+   o cree uno nuevo.
+3. **Verifique la ubicación** y configure la sesión como siempre: tipo de muestra, recipiente, sección,
+   fecha, política de conservación, observaciones comunes y estrategia de llenado. Estos datos se aplican a
+   todas las muestras, escaneadas o importadas. Pulse **Iniciar almacenamiento**.
+4. Elija **Importar desde CSV** (botón junto a «Escanear muestras»).
+5. **Cargue el archivo** con **Seleccionar archivo CSV**. Si el formato es el del extractor de referencia, las
+   columnas se reconocen solas; si es de otro equipo, indique qué columna tiene el **código de muestra** y cuál
+   la **posición en el extractor**.
+6. **Revise las posiciones propuestas.** La vista previa muestra archivo, rack, orden de llenado, próxima
+   posición, registros leídos, muestras detectadas, registros sin muestra, posiciones disponibles y una tabla
+   *Orden · Código · Posición extractor · Posición destino · Estado*. En la cuadrícula del rack las posiciones
+   propuestas aparecen en violeta con línea discontinua y su número de orden, junto a las ocupadas, libres,
+   bloqueadas y reservadas. Al pulsar una fila se destaca su posición; al pulsar una posición propuesta se ve
+   qué muestra irá ahí. **La vista previa no guarda nada.**
+7. **Confirme** con **Almacenar N muestras**. Se almacena el **lote completo o nada**. El resumen indica
+   muestras almacenadas, registros sin muestra, primera, última y próxima posición.
+8. **Continúe escaneando**, importe otro CSV o **finalice** la sesión. Puede alternar entre ambas modalidades
+   cuantas veces quiera; el cursor y los contadores de la sesión siguen siendo uno solo.
+
+**El orden del CSV y el orden del rack son independientes**
+
+- El sistema **ordena las muestras por columnas del extractor**, de arriba hacia abajo: A1, B1, C1 … H1, A2, B2
+  … H12, con orden numérico natural (1, 2 … 10, 11, 12). No importa en qué orden vengan las filas del archivo,
+  ni si faltan posiciones, ni si el extractor tiene 96 posiciones u otro número.
+- La posición del extractor **solo decide el orden** en que se entregan los códigos. **Nunca es la posición
+  de destino**: la posición A1 del extractor no va obligatoriamente a A1 del rack.
+- El destino lo decide el rack, como al escanear: su geometría, su **orden de llenado** (por filas, por
+  columnas, inversos o en zigzag), la estrategia de la sesión (secuencial continuo o reutilización de
+  espacios), el cursor, la posición elegida manualmente (se usa para la primera muestra) y las posiciones
+  ocupadas, bloqueadas, reservadas o deshabilitadas. Importar un CSV no cambia nada de esto.
+
+Ejemplo: rack 8 × 12 llenado **por filas**, vacío. La muestra de A1 del extractor va a A1; la de B1 a A2; la de
+C1 a A3 … la de H1 a A8 y la de A2 a A9. Si el rack se llena **por columnas** y ya tiene A1 a D1 ocupadas, la de
+A1 del extractor va a E1, la de B1 a F1 … la de E1 a A2.
+
+**Registros sin muestra.** Los registros con `No Sample` (en mayúsculas o minúsculas), vacíos o con solo
+espacios se omiten: no crean muestras, no consumen posiciones, no avanzan el cursor y no son errores. La
+siguiente muestra válida ocupa la siguiente posición disponible, sin dejar huecos. El resumen solo informa
+cuántos hubo.
+
+**Las anotaciones del extractor se ignoran.** Columnas como `General:Sample Prep Notes` (por ejemplo
+`5115_202612140945 Failed R04`) no se leen ni se guardan. No generan advertencias, confirmaciones,
+justificaciones, autorizaciones ni cambios de estado: la evaluación de la extracción se hace fuera de
+BK-LabStock, que solo registra dónde queda físicamente cada muestra. Tampoco se usa `General:Sample ID`
+(contiene coordenadas, no el código).
+
+**Errores que sí se informan** (por registro, con su motivo): código con formato o largo inválido, código
+repetido en el archivo, coordenada del extractor malformada o repetida, muestra ya almacenada (se indica dónde),
+muestra retirada temporalmente, sección sin acceso, temperatura o recipiente incompatibles, rack cerrado o
+unidad no operativa. Con errores no se almacena nada; use **Excluir estos registros y revisar de nuevo** para
+dejarlos fuera de forma explícita. Una muestra **registrada sin ubicación** se ubica (no se duplica). Nunca se
+sobrescriben registros, se crean alícuotas ni se trasladan muestras desde otros racks.
+
+**Capacidad.** Se compara con las posiciones **realmente alcanzables** según el cursor, la estrategia y las
+restricciones del rack, no solo con los espacios libres. Si no alcanza, la vista previa muestra muestras
+detectadas, posiciones utilizables y faltantes, y ofrece finalizar para **elegir o crear otro rack** o
+**almacenar aquí solo las primeras N** (las demás quedan para otro rack; al cargar el mismo archivo en el rack
+siguiente, las ya almacenadas aparecen como tales y se excluyen con un clic). Nunca se crean racks ni se
+reparten muestras de forma automática.
+
+**Seguridad del lote.** La confirmación vuelve a validar todo en el servidor, bajo el bloqueo del rack. Si el
+rack cambió después de la vista previa (por ejemplo, alguien escaneó una muestra), no se almacena nada y se
+recalculan las posiciones para revisarlas de nuevo. Un doble clic, un reintento o una reconexión no duplican el
+lote (clave de idempotencia). El éxito solo se muestra cuando el servidor confirmó la transacción. Mientras el
+lote se guarda, el escaneo y la finalización quedan deshabilitados.
+
+**Trazabilidad.** Cada muestra importada tiene el mismo historial que una escaneada (rack, posición, sección,
+ubicación, fecha, usuario y sesión) y además indica **Importación CSV**, el nombre del archivo, su posición en
+el extractor y el identificador del lote. En **Lecturas recientes** se marcan con «CSV» y el resumen de la
+sesión lista las importaciones. El archivo no se conserva.
+
 ## 28.6 Buscar y localizar una muestra
 
 **Buscar muestras:** escanee o escriba el código (o el código LIS, o el identificador interno) y pulse
@@ -250,6 +334,10 @@ borrarlo) y también en la auditoría general.
   observaciones. La vista previa detecta códigos duplicados (en el sistema y en el archivo), racks
   inexistentes, posiciones inválidas, ocupadas, bloqueadas, reservadas o repetidas en el archivo, conflictos
   de ubicación y recipiente o temperatura incompatibles. Nada se guarda hasta confirmar.
+- **Importador general frente a CSV del extractor.** El importador general registra muestras (por ejemplo,
+  históricas) con todos sus datos **y la posición que usted indica**. La importación desde el CSV del extractor
+  (28.5 bis) solo lee códigos y su orden en el extractor, y **asigna las posiciones** siguientes del rack de la
+  sesión, como un escaneo. No requiere plantilla ni el permiso `imports.run`, solo `samples.store`.
 
 ## 28.10 Permisos
 
@@ -316,6 +404,18 @@ curl -H "Authorization: Bearer lsk_XXXX" "https://inventario.bklab.test/api/samp
   correlativos, `client_id` único por sesión para reintentos.
 - Sin dependencias nuevas. Pruebas: `backend/tests/test_samples.py` y el recorrido de navegador
   `e2e/samples.mjs` (`e2e/run.sh samples`).
+- **1.8.0 — importación desde el CSV del extractor.** `services.store_read()` es el motor de una lectura,
+  extraído de `services.scan()` sin cambiar su comportamiento; lo usan el escaneo y `csv_batch.run()`.
+  `extractor.py` lee el archivo con el lector común (`core.importer.read_file`: «;» o «,», comillas, UTF-8 con
+  o sin BOM, latin-1, 5 MB y 5000 filas) y ordena por columna y fila. La vista previa ejecuta el lote real y
+  revierte la transacción; devuelve una firma HMAC del plan. La confirmación recalcula el plan bajo bloqueo y
+  exige que la firma coincida. API: `POST /api/samples/sessions/{id}/csv-preview/` y `…/csv-commit/`
+  (multipart: `file`, `mapping` JSON opcional `{code, position}`, `excluded` JSON con números de fila, `limit`
+  opcional; la confirmación agrega `preview_id` e `idempotency_key`), permiso `samples.store`. Migración
+  `samples.0004` (aditiva): tabla `samples_storageimportbatch` (lote, archivo, conteos, clave de idempotencia
+  única por sesión) y en `samples_storagescanevent` los campos opcionales `batch` y `source_position`. Pruebas:
+  `backend/tests/test_samples_csv.py` (con el fixture anonimizado `tests/fixtures/extractor_96.csv`),
+  `frontend/src/test/samples-csv.test.tsx` y `e2e/samples-csv.mjs` (`e2e/run.sh samples-csv`).
 
 ## 28.13 Limitaciones conocidas
 

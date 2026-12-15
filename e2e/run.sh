@@ -3,6 +3,7 @@
 # Uso: e2e/run.sh            (recorrido general)
 #      e2e/run.sh samples    (módulo de almacenamiento de muestras)
 #      e2e/run.sh organization   (organización del laboratorio, versión 1.7.0)
+#      e2e/run.sh samples-csv    (importación de muestras desde el CSV del extractor, versión 1.8.0)
 #      e2e/run.sh about          (ventana «Acerca de»: diseño, apilamiento real e interacción, versión 1.7.1)
 # Requisitos: PostgreSQL local accesible con las credenciales de desarrollo, backend/.venv y frontend/node_modules.
 set -euo pipefail
@@ -21,4 +22,5 @@ SCRIPT=e2e/smoke.mjs
 [ "${1:-}" = "samples" ] && SCRIPT=e2e/samples.mjs
 [ "${1:-}" = "organization" ] && SCRIPT=e2e/organization.mjs
 [ "${1:-}" = "about" ] && SCRIPT=e2e/about.mjs
+[ "${1:-}" = "samples-csv" ] && SCRIPT=e2e/samples-csv.mjs
 BASE_URL=http://127.0.0.1:5183 SEED_CMD="$PY backend/manage.py seed_demo" node "$SCRIPT"

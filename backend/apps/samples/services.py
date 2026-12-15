@@ -650,11 +650,13 @@ def _scan_result(scan, session, rack, sample=None, extra=None):
     return out
 
 
-def _record(session, client_id, code, result, reason="", message="", sample=None, position=None):
+def _record(session, client_id, code, result, reason="", message="", sample=None, position=None, origin=None):
     seq = (session.scans.order_by("-seq").values_list("seq", flat=True).first() or 0) + 1
     scan = StorageScanEvent.objects.create(session=session, seq=seq, client_id=client_id, code=code[:200], result=result,
                                            reason=reason, message=message[:400], sample=sample, position=position,
-                                           position_label=position.label if position else "")
+                                           position_label=position.label if position else "",
+                                           batch=origin.batch if origin else None,
+                                           source_position=origin.source_position if origin else "")
     fields = ["last_activity_at"]
     session.last_activity_at = timezone.now()
     if result != StorageScanEvent.Result.STORED:
@@ -664,154 +666,178 @@ def _record(session, client_id, code, result, reason="", message="", sample=None
     return scan
 
 
+def _lock_session(session):
+    """Bloquea el rack y la sesión (en ese orden, igual en todo el módulo). Llamar dentro de una transacción."""
+    rack = Rack.objects.select_for_update(of=("self",)).select_related("equipment", "compartment", "section", "container_type").get(pk=session.rack_id)
+    session = StorageSession.objects.select_for_update(of=("self",)).select_related("next_target").get(pk=session.pk)
+    return rack, session
+
+
+def _check_session(session, rack, user):
+    if session.user_id != user.id:
+        raise PermissionDeniedError("La sesión pertenece a otro usuario.")
+    if session.status != StorageSession.Status.ACTIVE:
+        raise Conflict("La sesión de almacenamiento ya finalizó. Inicie una nueva para continuar.", reason="session_closed")
+    if rack.locked_by_id != session.id:
+        raise Conflict("Otra sesión tomó el control de este rack. Finalice esta sesión y vuelva a seleccionar el rack.",
+                       reason="lock_lost")
+
+
 def scan(*, session, user, code, client_id, new_aliquot_of=None, request=None):
     """Procesa una lectura: registra/recupera la muestra, la asigna a la próxima posición y lo guarda al instante.
 
     Idempotente: reenviar el mismo `client_id` devuelve el resultado original sin repetir la operación.
     """
     cfg = config.get()
-    raw = str(code or "")
-    code = normalize_code(raw)
     client_id = str(client_id or "")[:64]
     if not client_id:
         raise BusinessError("Falta el identificador de la lectura (client_id).")
     with transaction.atomic():
-        rack = Rack.objects.select_for_update(of=("self",)).select_related("equipment", "compartment", "section", "container_type").get(pk=session.rack_id)
-        session = StorageSession.objects.select_for_update(of=("self",)).select_related("next_target").get(pk=session.pk)
+        rack, session = _lock_session(session)
         prior = session.scans.filter(client_id=client_id).first()
         if prior is not None:
             return _scan_result(prior, session, rack, prior.sample, {"replayed": True})
-        if session.user_id != user.id:
-            raise PermissionDeniedError("La sesión pertenece a otro usuario.")
-        if session.status != StorageSession.Status.ACTIVE:
-            raise Conflict("La sesión de almacenamiento ya finalizó. Inicie una nueva para continuar.", reason="session_closed")
-        if rack.locked_by_id != session.id:
-            raise Conflict("Otra sesión tomó el control de este rack. Finalice esta sesión y vuelva a seleccionar el rack.",
-                           reason="lock_lost")
+        _check_session(session, rack, user)
+        s, sample, extra = store_read(session=session, rack=rack, user=user, code=code, client_id=client_id, cfg=cfg,
+                                      new_aliquot_of=new_aliquot_of, request=request)
+        return _scan_result(s, session, rack, sample, extra)
 
-        def reject(result, reason, message, sample=None, extra=None):
-            s = _record(session, client_id, code or raw[:200], result, reason, message, sample)
-            return _scan_result(s, session, rack, sample, extra)
 
-        if code and Rack.objects.filter(barcode__iexact=code).exists():
-            return reject(StorageScanEvent.Result.INVALID, "rack_code", "Se leyó el código de un rack, no el de una muestra.")
-        invalid = validate_code(code, cfg)
-        if invalid:
-            return reject(StorageScanEvent.Result.INVALID, "invalid_format", invalid)
-        unavailable = accepts_samples(rack)
-        if unavailable:
-            return reject(StorageScanEvent.Result.REJECTED, "rack_unavailable", unavailable)
+def store_read(*, session, rack, user, code, client_id, cfg, new_aliquot_of=None, request=None, origin=None):
+    """Motor de almacenamiento de UNA lectura. Lo comparten el escaneo individual (`scan`) y la importación por lotes
+    desde el CSV de un extractor (`csv_batch`): mismas validaciones, misma asignación de posición, mismo cursor,
+    misma conservación, mismos eventos y auditoría.
 
-        window = int(cfg["repeat_window_seconds"] or 0)
-        last = session.scans.order_by("-seq").first()
-        existing = Sample.objects.select_related("position__rack", "section", "sample_type", "parent").filter(
-            barcode=code).exclude(status=Sample.Status.DISCARDED).first()
-        parent = None
-        if new_aliquot_of:
-            parent = Sample.objects.filter(pk=new_aliquot_of).exclude(status=Sample.Status.DISCARDED).first()
-            if parent is None:
-                return reject(StorageScanEvent.Result.REJECTED, "parent_missing", "La muestra original indicada no existe o fue descartada.")
-            check_sample(user, parent)
-            if existing is not None:
-                return reject(StorageScanEvent.Result.REJECTED, "duplicate", f"El código {code} ya pertenece a otra unidad física. "
-                              "Una alícuota necesita un código de barras propio.", existing)
+    Requiere una transacción abierta con el rack y la sesión bloqueados (`_lock_session`) y la sesión ya comprobada.
+    Devuelve (StorageScanEvent, muestra o None, datos extra). Una lectura rechazada no avanza la posición.
+    `origin` (lote de importación y posición en el extractor) solo se usa para la trazabilidad.
+    """
+    raw = str(code or "")
+    code = normalize_code(raw)
+    def reject(result, reason, message, sample=None, extra=None):
+        return _record(session, client_id, code or raw[:200], result, reason, message, sample, origin=origin), sample, extra
+
+    if code and Rack.objects.filter(barcode__iexact=code).exists():
+        return reject(StorageScanEvent.Result.INVALID, "rack_code", "Se leyó el código de un rack, no el de una muestra.")
+    invalid = validate_code(code, cfg)
+    if invalid:
+        return reject(StorageScanEvent.Result.INVALID, "invalid_format", invalid)
+    unavailable = accepts_samples(rack)
+    if unavailable:
+        return reject(StorageScanEvent.Result.REJECTED, "rack_unavailable", unavailable)
+
+    window = int(cfg["repeat_window_seconds"] or 0)
+    last = session.scans.order_by("-seq").first()
+    existing = Sample.objects.select_related("position__rack", "section", "sample_type", "parent").filter(
+        barcode=code).exclude(status=Sample.Status.DISCARDED).first()
+    parent = None
+    if new_aliquot_of:
+        parent = Sample.objects.filter(pk=new_aliquot_of).exclude(status=Sample.Status.DISCARDED).first()
+        if parent is None:
+            return reject(StorageScanEvent.Result.REJECTED, "parent_missing", "La muestra original indicada no existe o fue descartada.")
+        check_sample(user, parent)
         if existing is not None:
-            if existing.status == Sample.Status.STORED:
-                if last and last.code == code and last.result == StorageScanEvent.Result.STORED and window and \
-                        (timezone.now() - last.created_at).total_seconds() <= window:
-                    return reject(StorageScanEvent.Result.REPEATED, "repeated",
-                                  f"Lectura repetida: {code} ya se almacenó en {last.position_label}. No se registró de nuevo.", existing)
-                loc = sample_location(existing)
-                return reject(StorageScanEvent.Result.ALREADY_STORED, "already_stored",
-                              f"La muestra {code} ya está almacenada en {loc['text']}. No se registró una segunda unidad.",
-                              existing, {"actions": ["skip", "view", "move", "aliquot"]})
-            if existing.status == Sample.Status.WITHDRAWN:
-                return reject(StorageScanEvent.Result.REJECTED, "withdrawn",
-                              f"La muestra {code} está retirada temporalmente. Regístrela desde «Retiros y devoluciones».", existing,
-                              {"actions": ["view", "return"]})
-            if not user.can_access_section(existing.section_id):
-                return reject(StorageScanEvent.Result.REJECTED, "forbidden", "La muestra pertenece a una sección a la que no tiene acceso.")
+            return reject(StorageScanEvent.Result.REJECTED, "duplicate", f"El código {code} ya pertenece a otra unidad física. "
+                          "Una alícuota necesita un código de barras propio.", existing)
+    if existing is not None:
+        if existing.status == Sample.Status.STORED:
+            if last and last.code == code and last.result == StorageScanEvent.Result.STORED and window and \
+                    (timezone.now() - last.created_at).total_seconds() <= window:
+                return reject(StorageScanEvent.Result.REPEATED, "repeated",
+                              f"Lectura repetida: {code} ya se almacenó en {last.position_label}. No se registró de nuevo.", existing)
+            loc = sample_location(existing)
+            return reject(StorageScanEvent.Result.ALREADY_STORED, "already_stored",
+                          f"La muestra {code} ya está almacenada en {loc['text']}. No se registró una segunda unidad.",
+                          existing, {"actions": ["skip", "view", "move", "aliquot"]})
+        if existing.status == Sample.Status.WITHDRAWN:
+            return reject(StorageScanEvent.Result.REJECTED, "withdrawn",
+                          f"La muestra {code} está retirada temporalmente. Regístrela desde «Retiros y devoluciones».", existing,
+                          {"actions": ["view", "return"]})
+        if not user.can_access_section(existing.section_id):
+            return reject(StorageScanEvent.Result.REJECTED, "forbidden", "La muestra pertenece a una sección a la que no tiene acceso.")
 
-        d = session.defaults or {}
-        from .models import SampleType
-        sample_type_id = existing.sample_type_id if existing and existing.sample_type_id else (parent.sample_type_id if parent else d.get("sample_type"))
-        st = SampleType.objects.filter(pk=sample_type_id).first() if sample_type_id else None
-        conflict = temperature_conflict(st, rack)
-        if conflict:
-            return reject(StorageScanEvent.Result.REJECTED, "temperature", conflict, existing)
-        container_id = existing.container_type_id if existing and existing.container_type_id else d.get("container_type")
-        if rack.container_type_id and container_id and container_id != rack.container_type_id:
-            return reject(StorageScanEvent.Result.REJECTED, "container",
-                          f"Tipo de recipiente incompatible con el rack ({rack.container_type.name}).", existing)
+    d = session.defaults or {}
+    from .models import SampleType
+    sample_type_id = existing.sample_type_id if existing and existing.sample_type_id else (parent.sample_type_id if parent else d.get("sample_type"))
+    st = SampleType.objects.filter(pk=sample_type_id).first() if sample_type_id else None
+    conflict = temperature_conflict(st, rack)
+    if conflict:
+        return reject(StorageScanEvent.Result.REJECTED, "temperature", conflict, existing)
+    container_id = existing.container_type_id if existing and existing.container_type_id else d.get("container_type")
+    if rack.container_type_id and container_id and container_id != rack.container_type_id:
+        return reject(StorageScanEvent.Result.REJECTED, "container",
+                      f"Tipo de recipiente incompatible con el rack ({rack.container_type.name}).", existing)
 
-        # Posición: destino elegido explícitamente para esta lectura o la siguiente según la estrategia.
-        target = session.next_target
-        if target is not None:
-            target = RackPosition.objects.select_for_update().filter(pk=target.pk).first()
-            if target is None or target.removed or target.fill_index is None or target.state != RackPosition.State.AVAILABLE \
-                    or Sample.objects.filter(position=target).exists():
-                session.next_target = None
-                session.save(update_fields=["next_target"])
-                return reject(StorageScanEvent.Result.REJECTED, "position_unavailable",
-                              "La posición elegida manualmente ya no está disponible. Vuelva a escanear para usar la siguiente.")
-            pos, why = target, None
-        else:
-            pos, why = next_position(rack, session.fill_mode)
-        if pos is None:
-            if why == "sequence_exhausted":
-                return reject(StorageScanEvent.Result.REJECTED, "sequence_exhausted",
-                              "El recorrido secuencial del rack está agotado, pero quedan posiciones libres anteriores. "
-                              "Active la reutilización de espacios, elija una posición o seleccione otro rack.")
-            return reject(StorageScanEvent.Result.REJECTED, "rack_full", "El rack está completo. Cree un rack nuevo o seleccione otro.")
+    # Posición: destino elegido explícitamente para esta lectura o la siguiente según la estrategia.
+    target = session.next_target
+    if target is not None:
+        target = RackPosition.objects.select_for_update().filter(pk=target.pk).first()
+        if target is None or target.removed or target.fill_index is None or target.state != RackPosition.State.AVAILABLE \
+                or Sample.objects.filter(position=target).exists():
+            session.next_target = None
+            session.save(update_fields=["next_target"])
+            return reject(StorageScanEvent.Result.REJECTED, "position_unavailable",
+                          "La posición elegida manualmente ya no está disponible. Vuelva a escanear para usar la siguiente.")
+        pos, why = target, None
+    else:
+        pos, why = next_position(rack, session.fill_mode)
+    if pos is None:
+        if why == "sequence_exhausted":
+            return reject(StorageScanEvent.Result.REJECTED, "sequence_exhausted",
+                          "El recorrido secuencial del rack está agotado, pero quedan posiciones libres anteriores. "
+                          "Active la reutilización de espacios, elija una posición o seleccione otro rack.")
+        return reject(StorageScanEvent.Result.REJECTED, "rack_full", "El rack está completo. Cree un rack nuevo o seleccione otro.")
 
-        now = timezone.now()
-        stored_at = now
-        if d.get("stored_date"):
-            sd = datetime.date.fromisoformat(d["stored_date"])
-            if sd != config.local_today():
-                stored_at = datetime.datetime.combine(sd, datetime.time(12, 0), tzinfo=config.tz())
-        if existing is None:
-            sample = Sample(barcode=code, parent=parent, sample_type_id=sample_type_id,
-                            container_type_id=container_id or rack.container_type_id,
-                            section_id=parent.section_id if parent else d.get("section") or rack.section_id,
-                            received_date=datetime.date.fromisoformat(d["received_date"]) if d.get("received_date") else None,
-                            volume_ml=d.get("volume_ml") or None, notes=d.get("notes", ""), created_by=user)
-            created = True
-        else:
-            sample, created = existing, False
-        sample.position = pos
-        sample.status = Sample.Status.STORED
-        sample.stored_at = sample.stored_at or stored_at
-        if d.get("retention_policy") and created:
-            policy = RetentionPolicy.objects.get(pk=d["retention_policy"])
-            sample.retention_policy = policy
-            base = timezone.localtime(sample.stored_at, config.tz()).date()
-            sample.discard_due = base + timedelta(days=policy.days) if policy.days is not None else None
-        elif created or sample.discard_due is None:
-            apply_retention(sample, rack)
-        try:
-            with transaction.atomic():
-                sample.save()
-        except IntegrityError:
-            # Carrera con otra sesión que registró el mismo código o la misma posición en el mismo instante.
-            return reject(StorageScanEvent.Result.REJECTED, "conflict", "Conflicto simultáneo con otra operación. Escanee de nuevo.")
-        if pos.fill_index is not None and pos.fill_index + 1 > rack.fill_cursor:
-            rack.fill_cursor = pos.fill_index + 1
-            rack.save(update_fields=["fill_cursor"])
-        to_loc = position_text(pos)
-        if created and parent is not None:
-            event(parent, SampleEvent.Action.ALIQUOT, user, reason=f"Alícuota {code}", session=session)
-        event(sample, SampleEvent.Action.STORED, user, to_pos=pos, to_location=to_loc, session=session,
-              changes={"posición": [None, pos.label]} if created else {"estado": ["registered", "stored"], "posición": [None, pos.label]})
-        audit("samples_store", user=user, request=request, entity="sample", obj=sample,
-              changes={"posición": [None, to_loc]}, detail=f"Sesión {session.uid}" + (" · alícuota" if parent else ""))
-        session.stored_count += 1
-        session.first_label = session.first_label or pos.label
-        session.last_label = pos.label
-        session.next_target = None
-        session.save(update_fields=["stored_count", "first_label", "last_label", "next_target"])
-        s = _record(session, client_id, code, StorageScanEvent.Result.STORED, "", f"{code} → {pos.label}", sample, pos)
-        return _scan_result(s, session, rack, sample, {"created": created})
+    now = timezone.now()
+    stored_at = now
+    if d.get("stored_date"):
+        sd = datetime.date.fromisoformat(d["stored_date"])
+        if sd != config.local_today():
+            stored_at = datetime.datetime.combine(sd, datetime.time(12, 0), tzinfo=config.tz())
+    if existing is None:
+        sample = Sample(barcode=code, parent=parent, sample_type_id=sample_type_id,
+                        container_type_id=container_id or rack.container_type_id,
+                        section_id=parent.section_id if parent else d.get("section") or rack.section_id,
+                        received_date=datetime.date.fromisoformat(d["received_date"]) if d.get("received_date") else None,
+                        volume_ml=d.get("volume_ml") or None, notes=d.get("notes", ""), created_by=user)
+        created = True
+    else:
+        sample, created = existing, False
+    sample.position = pos
+    sample.status = Sample.Status.STORED
+    sample.stored_at = sample.stored_at or stored_at
+    if d.get("retention_policy") and created:
+        policy = RetentionPolicy.objects.get(pk=d["retention_policy"])
+        sample.retention_policy = policy
+        base = timezone.localtime(sample.stored_at, config.tz()).date()
+        sample.discard_due = base + timedelta(days=policy.days) if policy.days is not None else None
+    elif created or sample.discard_due is None:
+        apply_retention(sample, rack)
+    try:
+        with transaction.atomic():
+            sample.save()
+    except IntegrityError:
+        # Carrera con otra sesión que registró el mismo código o la misma posición en el mismo instante.
+        return reject(StorageScanEvent.Result.REJECTED, "conflict", "Conflicto simultáneo con otra operación. Escanee de nuevo.")
+    if pos.fill_index is not None and pos.fill_index + 1 > rack.fill_cursor:
+        rack.fill_cursor = pos.fill_index + 1
+        rack.save(update_fields=["fill_cursor"])
+    to_loc = position_text(pos)
+    if created and parent is not None:
+        event(parent, SampleEvent.Action.ALIQUOT, user, reason=f"Alícuota {code}", session=session)
+    event(sample, SampleEvent.Action.STORED, user, to_pos=pos, to_location=to_loc, session=session,
+          reason=origin.reason() if origin else "",
+          changes={"posición": [None, pos.label]} if created else {"estado": ["registered", "stored"], "posición": [None, pos.label]})
+    audit("samples_store", user=user, request=request, entity="sample", obj=sample,
+          changes={"posición": [None, to_loc]},
+          detail=f"Sesión {session.uid}" + (" · alícuota" if parent else "") + (f" · {origin.reason()}" if origin else ""))
+    session.stored_count += 1
+    session.first_label = session.first_label or pos.label
+    session.last_label = pos.label
+    session.next_target = None
+    session.save(update_fields=["stored_count", "first_label", "last_label", "next_target"])
+    s = _record(session, client_id, code, StorageScanEvent.Result.STORED, "", f"{code} → {pos.label}", sample, pos, origin=origin)
+    return s, sample, {"created": created}
 
 
 def set_next_target(session, user, position):
@@ -864,6 +890,8 @@ def session_summary(session):
             "user": session.user.get_full_name() or session.user.username, "stored_count": session.stored_count,
             "first_label": session.first_label, "last_label": session.last_label, "rejected_count": session.rejected_count,
             "rejected": rejected, "fill_mode": session.fill_mode, "fill_mode_label": session.get_fill_mode_display(),
+            "imports": [{"batch": str(b.uid), "file_name": b.file_name, "stored": b.stored_count, "created_at": b.created_at}
+                        for b in session.batches.order_by("created_at")],
             "rack_summary": rack_summary(rack)}
 
 

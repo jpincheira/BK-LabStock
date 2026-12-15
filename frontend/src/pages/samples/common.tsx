@@ -107,10 +107,15 @@ export function useRackGrid(rackId?: number | null) {
   return useQuery({ queryKey: ["samples-grid", rackId], queryFn: () => api<GridData>(`/samples/racks/${rackId}/grid/`), enabled: !!rackId });
 }
 
-function cellKind(p: GridPos, nextId: number | null) {
+/** Posiciones PROPUESTAS por la vista previa de una importación CSV (1.8.0): {id de posición: orden y código}.
+ * Es solo una capa visual sobre la cuadrícula; no cambia el estado real de ninguna posición. */
+export type ProposedMap = Record<number, { order: number; code: string; source?: string }>;
+
+function cellKind(p: GridPos, nextId: number | null, proposed?: ProposedMap) {
   if (!p.exists || p.state === "blocked") return "blocked";
   if (p.sample) return "occupied";
   if (p.state === "reserved") return "reserved";
+  if (proposed) return proposed[p.id] ? "proposed" : "free";
   if (p.id === nextId) return "next";
   return "free";
 }
@@ -119,11 +124,12 @@ const CELL_CLS: Record<string, string> = {
   occupied: "bg-blue-600 text-white border-blue-700 dark:bg-blue-500 dark:border-blue-400",
   free: "bg-slate-100 text-slate-400 border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:border-slate-600 dark:text-slate-500",
   next: "bg-green-200 text-green-900 border-green-600 border-2 dark:bg-green-900/60 dark:text-green-100 dark:border-green-400",
+  proposed: "bg-violet-100 text-violet-900 border-violet-500 border-dashed hover:bg-violet-200 dark:bg-violet-900/50 dark:text-violet-100 dark:border-violet-400",
   reserved: "bg-yellow-300 text-yellow-900 border-yellow-500 dark:bg-yellow-600/70 dark:text-yellow-50",
   blocked: "bg-slate-600 text-slate-200 border-slate-700 dark:bg-slate-700 dark:text-slate-400",
 };
 
-export function GridLegend({ showFill }: { showFill?: string }) {
+export function GridLegend({ showFill, proposed }: { showFill?: string; proposed?: boolean }) {
   const item = (cls: string, text: string, icon?: ReactNode) => (
     <span className="inline-flex items-center gap-1.5"><span className={cx("inline-flex h-4 w-4 items-center justify-center rounded-full border text-[9px]", cls)}>{icon}</span>{text}</span>
   );
@@ -131,7 +137,7 @@ export function GridLegend({ showFill }: { showFill?: string }) {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
       {item(CELL_CLS.occupied, "Ocupada", "●")}
       {item(CELL_CLS.free, "Disponible")}
-      {item(CELL_CLS.next, "Próxima posición", <ArrowRight size={9} />)}
+      {proposed ? item(CELL_CLS.proposed, "Propuesta para el archivo", "1") : item(CELL_CLS.next, "Próxima posición", <ArrowRight size={9} />)}
       {item("bg-green-600 border-green-700 ring-2 ring-green-500 ring-offset-1", "Seleccionada")}
       {item(CELL_CLS.reserved, "Reservada", "R")}
       {item(CELL_CLS.blocked, "Bloqueada", <X size={9} />)}
@@ -145,9 +151,9 @@ export function GridLegend({ showFill }: { showFill?: string }) {
  * Cuadrícula abstracta del rack (CSS Grid). Ejes en los bordes, colores con iconos, tooltip, selección,
  * resaltado de una posición, vista compacta, detallada (con códigos) y de tabla, y ampliación.
  */
-export function RackGrid({ grid, selectedId, highlightId, onSelect, pickMode, defaultView = "compact", showPath: showPathDefault, toolbarExtra }: {
+export function RackGrid({ grid, selectedId, highlightId, onSelect, pickMode, defaultView = "compact", showPath: showPathDefault, toolbarExtra, proposed }: {
   grid: GridData; selectedId?: number | null; highlightId?: number | null; onSelect?: (p: GridPos) => void;
-  pickMode?: boolean; defaultView?: View; showPath?: boolean; toolbarExtra?: ReactNode;
+  pickMode?: boolean; defaultView?: View; showPath?: boolean; toolbarExtra?: ReactNode; proposed?: ProposedMap;
 }) {
   const [view, setView] = useState<View>(() => (localStorage.getItem("labstock:rack-view") as View) || defaultView);
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem("labstock:rack-zoom") || 1));
@@ -173,6 +179,7 @@ export function RackGrid({ grid, selectedId, highlightId, onSelect, pickMode, de
     if (!p.exists) return `${p.label} · posición inexistente en el diseño`;
     if (p.state === "blocked") return `${p.label} · bloqueada${p.note ? ` (${p.note})` : ""}`;
     if (p.state === "reserved") return `${p.label} · reservada${p.reserved_for ? ` para ${p.reserved_for}` : ""}`;
+    if (proposed?.[p.id]) return `${p.label} · propuesta n.º ${proposed[p.id].order} · ${proposed[p.id].code}${proposed[p.id].source ? ` (extractor ${proposed[p.id].source})` : ""}`;
     return `${p.label} · disponible${p.id === nextId ? " · próxima posición" : ""}${p.fill_index !== null ? ` · n.º ${p.fill_index + 1} del recorrido` : ""}`;
   };
 
@@ -204,12 +211,12 @@ export function RackGrid({ grid, selectedId, highlightId, onSelect, pickMode, de
             <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900"><tr><th className="th">Posición</th><th className="th">Estado</th><th className="th">Muestra</th><th className="th">Tipo</th><th className="th">Almacenada</th><th className="th">Eliminación programada</th></tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {[...grid.positions].sort((a, b) => (a.fill_index ?? 1e9) - (b.fill_index ?? 1e9)).map((p) => {
-                const k = cellKind(p, nextId);
+                const k = cellKind(p, nextId, proposed);
                 return (
                   <tr key={p.id} onClick={() => onSelect?.(p)} className={cx("cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50", (p.id === selectedId || p.id === highlightId) && "bg-green-50 dark:bg-green-950/40")}>
                     <td className="td font-mono font-semibold">{p.label}</td>
-                    <td className="td">{{ occupied: "Ocupada", free: "Disponible", next: "Próxima posición", reserved: "Reservada", blocked: "Bloqueada" }[k]}</td>
-                    <td className="td font-mono">{p.sample?.barcode ?? (p.reserved_for ? `(reservada: ${p.reserved_for})` : "")}{p.sample?.overdue && <span className="ml-1 text-red-600">⚠</span>}</td>
+                    <td className="td">{{ occupied: "Ocupada", free: "Disponible", next: "Próxima posición", reserved: "Reservada", blocked: "Bloqueada", proposed: `Propuesta n.º ${proposed?.[p.id]?.order ?? ""}` }[k]}</td>
+                    <td className="td font-mono">{p.sample?.barcode ?? proposed?.[p.id]?.code ?? (p.reserved_for ? `(reservada: ${p.reserved_for})` : "")}{p.sample?.overdue && <span className="ml-1 text-red-600">⚠</span>}</td>
                     <td className="td">{p.sample?.sample_type}</td>
                     <td className="td">{p.sample ? fmtDate(p.sample.stored_at) : ""}</td>
                     <td className="td">{p.sample?.discard_due ? fmtDate(p.sample.discard_due) : ""}</td>
@@ -230,7 +237,7 @@ export function RackGrid({ grid, selectedId, highlightId, onSelect, pickMode, de
                 {C.map((_, j) => {
                   const p = at(i, j);
                   if (!p) return <div key={j} style={{ width: cellW, height: size }} />;
-                  const k = cellKind(p, nextId);
+                  const k = cellKind(p, nextId, proposed);
                   const selected = p.id === selectedId;
                   const highlighted = p.id === highlightId;
                   const disabled = pickMode && (k === "occupied" || k === "blocked" || k === "reserved");
@@ -245,6 +252,7 @@ export function RackGrid({ grid, selectedId, highlightId, onSelect, pickMode, de
                       {k === "blocked" ? <X size={Math.max(10, size / 2.2)} aria-hidden /> :
                         k === "reserved" ? <span className="font-bold">R</span> :
                           k === "next" ? <ArrowRight size={Math.max(10, size / 2.2)} aria-hidden /> :
+                            k === "proposed" ? <span className="truncate px-0.5 font-mono">{view === "detailed" ? proposed![p.id].code : proposed![p.id].order}</span> :
                             view === "detailed" && p.sample ? <span className="truncate px-0.5 font-mono">{p.sample.barcode}</span> :
                               showPath && k === "free" && p.fill_index !== null ? <span>{p.fill_index + 1}</span> :
                                 view === "detailed" ? <span className="opacity-60">{p.label}</span> : null}
@@ -258,7 +266,7 @@ export function RackGrid({ grid, selectedId, highlightId, onSelect, pickMode, de
         </div>
       )}
       <div className="mt-1 min-h-[1.25rem] text-xs text-slate-600 dark:text-slate-400" aria-live="polite">{hover ? tip(hover) : ""}</div>
-      <GridLegend showFill={grid.fill_order} />
+      <GridLegend showFill={grid.fill_order} proposed={!!proposed} />
     </div>
   );
 }
