@@ -195,3 +195,14 @@ acceso a la sección. **Marcar leída** cuando las haya atendido.
   nombre para volver a ella ([11.10](11_PERSONALIZACION.md#1110-vistas-guardadas-y-columnas)).
 - Si el laboratorio agregó campos o módulos propios, aparecen en los formularios y en el grupo **Módulos**
   del menú. El botón con la brújula (arriba) repite el recorrido guiado de la pantalla.
+
+## 12.19 Menú lateral (1.9.0)
+
+- Cada grupo del menú (**Operación**, **Almacenamiento de muestras**, **Análisis** …) se **expande o contrae**
+  con un clic en su nombre. Los grupos son independientes y el sistema **recuerda** cuáles dejó abiertos, aunque
+  cambie de página, recargue o vuelva a abrir la aplicación.
+- Al ir a una página, su grupo se abre solo. **Contraer todo** (arriba del menú) cierra todos los grupos.
+- El botón ☰ sigue reduciendo el menú a iconos. En ese modo, el icono de cada grupo lo abre o cierra, y cada
+  opción muestra su nombre al pasar el cursor. Reducir el menú no cambia qué grupos están abiertos.
+- **Acerca de** es la última opción del menú, inmediatamente después de **Ayuda**; con el menú expandido muestra
+  debajo la versión instalada.

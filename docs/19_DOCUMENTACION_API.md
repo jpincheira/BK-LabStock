@@ -60,6 +60,7 @@ pantalla. Cada uso actualiza «último uso».
 | `GET /api/labels/?lots=1,2` | `inventory.view` | PDF de etiquetas |
 | `GET /api/dashboard/` | `dashboard.view` | Indicadores |
 | `GET /api/organization/tree/` y demás rutas `/api/organization/…`, `/api/relocations/`, `/api/consumer-sections/`, `/api/about/` | ver 29.17 | Organización del laboratorio, traslados físicos, sección consumidora y «Acerca de» (1.7.0). `section` puede ser `null` en `/api/stock/` y `/api/movements/` (stock compartido) |
+| `POST /api/samples/sessions/{id}/csv-preview/` y `csv-commit/` | `samples.store` | Importación desde el CSV del extractor (1.8.0). Campos multipart: `file`, `mapping`, `excluded`, `limit`; en 1.9.0 `selected` (lista JSON de filas del CSV; conjunto, el orden no importa) y en la respuesta `catalog`, `source_layout`, `summary.selected` y `summary.unselected`. `csv-commit` exige además `preview_id` e `idempotency_key` |
 | `GET /api/samples/items/lookup/?code=` | `samples.search` | Ubicación física exacta de una muestra (módulo de muestras, 1.6.0; resto de endpoints en 28.11) |
 
 ### Consumo por API

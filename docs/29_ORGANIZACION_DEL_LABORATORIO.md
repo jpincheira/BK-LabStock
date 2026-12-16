@@ -229,8 +229,10 @@ indica qué contiene y pide trasladarlo antes. Nada se elimina físicamente.
 
 ## 29.15 «Acerca de»
 
-Al pie del menú lateral, **Acerca de** (disponible para cualquier usuario) abre una ventana compacta y solo
-informativa. Debajo del acceso se ve siempre `BK-LabStock · vX.Y.Z`, que también la abre.
+Al final del menú lateral, inmediatamente después de **Ayuda** (desde la 1.9.0 forma parte del menú y se
+desplaza con él; ya no es un pie fijo), **Acerca de** (disponible para cualquier usuario) abre una ventana
+compacta y solo informativa. Con el menú expandido, debajo del acceso se ve `BK-LabStock · vX.Y.Z`, que también
+la abre.
 
 Desde la **1.7.1** la ventana muestra únicamente:
 

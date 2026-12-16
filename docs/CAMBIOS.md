@@ -1,5 +1,50 @@
 # Historial de cambios
 
+## 1.9.0 — 16-12-2026 (selección gráfica de muestras CSV y menú lateral plegable)
+
+**Nuevas funcionalidades**
+- Importación CSV con dos racks lado a lado: **rack de origen — equipo de extracción** (las muestras del CSV en
+  sus posiciones originales A1, B1 …, con etiquetas de filas y columnas) y **rack de destino — almacenamiento**
+  (posiciones propuestas). En pantallas pequeñas se apilan.
+- Selección de muestras **solo con el mouse**, sin digitar rangos ni usar Ctrl o Shift: clic para agregar o
+  quitar, arrastre por recorrido (agrega, o quita si comienza sobre una seleccionada, sin alternar al pasar dos
+  veces), arrastre rectangular (A1 → D3), clic en etiquetas de fila o columna, y **Todas · Ninguna · Invertir**.
+  Selecciones discontinuas sin perder las anteriores. Teclado como alternativa (flechas y barra espaciadora).
+- Estados diferenciados con color e indicador, en modo claro y oscuro: seleccionada, no seleccionada, ya
+  almacenada (azul, con su ubicación), inválida, sin capacidad, sin muestra o vacía y recorrida durante el gesto.
+  Número de orden visible siempre; tooltip con código, posición original y número de orden; vista compacta o con
+  códigos. Geometría del extractor deducida del archivo (placas de 24, 48, 96, 384 … posiciones).
+- Rack de destino **dinámico**: se recalcula al soltar el gesto (con debounce, sin una petición por posición
+  recorrida), propone solo las seleccionadas y sin huecos, y destaca la posición propuesta de la muestra
+  inspeccionada en el origen. Resumen compacto con seleccionadas, no seleccionadas, ya almacenadas, sin muestra,
+  errores, capacidad disponible, necesaria y faltante, primera y última posición. El botón indica
+  «Almacenar N muestras».
+- Apartado **Incidencias** para los registros con coordenada malformada o repetida, o código repetido.
+- Menú lateral con **grupos plegables** (acordeón independiente por grupo, con icono e indicador), estado
+  guardado en el navegador, expansión automática del grupo de la página activa y **Contraer todo**. El modo
+  compacto (solo iconos) se conserva.
+- **Acerca de** pasa al flujo del menú, como última opción inmediatamente después de **Ayuda** (sin pie fijo).
+
+**Mejoras**
+- El orden de almacenamiento es siempre el canónico del extractor (A1, B1 … H1, A2 …), cualquiera sea el orden de
+  los clics; lo garantiza el servidor.
+- Los registros inválidos y las muestras ya almacenadas no se seleccionan y ya no bloquean al resto del archivo;
+  las no seleccionadas no son errores y pueden reincorporarse antes de confirmar.
+- Reimportar el mismo CSV en otro rack muestra las ya almacenadas en azul y propone solo las restantes.
+- La tabla de registros queda como vista secundaria opcional.
+
+**Seguridad y compatibilidad**
+- Se conservan todas las garantías de 1.8.0: vista previa validada por el servidor, transacción todo o nada,
+  idempotencia, prevención de duplicados, bloqueo de sesión, control de concurrencia, detección de cambios del
+  rack y auditoría. El `preview_id` corresponde exactamente a la selección vigente; una respuesta antigua del
+  servidor no sobrescribe una selección más reciente y el botón de almacenar se deshabilita mientras se recalcula.
+- API: `csv-preview` y `csv-commit` aceptan `selected` (filas del CSV, un conjunto) y la respuesta añade
+  `catalog`, `source_layout` y, en el resumen, `selected` y `unselected`. Sin `selected` el comportamiento es el
+  de 1.8.0.
+- **Sin migraciones** de base de datos ni dependencias nuevas. Las preferencias nuevas viven en el navegador
+  (`labstock:nav-groups`, `labstock:csv-select-mode`, `labstock:csv-source-view`), separadas de las existentes.
+  BK-LabStock Manager reconoce la nueva versión sin cambios.
+
 ## 1.8.0 — 15-12-2026 (almacenamiento masivo de muestras desde el CSV de equipos de extracción)
 
 **Nuevas funcionalidades**

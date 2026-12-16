@@ -26,7 +26,7 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 </ol>
 <h2 id="pruebas">Pruebas</h2>
 <!-- PRUEBAS:INICIO (generado desde validacion/pruebas.json; no editar a mano) -->
-<p>146 pruebas, 94 críticas.</p>
+<p>151 pruebas, 96 críticas.</p>
 <table>
 <thead>
 <tr>
@@ -1207,6 +1207,46 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <td>Automatizada (backend/tests/test_samples_csv.py, frontend/src/test/samples-csv.test.tsx y e2e/samples-csv.mjs) y verificación manual: Escanee 5 muestras, importe un CSV, escanee otra, finalice. Busque una muestra importada y abra su historial.</td>
 <td>Un solo contador y un cursor continuo; la búsqueda muestra la ubicación definitiva; el historial indica «Importación CSV», archivo, posición en el extractor y lote.</td>
 </tr>
+<tr>
+<td>VAL-C05</td>
+<td>Muestras: importación CSV del extractor</td>
+<td><strong>Sí</strong></td>
+<td>Selección gráfica en el rack de origen solo con el mouse</td>
+<td>Automatizada (backend/tests/test_samples_csv.py, frontend/src/test/samples-csv.test.tsx y e2e/samples-csv.mjs) y verificación manual: Cargue el CSV de 96 posiciones. Pulse «Ninguna». Haga clic en una muestra, arrastre sobre varias, arrastre comenzando en una seleccionada, use el modo «Rectángulo» de A1 a D3 y pulse una etiqueta de fila y una de columna. Suelte el botón una vez fuera del rack.</td>
+<td>Cada clic agrega o quita una muestra sin perder las demás; el arrastre agrega (o quita, si comenzó sobre una seleccionada) cada posición una sola vez; el rectángulo agrega el bloque; filas y columnas se seleccionan o quitan completas; el gesto termina aunque se suelte fuera; nunca hay que digitar números ni usar Ctrl o Shift.</td>
+</tr>
+<tr>
+<td>VAL-C06</td>
+<td>Muestras: importación CSV del extractor</td>
+<td><strong>Sí</strong></td>
+<td>Selección discontinua y orden canónico</td>
+<td>Automatizada (backend/tests/test_samples_csv.py, frontend/src/test/samples-csv.test.tsx y e2e/samples-csv.mjs) y verificación manual: Con el CSV de 96 muestras pulse «Ninguna», arrastre sobre las muestras 40 a 49 y después sobre la 1 a la 10. Revise el rack de destino y almacene.</td>
+<td>Quedan 20 seleccionadas; el destino propone 20 posiciones seguidas sin huecos; el botón dice «Almacenar 20 muestras»; se almacenan en el orden 1 … 10, 40 … 49 según el orden de llenado del rack.</td>
+</tr>
+<tr>
+<td>VAL-C07</td>
+<td>Muestras: importación CSV del extractor</td>
+<td>No</td>
+<td>Reimportación y muestras restantes</td>
+<td>Automatizada (backend/tests/test_samples_csv.py, frontend/src/test/samples-csv.test.tsx y e2e/samples-csv.mjs) y verificación manual: Después de almacenar parte de un CSV, finalice, elija otro rack y cargue el mismo archivo. Seleccione las restantes y almacénelas. Intente elegir una ya almacenada.</td>
+<td>Las ya almacenadas aparecen en azul con su ubicación y no se pueden seleccionar; las restantes se almacenan sin duplicados; las no seleccionadas nunca se informan como errores.</td>
+</tr>
+<tr>
+<td>VAL-N01</td>
+<td>Menú lateral</td>
+<td>No</td>
+<td>Grupos plegables y persistencia</td>
+<td>Automatizada (frontend/src/test/sidebar.test.tsx, frontend/src/test/about.test.tsx y e2e/about.mjs) y verificación manual: Contraiga dos grupos del menú, cambie de página, recargue el navegador, contraiga y expanda el menú horizontalmente y navegue a una página de un grupo contraído. Use «Contraer todo».</td>
+<td>Los grupos se expanden o contraen por separado y conservan su estado; el grupo de la página activa se expande al navegar; «Contraer todo» los contrae todos; nombres, rutas y permisos no cambian; en el modo compacto se accede a todos los módulos con tooltips.</td>
+</tr>
+<tr>
+<td>VAL-N02</td>
+<td>Menú lateral</td>
+<td>No</td>
+<td>«Acerca de» en el flujo del menú</td>
+<td>Automatizada (frontend/src/test/sidebar.test.tsx, frontend/src/test/about.test.tsx y e2e/about.mjs) y verificación manual: Desplace el menú lateral hasta el final y abra «Acerca de», con el menú expandido y con el menú compacto.</td>
+<td>«Acerca de» es la última opción, inmediatamente después de «Ayuda»; se desplaza con el menú, sin pie fijo; abre la misma ventana modal con los mismos créditos y versión.</td>
+</tr>
 </tbody>
 </table>
 <!-- PRUEBAS:FIN -->
@@ -1216,4 +1256,4 @@ usuarios) funciona; no reemplaza la validación que exija su sistema de gestión
 <li>100 % de las pruebas críticas aprobadas.</li>
 <li>Las no críticas rechazadas tienen un plan de corrección con fecha y responsable.</li>
 <li>Repetir las pruebas afectadas después de cada actualización mayor o cambio de servidor.</li>
-</ul><p class="pie">LabStock Manager 1.8.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>
+</ul><p class="pie">LabStock Manager 1.9.0 · 18. Validación funcional antes de la puesta en producción</p></body></html>

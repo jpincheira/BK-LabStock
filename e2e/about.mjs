@@ -1,4 +1,4 @@
-// Prueba de extremo a extremo de la ventana «Acerca de» (1.7.1) en un navegador real.
+// Prueba de extremo a extremo de la ventana «Acerca de» (1.7.1; en el flujo del menú plegable desde 1.9.0) en un navegador real.
 // Uso: BASE_URL=http://127.0.0.1:5183 node e2e/about.mjs  (base de datos vacía; ver e2e/run.sh about)
 //
 // Comprueba el apilamiento REAL (no el DOM de jsdom): para cada pantalla se pregunta al navegador qué elemento queda
@@ -167,7 +167,7 @@ try {
   check("Contenido: sin los elementos retirados (eslogan, actualizaciones, información técnica, enlaces extra)", !/(Buscar actualizaciones|Información técnica|Copiar información|Versiones publicadas|Reportar un problema|Documentación|Sistema integral|OpenAI|Anthropic)/.test(text)
     && (await panel.getByRole("button").count()) === 1 && (await panel.getByRole("link").count()) === 1);
   check("Versión: aparece una sola vez y es la que informa el servidor", (text.match(new RegExp(version.replace(/\./g, "\\."), "g")) ?? []).length === 1 && (await page.getByTestId("about-version").innerText()) === `Versión ${version}`);
-  check("Versión: el pie del menú lateral coincide con el servidor", (await page.locator('[data-testid="sidebar-version"]').innerText()) === `BK-LabStock · v${version}`);
+  check("Versión: la versión del menú lateral coincide con el servidor", (await page.locator('[data-testid="sidebar-version"]').innerText()) === `BK-LabStock · v${version}`);
   const repo = panel.getByRole("link", { name: /Repositorio en GitHub/ });
   check("Repositorio: una sola fila-enlace que abre en una pestaña nueva de forma segura", (await repo.getAttribute("href")) === REPO && (await repo.getAttribute("target")) === "_blank" && /noopener/.test(await repo.getAttribute("rel")) && /noreferrer/.test(await repo.getAttribute("rel")));
   const geo = await panel.evaluate((el) => { const r = el.getBoundingClientRect(); const logo = el.querySelector("img").getBoundingClientRect(); return { w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2, logo: logo.height, scroll: el.scrollHeight > el.clientHeight + 1, vw: innerWidth, vh: innerHeight }; });
@@ -201,7 +201,7 @@ try {
   check("Cierre: el icono X la cierra", true);
   await page.locator('[data-testid="sidebar-version"]').click();
   await panel.waitFor();
-  check("Menú lateral: el nombre y la versión del pie también abren la ventana", true);
+  check("Menú lateral: el nombre y la versión bajo «Acerca de» también abren la ventana", true);
   await closeAbout();
 
   // ------------------------------------------------------------------ Caso 6: modo oscuro
@@ -381,6 +381,64 @@ try {
   await closeAbout();
   await api("PUT", "/personalization/", { theme: prev.theme ?? {} });
   await api("PUT", "/settings/", { app_name: prevName });
+
+  // ------------------------------------------------------------------ Caso 13 (1.9.0): menú plegable y «Acerca de» en el flujo del menú
+  await page.goto(BASE);
+  await page.getByText("Ingresos y egresos por mes").waitFor();
+  await page.evaluate(() => localStorage.removeItem("labstock:nav-groups"));
+  await page.reload();
+  await page.getByText("Ingresos y egresos por mes").waitFor();
+  const nav = page.locator('[data-testid="sidebar-nav"]');
+  const layoutInfo = await page.evaluate(() => {
+    const aside = document.querySelector("aside"), navEl = aside.querySelector("nav"), about = navEl.querySelector('[data-testid="about-entry"]');
+    const items = [...navEl.querySelectorAll("a, [data-testid='about-entry'] button[title]")].map((e) => e.textContent.trim());
+    return { children: [...aside.children].map((c) => c.tagName), inNav: !!about, pos: about && getComputedStyle(about).position, last2: items.slice(-2) };
+  });
+  check("Menú 1.9.0: «Acerca de» es el último elemento, justo después de «Ayuda»", JSON.stringify(layoutInfo.last2) === JSON.stringify(["Ayuda", "Acerca de"]), JSON.stringify(layoutInfo.last2));
+  check("Menú 1.9.0: sin contenedor inferior fijo; «Acerca de» está dentro del menú y no es fixed ni sticky", layoutInfo.inNav && layoutInfo.pos === "static" && JSON.stringify(layoutInfo.children) === JSON.stringify(["DIV", "NAV"]), JSON.stringify(layoutInfo));
+  const aboutY = async () => (await trigger.boundingBox()).y;
+  const y0 = await aboutY();
+  await nav.evaluate((el) => { el.scrollTop = 0; });
+  const y1 = await aboutY();
+  await nav.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  const y2 = await aboutY();
+  check("Menú 1.9.0: «Acerca de» se desplaza junto con las demás opciones", y1 !== y2 || (await nav.evaluate((el) => el.scrollHeight <= el.clientHeight)), `${y0} ${y1} ${y2}`);
+  await openAbout();
+  check("Menú 1.9.0: «Acerca de» abre la misma ventana modal desde su nueva ubicación", (await dialog.getAttribute("aria-modal")) === "true");
+  await closeAbout();
+  const group = (k) => page.locator(`[data-testid="nav-group"][data-group="${k}"]`);
+  const head = (k) => group(k).locator("button").first();
+  await head("Administración").click();
+  await head("Abastecimiento").click();
+  check("Grupos: se contraen de forma independiente", (await group("Administración").getAttribute("data-expanded")) === "0" && (await group("Abastecimiento").getAttribute("data-expanded")) === "0" && (await group("Análisis").getAttribute("data-expanded")) === "1");
+  check("Grupos: un grupo contraído oculta sus opciones", (await page.getByRole("link", { name: "Usuarios y permisos" }).count()) === 0);
+  await shot("09-menu-plegable");
+  await page.reload();
+  await page.getByText("Ingresos y egresos por mes").waitFor();
+  check("Grupos: la preferencia se conserva al recargar el navegador", (await group("Administración").getAttribute("data-expanded")) === "0" && (await group("Abastecimiento").getAttribute("data-expanded")) === "0");
+  await page.goto(`${BASE}/usuarios`);
+  await page.waitForTimeout(300);
+  check("Grupos: al navegar a una página de un grupo contraído, el grupo se expande", (await group("Administración").getAttribute("data-expanded")) === "1");
+  await page.getByRole("button", { name: "Contraer o expandir el menú" }).click();
+  check("Menú compacto: los grupos conservan su estado y «Acerca de» sigue accesible", (await group("Abastecimiento").getAttribute("data-expanded")) === "0" && (await trigger.count()) === 1);
+  check("Menú compacto: cada opción conserva su tooltip", (await page.getByRole("link", { name: "Usuarios y permisos" }).getAttribute("title")) === "Usuarios y permisos");
+  await head("Abastecimiento").click();
+  check("Menú compacto: el submenú se abre desde el icono del grupo", (await page.getByRole("link", { name: "Órdenes de compra" }).count()) === 1);
+  const overlapCompact = await page.evaluate(() => { const a = document.querySelector("aside").getBoundingClientRect(); const n = document.querySelector("aside nav"); return { w: a.width, hscroll: n.scrollWidth > n.clientWidth + 1 }; });
+  check("Menú compacto: sin desplazamiento horizontal ni superposiciones", overlapCompact.w <= 60 && !overlapCompact.hscroll, JSON.stringify(overlapCompact));
+  await page.evaluate(() => { document.documentElement.classList.add("dark"); scrollTo(0, 0); });
+  await shot("10-menu-compacto-oscuro");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.getByRole("button", { name: "Contraer o expandir el menú" }).click();
+  await page.locator('[data-testid="nav-collapse-all"]').click();
+  check("«Contraer todo»: contrae todos los grupos", (await page.locator('[data-testid="nav-group"][data-expanded="1"]').count()) === 0);
+  await page.reload();
+  await page.locator('[data-testid="nav-group"][data-group="Administración"][data-expanded="1"]').waitFor();
+  check("«Contraer todo»: se conserva al recargar, salvo el grupo de la página activa", (await page.locator('[data-testid="nav-group"][data-expanded="1"]').count()) === 1 && (await group("Administración").getAttribute("data-expanded")) === "1");
+  await shot("11-menu-contraido");
+  await page.evaluate(() => localStorage.removeItem("labstock:nav-groups"));
+  await page.goto(BASE);
+  await page.getByText("Ingresos y egresos por mes").waitFor();
 
   // ------------------------------------------------------------------ Casos 8 y 10, y cierre
   check("Sin Internet: la ventana no solicita ningún recurso externo (iconos y datos son locales)", external.length === 0, external.slice(0, 3).join(" | "));

@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AboutEntry, aiIcon, FRONTEND_VERSION } from "../components/About";
+import SidebarNav from "../components/SidebarNav";
+import { NAV } from "../nav";
 import { ABOUT, authValue, mockApi, renderApp } from "./helpers";
 
 const apiMock = vi.hoisted(() => ({ current: null as any }));
@@ -200,6 +202,36 @@ describe("«Acerca de»", () => {
     await user.click(await screen.findByRole("button", { name: "Acerca de" }));
     expect(await screen.findByText("No fue posible cargar la información de la versión.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cerrar" })).toBeInTheDocument();
+  });
+});
+
+describe("1.9.0 — ubicación en el menú", () => {
+  beforeEach(() => { auth.current = authValue(["inventory.view"]); onScan = vi.fn(); localStorage.clear(); });
+
+  const groups = NAV.map((g) => ({ key: g.group, group: g.group, icon: g.icon, items: g.items.filter((i) => !i.perm).map((i) => ({ ...i, _pos: 0 })) })).filter((g) => g.items.length);
+
+  it("«Acerca de» es el último elemento del menú, justo después de «Ayuda», y abre la misma ventana modal", async () => {
+    api = mockApi({ "/about/": ABOUT });
+    apiMock.current = api.fn;
+    const user = userEvent.setup();
+    renderApp(<aside><SidebarNav groups={groups} open navy={false} /></aside>);
+    const nav = screen.getByTestId("sidebar-nav");
+    const entries = [...nav.querySelectorAll("a, button[title='Acerca de']")].map((e) => e.textContent);
+    expect(entries.slice(-2)).toEqual(["Ayuda", "Acerca de"]);
+    await user.click(screen.getByRole("button", { name: "Acerca de" }));
+    const dialog = await screen.findByRole("dialog", { name: "Acerca de" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(within(dialog).getByText("TM. Jorge Pincheira Torres")).toBeInTheDocument();
+  });
+
+  it("en el menú compacto conserva el icono y el acceso, sin la versión", async () => {
+    api = mockApi({ "/about/": ABOUT });
+    apiMock.current = api.fn;
+    renderApp(<aside><SidebarNav groups={groups} open={false} navy /></aside>);
+    const about = screen.getByRole("button", { name: "Acerca de" });
+    expect(about.querySelector("svg")).not.toBeNull();
+    expect(about.className).toContain("nav-link");
+    expect(screen.queryByTestId("sidebar-version")).toBeNull();
   });
 });
 

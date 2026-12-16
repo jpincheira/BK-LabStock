@@ -130,3 +130,60 @@ def build(headers, rows, mapping, excluded=(), normalize=str.strip):
     out["entries"] = [e for e in entries if not e.reason]
     out["problems"] = sorted(problems, key=lambda e: e.row)
     return out
+
+
+# ------------------------------------------------------------------ 1.9.0: catálogo completo y geometría del extractor
+
+# Placas estándar (filas, columnas): se elige la menor que contenga todas las coordenadas del archivo.
+PLATES = ((2, 3), (3, 4), (4, 6), (6, 8), (8, 12), (16, 24), (32, 48))
+
+
+def catalog(headers, rows, mapping, normalize=str.strip):
+    """Todos los registros del archivo, con una identidad estable (la fila del CSV) e INDEPENDIENTE de la selección.
+
+    Lo usa la selección gráfica (1.9.0): el usuario elige qué registros almacenar, pero las muestras no elegidas
+    siguen existiendo en el catálogo y pueden reincorporarse. `seq` es el número de orden canónico de la muestra en
+    el extractor (por columnas: A1, B1 … H1, A2 …); nunca depende del orden en que el usuario las seleccione.
+
+    kind: «sample» (seleccionable), «no_sample», «bad_position», «duplicate_position» o «duplicate_code».
+    """
+    full = build(headers, rows, mapping, (), normalize=normalize)
+    problems = {e.row: e for e in full["problems"]}
+    valid = {e.row: e for e in full["entries"]}
+    code_col, pos_col = mapping["code"], mapping["position"]
+    out = []
+    for number, raw in enumerate(rows, start=2):
+        value = raw.get(code_col)
+        source = str(raw.get(pos_col) or "").strip()[:20]
+        try:
+            (col, row), label = parse_coord(source)
+        except ValueError:
+            col = row = None
+            label = source
+        item = {"row": number, "code": "" if is_no_sample(value) else normalize(str(value)), "source_position": label,
+                "r": row, "c": col - 1 if col else None, "kind": "sample", "message": "", "seq": None}
+        if is_no_sample(value):
+            item.update(kind="no_sample", message="Registro sin muestra («No Sample»).")
+        elif number in problems:
+            item.update(kind=problems[number].reason, message=problems[number].message)
+        elif number not in valid:  # no debería ocurrir: build clasifica todos los registros con muestra
+            item.update(kind="bad_position", message="Registro no reconocido.")
+        out.append(item)
+    ordered = sorted((i for i in out if i["kind"] != "no_sample" and i["r"] is not None),
+                     key=lambda i: (i["c"], i["r"], i["row"]))
+    for n, item in enumerate(ordered, start=1):
+        item["seq"] = n
+    return out
+
+
+def layout(items):
+    """Geometría del rack de origen: la menor placa estándar que contiene todas las coordenadas del archivo
+    (`reliable`); si ninguna las contiene, las dimensiones mínimas que las abarcan (`reliable` = False)."""
+    coords = [(i["r"], i["c"]) for i in items if i["r"] is not None]
+    max_r = max((r for r, _ in coords), default=7)
+    max_c = max((c for _, c in coords), default=11)
+    plate = next(((r, c) for r, c in PLATES if max_r < r and max_c < c), None)
+    rows, cols = plate or (max_r + 1, max_c + 1)
+    return {"rows": rows, "cols": cols, "row_labels": [alpha(i) for i in range(rows)],
+            "col_labels": [str(i + 1) for i in range(cols)], "reliable": plate is not None,
+            "name": f"Placa de {rows * cols} posiciones ({rows} × {cols})" if plate else f"Disposición de {rows} × {cols} (deducida del archivo)"}

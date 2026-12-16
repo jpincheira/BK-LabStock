@@ -597,7 +597,9 @@ class StorageSessionViewSet(ModuleEnabled, viewsets.GenericViewSet):
             raise BusinessError("Adjunte el archivo CSV exportado por el equipo de extracción.")
         result = csv_batch.run(session=session, user=request.user, upload=upload, commit=commit, request=request,
                                mapping=_json(request.data.get("mapping"), dict), excluded=_json(request.data.get("excluded"), list),
-                               limit=request.data.get("limit") or None, preview_id=str(request.data.get("preview_id") or ""),
+                               limit=request.data.get("limit") or None,
+                               selected=_json(request.data.get("selected"), list) if "selected" in request.data else None,
+                               preview_id=str(request.data.get("preview_id") or ""),
                                idempotency_key=str(request.data.get("idempotency_key") or ""))
         if commit:
             result["session"] = session_detail(self._mine(pk))
