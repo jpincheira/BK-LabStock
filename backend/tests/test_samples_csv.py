@@ -707,3 +707,162 @@ def test_single_scan_engine_is_unchanged(lab):
         lab.scan(s, "R-3", user=lab.w.operator)
     with pytest.raises(BusinessError):
         services.scan(session=s, user=s.user, code="R-3", client_id="")
+
+
+# ------------------------------------------------------------------ 1.9.0: selección gráfica de muestras
+
+def full96():
+    """CSV de 96 muestras: la n.º k ocupa la k-ésima posición del recorrido del extractor (A1=1, B1=2 … H12=96)."""
+    recs = [(f"{r}{c}", f"M{(c - 1) * 8 + ROWS.index(r) + 1:03d}") for r in ROWS for c in range(1, 13)]  # archivo por filas
+    return make_csv(recs)
+
+
+def rows_of(p, numbers):
+    """Filas del CSV de las muestras con esos números de orden canónico (seq)."""
+    by_seq = {i["seq"]: i["row"] for i in p["catalog"]}
+    return [by_seq[n] for n in numbers]
+
+
+def test_catalog_and_source_layout_of_a_96_plate(lab):
+    p = preview(lab.session(lab.rack()), full96())
+    cat = p["catalog"]
+    assert len(cat) == 96 and {i["kind"] for i in cat} == {"sample"} and not any(i["stored"] for i in cat)
+    assert p["source_layout"] == {"rows": 8, "cols": 12, "row_labels": list(ROWS), "col_labels": [str(i) for i in range(1, 13)],
+                                  "reliable": True, "name": "Placa de 96 posiciones (8 × 12)"}
+    a1 = next(i for i in cat if i["source_position"] == "A1")
+    b1 = next(i for i in cat if i["source_position"] == "B1")
+    h12 = next(i for i in cat if i["source_position"] == "H12")
+    assert (a1["seq"], a1["r"], a1["c"], a1["code"]) == (1, 0, 0, "M001")
+    assert (b1["seq"], h12["seq"]) == (2, 96)  # número de orden canónico: por columnas del extractor
+    assert sorted(i["row"] for i in cat) == list(range(2, 98))  # identidad estable: la fila del CSV
+    assert p["selection_mode"] is False and p["selected"] is None  # sin `selected`: comportamiento 1.8.0
+
+
+def test_catalog_reports_no_sample_invalid_and_duplicates(lab):
+    data = make_csv([("A1", "C1"), ("1A", "C2"), ("B2", "C4"), ("b02", "C5"), ("C1", "C1"), ("H12", "No Sample")])
+    p = preview(lab.session(lab.rack()), data)
+    kinds = {(i["source_position"], i["code"]): i["kind"] for i in p["catalog"]}
+    assert kinds == {("A1", "C1"): "sample", ("1A", "C2"): "bad_position", ("B2", "C4"): "duplicate_position",
+                     ("B2", "C5"): "duplicate_position", ("C1", "C1"): "duplicate_code", ("H12", ""): "no_sample"}
+    assert next(i for i in p["catalog"] if i["code"] == "C2")["r"] is None  # imposible de representar en el rack
+    # Con la selección gráfica los registros inválidos no se eligen: no bloquean el almacenamiento de los válidos.
+    good = [i["row"] for i in p["catalog"] if i["kind"] == "sample"]
+    p2 = preview(lab.session(lab.rack()), data, selected=good)
+    assert (p2["summary"]["ready"], p2["summary"]["errors"], p2["summary"]["selected"]) == (1, 0, 1)
+
+
+@pytest.mark.parametrize("coords,expected", [(["A1", "D6"], (4, 6, True)), (["A1", "F8"], (6, 8, True)), (["P24"], (16, 24, True)),
+                                             (["A1", "H13"], (16, 24, True)), (["AH50"], (34, 50, False)), ([], (8, 12, True))])
+def test_source_layout_adapts_to_the_extractor_geometry(coords, expected):
+    items = [{"r": extractor.alpha_index(c.rstrip("0123456789")), "c": int(c.lstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ")) - 1} for c in coords]
+    lay = extractor.layout(items)
+    assert (lay["rows"], lay["cols"], lay["reliable"]) == expected and len(lay["row_labels"]) == expected[0]
+
+
+def test_discontinuous_selection_is_stored_in_canonical_order_whatever_the_click_order(lab):
+    rack = lab.rack()
+    s = lab.session(rack)
+    first = preview(s, full96())
+    # El usuario hace clic primero en las muestras 40 a 49 y después en la 1 a 10: el orden enviado no importa.
+    clicked = rows_of(first, range(49, 39, -1)) + rows_of(first, range(10, 0, -1))
+    p = preview(s, full96(), selected=clicked)
+    sm = p["summary"]
+    assert (sm["selected"], sm["unselected"], sm["ready"], sm["errors"]) == (20, 76, 20, 0)
+    expected = [f"M{n:03d}" for n in [*range(1, 11), *range(40, 50)]]
+    assert [r["code"] for r in p["rows"] if r["status"] == "ready"] == expected
+    assert [r["order"] for r in p["rows"]] == list(range(1, 21))
+    # Sin espacios artificiales: 20 posiciones consecutivas del recorrido del rack (por filas).
+    targets = [r["target"] for r in p["rows"]]
+    assert targets == [f"A{c}" for c in range(1, 13)] + [f"B{c}" for c in range(1, 9)]
+    assert (sm["first_position"], sm["last_position"], sm["next_position_after"]) == ("A1", "B8", "B9")
+    assert p["selected"] == sorted(clicked)
+    commit(s, full96(), prev=p, selected=list(reversed(clicked)))
+    assert stored_map(rack) == dict(zip(expected, targets))
+    batch = StorageImportBatch.objects.get()
+    assert (batch.stored_count, batch.excluded_count) == (20, 76)
+
+
+def test_preview_id_matches_the_current_selection_only(lab):
+    s = lab.session(lab.rack())
+    base = preview(s, full96())
+    a = preview(s, full96(), selected=rows_of(base, range(1, 11)))
+    b = preview(s, full96(), selected=rows_of(base, range(1, 12)))
+    same = preview(s, full96(), selected=list(reversed(rows_of(base, range(1, 11)))))
+    assert a["preview_id"] != b["preview_id"] and a["preview_id"] == same["preview_id"]
+    with pytest.raises(services.Conflict) as e:  # vista previa de otra selección: no se almacena nada
+        commit(s, full96(), prev=a, selected=rows_of(base, range(1, 12)))
+    assert e.value.extra["reason"] == "preview_stale" and not Sample.objects.exists()
+    with pytest.raises(BusinessError) as e:  # selección vacía
+        commit(s, full96(), selected=[])
+    assert e.value.extra["reason"] == "empty"
+
+
+def test_unselected_samples_can_be_reselected_and_stored_later_in_another_rack(lab):
+    rack = lab.rack()
+    s = lab.session(rack)
+    base = preview(s, full96())
+    commit(s, full96(), selected=rows_of(base, range(1, 21)))
+    # Se vuelve a cargar el mismo CSV en otro rack: las 20 ya almacenadas aparecen como tales (no seleccionables).
+    other = lab.rack()
+    s2 = lab.session(other)
+    p = preview(s2, full96())
+    stored = [i for i in p["catalog"] if i["stored"]]
+    stored.sort(key=lambda i: i["seq"])
+    assert [i["seq"] for i in stored] == list(range(1, 21)) and stored[0]["stored_at"] == f"{rack.display_name} · A1"
+    remaining = [i["row"] for i in p["catalog"] if i["kind"] == "sample" and not i["stored"]]
+    p2 = preview(s2, full96(), selected=remaining)
+    assert (p2["summary"]["ready"], p2["summary"]["errors"]) == (76, 0) and p2["rows"][0]["target"] == "A1"
+    # Prevención de duplicados intacta: si se elige una ya almacenada, el motor la rechaza y el lote no procede.
+    p3 = preview(s2, full96(), selected=remaining + [stored[0]["row"]])
+    assert [r["reason"] for r in p3["rows"] if r["status"] == "error"] == ["already_stored"]
+    with pytest.raises(BusinessError):
+        commit(s2, full96(), prev=p3, selected=remaining + [stored[0]["row"]])
+    commit(s2, full96(), selected=remaining)
+    assert len(stored_map(other)) == 76 and Sample.objects.count() == 96
+
+
+def test_selection_with_occupied_destination_and_insufficient_capacity(lab):
+    small = lab.rack(template=template(lab, "4 × 6", rows=4, cols=6))
+    s = lab.session(small)
+    for i in range(4):
+        lab.scan(s, f"OC{i}")  # A1–A4 ocupadas
+    base = preview(s, full96())
+    p = preview(s, full96(), selected=rows_of(base, range(1, 11)))
+    assert [r["target"] for r in p["rows"]] == ["A5", "A6", *[f"B{c}" for c in range(1, 7)], "C1", "C2"]
+    p = preview(s, full96(), selected=rows_of(base, range(1, 31)))
+    sm = p["summary"]
+    assert (sm["ready"], sm["missing_positions"], sm["usable_positions"], sm["suggested_limit"]) == (20, 10, 20, 20)
+    p = preview(s, full96(), selected=rows_of(base, range(1, 31)), limit=20)
+    assert (p["summary"]["ready"], p["summary"]["deferred"], p["summary"]["errors"]) == (20, 10, 0)
+    assert [r["code"] for r in p["rows"] if r["status"] == "deferred"] == [f"M{n:03d}" for n in range(21, 31)]
+
+
+def test_selection_is_sent_through_the_api_as_json(lab):
+    w = lab.w
+    rack = lab.rack()
+    c = w.client(w.supervisor)
+    sid = c.post("/api/samples/sessions/", {"rack": rack.id, "defaults": {}}, format="json").data["id"]
+    url = f"/api/samples/sessions/{sid}/csv-"
+    base = c.post(url + "preview/", {"file": up(full96())}, format="multipart").data
+    sel = json.dumps(rows_of(base, [44, 3, 2]))
+    p = c.post(url + "preview/", {"file": up(full96()), "selected": sel}, format="multipart").data
+    assert [r["code"] for r in p["rows"]] == ["M002", "M003", "M044"] and p["summary"]["selected"] == 3
+    r = c.post(url + "commit/", {"file": up(full96()), "selected": sel, "preview_id": p["preview_id"], "idempotency_key": "k9"}, format="multipart")
+    assert r.status_code == 201 and r.data["result"]["stored"] == 3 and r.data["result"]["excluded"] == 93
+    assert c.post(url + "preview/", {"file": up(full96()), "selected": "no-json"}, format="multipart").status_code == 400
+
+
+def test_upgrade_from_1_8_0_needs_no_migration_and_keeps_the_old_contract(lab):
+    """1.9.0 no cambia el modelo de datos: una base 1.8.0 se actualiza sin migraciones y el contrato anterior
+    (sin `selected`, con `excluded` y `limit`) sigue funcionando igual, junto a los lotes ya guardados."""
+    from io import StringIO
+
+    from django.core.management import call_command
+    out = StringIO()
+    call_command("makemigrations", "samples", "--check", "--dry-run", stdout=out)  # falla si faltara una migración
+    rack = lab.rack()
+    s = lab.session(rack)
+    old = commit(s, full96(), excluded=[2, 3])  # lote guardado «a la 1.8.0»
+    assert old["result"]["stored"] == 94 and StorageImportBatch.objects.get().excluded_count == 2
+    p = preview(lab.session(lab.rack()), full96())
+    assert p["selection_mode"] is False and sum(i["stored"] for i in p["catalog"]) == 94

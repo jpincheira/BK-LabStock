@@ -188,7 +188,8 @@ lateral es `position: sticky`, lo que crea un contexto propio en la capa base; h
 dibujaba dentro de ella, así que su `z-50` no salía de ese contexto y cualquier elemento posicionado del
 contenido que viniera después en el documento (el contenedor `position: relative` de los gráficos, sus
 tooltips) se pintaba encima. Además heredaba el color de texto de la barra lateral. Subir el número no lo
-resolvía.
+resolvía. (Desde la 1.9.0 el acceso «Acerca de» es una opción más del menú, tras «Ayuda»; la ventana sigue
+dibujándose en el portal.)
 
 **`ModalLayer`** (`frontend/src/components/ModalLayer.tsx`) dibuja la ventana con `createPortal` en
 `document.body`, de modo que compite en la raíz del documento. El portal conserva los contextos de React

@@ -3,8 +3,8 @@
 # Uso: e2e/run.sh            (recorrido general)
 #      e2e/run.sh samples    (módulo de almacenamiento de muestras)
 #      e2e/run.sh organization   (organización del laboratorio, versión 1.7.0)
-#      e2e/run.sh samples-csv    (importación de muestras desde el CSV del extractor, versión 1.8.0)
-#      e2e/run.sh about          (ventana «Acerca de»: diseño, apilamiento real e interacción, versión 1.7.1)
+#      e2e/run.sh samples-csv    (importación CSV del extractor 1.8.0, selección gráfica con el mouse 1.9.0)
+#      e2e/run.sh about          («Acerca de» 1.7.1 y menú lateral plegable 1.9.0)
 # Requisitos: PostgreSQL local accesible con las credenciales de desarrollo, backend/.venv y frontend/node_modules.
 set -euo pipefail
 cd "$(dirname "$0")/.."

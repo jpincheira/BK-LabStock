@@ -10,6 +10,13 @@ Vista previa y confirmación ejecutan el MISMO código bajo el bloqueo del rack 
 - La confirmación vuelve a leer el archivo, recalcula todo y solo confirma si el plan obtenido coincide con el que
   el usuario aceptó y no hay errores. Es todo o nada: ante cualquier diferencia o error se revierte el lote entero.
 - `idempotency_key` hace que un doble clic o un reintento devuelva el lote ya guardado en vez de repetirlo.
+
+1.9.0 — selección gráfica: `selected` (filas del CSV elegidas por el usuario en el rack de origen) reemplaza a la
+lista de exclusiones. Es un CONJUNTO: el servidor ignora el orden en que llegó y siempre procesa en el orden canónico
+del extractor. Toda fila con muestra que no esté en `selected` queda excluida (no seleccionada, que no es un error).
+La respuesta incluye además el catálogo completo del archivo (`catalog`), estable e independiente de la selección,
+y la geometría deducida del extractor (`source_layout`). El `preview_id` se firma sobre la exclusión efectiva, así
+que corresponde exactamente a la selección vigente: cualquier cambio de selección exige una vista previa nueva.
 """
 import json
 from dataclasses import dataclass
@@ -22,7 +29,7 @@ from apps.core.exceptions import BusinessError
 
 from . import config, extractor, services
 from .geometry import FILL_CHOICES
-from .models import StorageImportBatch, StorageScanEvent
+from .models import Sample, StorageImportBatch, StorageScanEvent
 
 CAPACITY_REASONS = ("rack_full", "sequence_exhausted")
 FILL_LABELS = dict(FILL_CHOICES)
@@ -75,21 +82,36 @@ def batch_row(batch):
             "first_position": labels[0] if labels else None, "last_position": labels[-1] if labels else None}
 
 
-def _clean_args(excluded, limit):
+def _clean_args(excluded, limit, selected=None):
     try:
         excluded = sorted({int(x) for x in (excluded or [])})
         limit = int(limit) if limit not in (None, "") else None
+        selected = None if selected is None else sorted({int(x) for x in selected})
     except (TypeError, ValueError):
         raise BusinessError("Parámetros de la importación no válidos.")
     if limit is not None and limit < 1:
         raise BusinessError("El tamaño del lote debe ser de al menos una muestra.")
-    return excluded, limit
+    return excluded, limit, selected
+
+
+def _mark_stored(items):
+    """Marca en el catálogo las muestras que YA están almacenadas (p. ej. al volver a cargar el mismo CSV para
+    almacenar las restantes en otro rack). Solo lectura: la prevención de duplicados la sigue haciendo el motor."""
+    codes = {i["code"] for i in items if i["code"] and i["kind"] != "no_sample"}
+    found = {}
+    for barcode, rack_name, label in Sample.objects.filter(barcode__in=codes, status=Sample.Status.STORED).values_list(
+            "barcode", "position__rack__display_name", "position__label"):
+        found[barcode] = f"{rack_name or 'rack'} · {label}" if label else "almacenada"
+    for i in items:
+        i["stored"] = i["kind"] == "sample" and i["code"] in found
+        i["stored_at"] = found.get(i["code"]) if i["stored"] else None
+    return items
 
 
 def run(*, session, user, upload, mapping=None, excluded=None, limit=None, commit=False, preview_id="",
-        idempotency_key="", request=None):
+        idempotency_key="", request=None, selected=None):
     """Vista previa (`commit=False`) o confirmación (`commit=True`) de un lote. Ver la cabecera del módulo."""
-    excluded, limit = _clean_args(excluded, limit)
+    excluded, limit, selected = _clean_args(excluded, limit, selected)
     idempotency_key = str(idempotency_key or "")[:64]
     if commit and not idempotency_key:
         raise BusinessError("Falta la clave de idempotencia del lote.")
@@ -114,6 +136,13 @@ def run(*, session, user, upload, mapping=None, excluded=None, limit=None, commi
         out["summary"] = {"total_rows": len(rows)}
         return out
 
+    items = _mark_stored(extractor.catalog(headers, rows, mapping, normalize=services.normalize_code))
+    out.update(catalog=items, source_layout=extractor.layout(items), selection_mode=selected is not None)
+    if selected is not None:
+        # Selección gráfica: lo no elegido queda excluido. El orden de `selected` no importa (es un conjunto).
+        chosen = set(selected)
+        excluded = sorted(set(excluded) | {i["row"] for i in items if i["kind"] != "no_sample" and i["row"] not in chosen})
+        selected = sorted(chosen & {i["row"] for i in items if i["kind"] != "no_sample"})
     parsed = extractor.build(headers, rows, mapping, excluded, normalize=services.normalize_code)
     entries = parsed["entries"]
     deferred = entries[limit:] if limit is not None else []
@@ -174,7 +203,9 @@ def run(*, session, user, upload, mapping=None, excluded=None, limit=None, commi
                    "first_position": next((r["target"] for r in table if r["status"] == "ready"), None),
                    "last_position": next((r["target"] for r in reversed(table) if r["status"] == "ready"), None),
                    "next_position_after": after_pos.label if after_pos else None, "next_reason_after": after_reason}
-        out.update(rows=table, summary=summary, preview_id=digest, limit=limit, excluded=excluded)
+        if selected is not None:
+            summary.update(selected=len(selected), unselected=parsed["excluded"])
+        out.update(rows=table, summary=summary, preview_id=digest, limit=limit, excluded=excluded, selected=selected)
 
         if not commit:
             transaction.set_rollback(True)  # vista previa: no se guarda nada

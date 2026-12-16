@@ -1,4 +1,4 @@
-# 28. Almacenamiento y trazabilidad de muestras (1.6.0; importación desde el CSV del extractor en 1.8.0)
+# 28. Almacenamiento y trazabilidad de muestras (1.6.0; importación desde el CSV del extractor en 1.8.0; selección gráfica en 1.9.0)
 
 Módulo integrado en BK-LabStock (misma base de datos, mismos usuarios, permisos, secciones, auditoría,
 respaldos y apariencia) para registrar **dónde está físicamente cada muestra biológica**: sede, piso,
@@ -219,15 +219,22 @@ extractor. No hay un módulo nuevo en el menú: todo ocurre en **Almacenar muest
 5. **Cargue el archivo** con **Seleccionar archivo CSV**. Si el formato es el del extractor de referencia, las
    columnas se reconocen solas; si es de otro equipo, indique qué columna tiene el **código de muestra** y cuál
    la **posición en el extractor**.
-6. **Revise las posiciones propuestas.** La vista previa muestra archivo, rack, orden de llenado, próxima
-   posición, registros leídos, muestras detectadas, registros sin muestra, posiciones disponibles y una tabla
-   *Orden · Código · Posición extractor · Posición destino · Estado*. En la cuadrícula del rack las posiciones
-   propuestas aparecen en violeta con línea discontinua y su número de orden, junto a las ocupadas, libres,
-   bloqueadas y reservadas. Al pulsar una fila se destaca su posición; al pulsar una posición propuesta se ve
-   qué muestra irá ahí. **La vista previa no guarda nada.**
-7. **Confirme** con **Almacenar N muestras**. Se almacena el **lote completo o nada**. El resumen indica
-   muestras almacenadas, registros sin muestra, primera, última y próxima posición.
-8. **Continúe escaneando**, importe otro CSV o **finalice** la sesión. Puede alternar entre ambas modalidades
+6. **Elija las muestras con el mouse (1.9.0).** Aparecen dos racks, uno al lado del otro (uno sobre otro en
+   pantallas pequeñas): el **rack de origen — equipo de extracción**, con las muestras del archivo en sus
+   posiciones originales (A1, B1 …), y el **rack de destino — almacenamiento**, con las posiciones propuestas.
+   Al cargar el archivo quedan seleccionadas todas las muestras que se pueden almacenar. Vea
+   [28.5 ter](#285-ter-seleccionar-muestras-en-el-rack-de-origen-190).
+7. **Revise las posiciones propuestas.** El resumen indica archivo, muestras detectadas, seleccionadas, no
+   seleccionadas, ya almacenadas, registros sin muestra, errores, capacidad disponible y faltante, primera y
+   última posición propuesta y la próxima posición disponible. En el rack de destino las posiciones propuestas
+   aparecen en violeta con línea discontinua y su número de orden, junto a las ocupadas, libres, bloqueadas y
+   reservadas. Al pasar el cursor sobre una muestra del extractor se destaca su posición propuesta; al pulsar una
+   posición propuesta se destaca la muestra en el extractor. **La vista previa no guarda nada.** La tabla
+   *N.º · Código · Posición extractor · Posición destino · Estado* sigue disponible con el botón **Tabla**.
+8. **Confirme** con **Almacenar N muestras** (N es la cantidad seleccionada). Se almacenan **todas las
+   seleccionadas o ninguna**. El resumen indica muestras almacenadas, no seleccionadas, registros sin muestra,
+   primera, última y próxima posición.
+9. **Continúe escaneando**, importe otro CSV o **finalice** la sesión. Puede alternar entre ambas modalidades
    cuantas veces quiera; el cursor y los contadores de la sesión siguen siendo uno solo.
 
 **El orden del CSV y el orden del rack son independientes**
@@ -260,16 +267,19 @@ BK-LabStock, que solo registra dónde queda físicamente cada muestra. Tampoco s
 **Errores que sí se informan** (por registro, con su motivo): código con formato o largo inválido, código
 repetido en el archivo, coordenada del extractor malformada o repetida, muestra ya almacenada (se indica dónde),
 muestra retirada temporalmente, sección sin acceso, temperatura o recipiente incompatibles, rack cerrado o
-unidad no operativa. Con errores no se almacena nada; use **Excluir estos registros y revisar de nuevo** para
-dejarlos fuera de forma explícita. Una muestra **registrada sin ubicación** se ubica (no se duplica). Nunca se
+unidad no operativa. Desde 1.9.0 los registros con coordenada malformada o repetida, o con un código repetido,
+aparecen en el apartado **Incidencias** y no se seleccionan (no bloquean al resto); las muestras ya almacenadas
+aparecen en azul y tampoco se seleccionan. Si una muestra seleccionada tiene un error, no se almacena nada; use
+**Quitar estas de la selección** para dejarla fuera. Una muestra **registrada sin ubicación** se ubica (no se duplica). Nunca se
 sobrescriben registros, se crean alícuotas ni se trasladan muestras desde otros racks.
 
 **Capacidad.** Se compara con las posiciones **realmente alcanzables** según el cursor, la estrategia y las
 restricciones del rack, no solo con los espacios libres. Si no alcanza, la vista previa muestra muestras
 detectadas, posiciones utilizables y faltantes, y ofrece finalizar para **elegir o crear otro rack** o
 **almacenar aquí solo las primeras N** (las demás quedan para otro rack; al cargar el mismo archivo en el rack
-siguiente, las ya almacenadas aparecen como tales y se excluyen con un clic). Nunca se crean racks ni se
-reparten muestras de forma automática.
+siguiente, las ya almacenadas aparecen en azul y no se seleccionan). Las muestras que no caben se marcan en el
+rack de origen como **sin capacidad** (ámbar). También puede quitar muestras de la selección hasta que quepan.
+Nunca se crean racks ni se reparten muestras de forma automática.
 
 **Seguridad del lote.** La confirmación vuelve a validar todo en el servidor, bajo el bloqueo del rack. Si el
 rack cambió después de la vista previa (por ejemplo, alguien escaneó una muestra), no se almacena nada y se
@@ -281,6 +291,53 @@ lote se guarda, el escaneo y la finalización quedan deshabilitados.
 ubicación, fecha, usuario y sesión) y además indica **Importación CSV**, el nombre del archivo, su posición en
 el extractor y el identificador del lote. En **Lecturas recientes** se marcan con «CSV» y el resumen de la
 sesión lista las importaciones. El archivo no se conserva.
+
+## 28.5 ter Seleccionar muestras en el rack de origen (1.9.0)
+
+Toda la selección se hace con el mouse, directamente sobre el rack de origen. No hay que digitar rangos,
+posiciones ni códigos, ni mantener presionadas Ctrl o Shift.
+
+| Gesto | Resultado |
+|---|---|
+| **Clic** sobre una muestra | La agrega a la selección o, si ya estaba, la quita. Las demás seleccionadas se conservan. |
+| **Arrastre por recorrido** (modo *Recorrido*) | Presione sobre una muestra, recorra otras y suelte: se agregan todas las recorridas. Si comenzó sobre una muestra seleccionada, el gesto **quita** las recorridas. Pasar dos veces por la misma posición no la alterna. |
+| **Arrastre rectangular** (modo *Rectángulo*) | Presione en una esquina (por ejemplo A1), arrastre hasta la opuesta (D3) y suelte: se agrega el bloque completo, sin borrar lo anterior. Si comenzó sobre una seleccionada, el bloque se quita. |
+| **Clic en una etiqueta de fila o columna** | Selecciona todas las muestras disponibles de esa fila o columna; si ya estaban todas, las quita. |
+| **Todas · Ninguna · Invertir** | Acciones de la barra sobre el rack. |
+| **Compacta · Códigos** | Muestra el número de orden o el código de cada muestra. |
+
+Puede soltar el botón fuera del rack: el gesto termina igual. **Escape** cancela el gesto en curso. Durante el
+arrastre la selección cambia al instante (con un borde celeste en las posiciones recorridas) y el rack de
+destino se recalcula **al soltar**. Mientras se recalcula, el botón **Almacenar** queda deshabilitado. Como
+alternativa al mouse, las flechas recorren el rack y la barra espaciadora selecciona.
+
+**Grupos discontinuos.** Por ejemplo, con un CSV de 96 muestras: **Ninguna**, arrastre sobre las muestras 1 a
+10, luego sobre la 40 a la 49: quedan **20 seleccionadas** y el destino propone solo 20 posiciones, seguidas,
+sin huecos por las no seleccionadas.
+
+**El orden de los clics no cuenta.** Las muestras se almacenan siempre en el orden del extractor (A1, B1 … H1,
+A2 …), aunque se hayan elegido primero las 40–49 y después las 1–10: el orden de almacenamiento será 1 … 10,
+40 … 49. Lo garantiza el servidor.
+
+**Estados de cada posición** (cada uno con un indicador además del color, en modo claro y oscuro):
+
+| Estado | Aspecto |
+|---|---|
+| Seleccionada | Verde con ✓ |
+| No seleccionada | Gris neutro |
+| Ya almacenada | Azul con icono de archivo (indica dónde está) |
+| Inválida | Rojo con ⚠ |
+| Sin capacidad | Ámbar con reloj |
+| Sin muestra / vacía | Contorno tenue |
+
+El número de orden de cada muestra (su lugar en el recorrido del extractor) se ve siempre, esté seleccionada o
+no. El tooltip indica la posición original, el código, el número de orden y, si está seleccionada, su posición
+propuesta. La geometría del rack de origen se deduce del archivo: la menor placa estándar que contiene todas sus
+coordenadas (24, 48, 96, 384 …); si ninguna, las dimensiones mínimas que las abarcan.
+
+**Muestras no seleccionadas.** No son errores: siguen visibles y pueden reincorporarse en cualquier momento
+antes de confirmar. Para almacenarlas después en otro rack, finalice la sesión, elija el otro rack y cargue el
+mismo archivo: las ya almacenadas aparecen en azul y quedan fuera.
 
 ## 28.6 Buscar y localizar una muestra
 
@@ -404,6 +461,13 @@ curl -H "Authorization: Bearer lsk_XXXX" "https://inventario.bklab.test/api/samp
   correlativos, `client_id` único por sesión para reintentos.
 - Sin dependencias nuevas. Pruebas: `backend/tests/test_samples.py` y el recorrido de navegador
   `e2e/samples.mjs` (`e2e/run.sh samples`).
+- **1.9.0 — selección gráfica.** `csv-preview` y `csv-commit` aceptan `selected` (lista JSON de filas del CSV):
+  todo registro con muestra que no esté en ella queda excluido. Es un conjunto: el servidor ignora su orden y
+  siempre procesa en el orden del extractor. La respuesta añade `catalog` (todos los registros, con `row`,
+  `code`, `source_position`, `r`, `c`, `kind`, `seq`, `stored` y `stored_at`, independiente de la selección),
+  `source_layout` (geometría deducida) y, en el resumen, `selected` y `unselected`. El `preview_id` se firma
+  sobre la exclusión efectiva, de modo que cualquier cambio de selección exige una vista previa nueva. Sin
+  `selected`, el comportamiento es el de 1.8.0. Sin migraciones.
 - **1.8.0 — importación desde el CSV del extractor.** `services.store_read()` es el motor de una lectura,
   extraído de `services.scan()` sin cambiar su comportamiento; lo usan el escaneo y `csv_batch.run()`.
   `extractor.py` lee el archivo con el lector común (`core.importer.read_file`: «;» o «,», comillas, UTF-8 con

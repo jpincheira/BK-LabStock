@@ -196,6 +196,10 @@ en <code>.env</code>).</p>
 <td>Modalidad «Importar desde CSV» en la sesión de almacenamiento: escaneo masivo virtual con el mismo motor del escaneo (<code>services.store_read</code>); detección automática de columnas y mapeo manual; orden por columnas del extractor con orden natural; «No Sample» omitidos sin huecos; notas del extractor ignoradas; vista previa sin efectos con la cuadrícula del rack; control de capacidad alcanzable y lote controlado; todo o nada, idempotente, con invalidación de vistas previas desactualizadas; trazabilidad por lote. 55 pruebas de backend (<code>test_samples_csv.py</code>, incluida concurrencia real), 11 de frontend y 24 verificaciones en navegador (<code>e2e/samples-csv.mjs</code>)</td>
 </tr>
 <tr>
+<td>Selección gráfica de muestras CSV y menú plegable (1.9.0)</td>
+<td>Rack de origen (<code>SourceRackGrid</code>) y rack de destino lado a lado; selección solo con el mouse (clic, arrastre por recorrido o rectangular, filas y columnas, todas/ninguna/invertir) con selecciones discontinuas; orden canónico garantizado por el servidor (<code>selected</code> es un conjunto); catálogo estable por fila del CSV con ya almacenadas e incidencias; destino recalculado con debounce y descarte de respuestas antiguas; menú con grupos plegables persistentes y «Acerca de» tras «Ayuda». Sin migraciones. 69 pruebas de backend de CSV (14 nuevas), 29 de frontend de CSV, 9 del menú y 2 nuevas de «Acerca de»; 42 verificaciones en navegador en <code>e2e/samples-csv.mjs</code> y 104 en <code>e2e/about.mjs</code></td>
+</tr>
+<tr>
 <td>Organización del laboratorio (1.7.0)</td>
 <td>Sección (quién) y ubicación (dónde) independientes; estructura física única para inventario y muestras; modalidad de uso general, compartido o exclusivo y finalidad; compartimentos que heredan y solo restringen; árbol interactivo con contenido autorizado; stock físico único compartido entre secciones, con reserva opcional; sección consumidora por consumo; traslados físicos; verificación de temperatura (advertir o impedir); posibles duplicados con decisión del administrador (nunca fusión automática); filtros físicos en dashboard e informes; 7 permisos; auditoría; «Acerca de» (desde la 1.7.1, ventana compacta solo informativa, sin comprobación de actualizaciones, dibujada sobre toda la pantalla mediante una capa modal global)</td>
 </tr>
@@ -234,4 +238,4 @@ en <code>.env</code>).</p>
 <li>Interfaz en inglés (la opción de idioma existe, pero hoy solo hay textos en español).</li>
 <li>Correo con OAuth (Microsoft 365 o Google sin contraseña de aplicación); hoy se usa SMTP con usuario y contraseña.</li>
 <li><code>/api/docs/</code> sin Internet: Swagger UI carga sus recursos desde Internet.</li>
-</ul><p class="pie">LabStock Manager 1.8.0 · Registro de funcionalidades — LabStock Manager 1.3.0</p></body></html>
+</ul><p class="pie">LabStock Manager 1.9.0 · Registro de funcionalidades — LabStock Manager 1.3.0</p></body></html>

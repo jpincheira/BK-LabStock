@@ -131,18 +131,19 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Pie de la barra lateral: acceso «Acerca de» y versión instalada. Visible para todo usuario autenticado. */
+/** Acceso «Acerca de» (1.9.0: dentro del flujo del menú, inmediatamente después de «Ayuda»; sin pie fijo).
+ * Con el menú expandido muestra además, discretamente, la versión instalada. Visible para todo usuario autenticado. */
 export function AboutEntry({ open, navy }: { open: boolean; navy: boolean }) {
   const about = useAbout();
   const [show, setShow] = useState(false);
   const cls = navy ? "nav-link" : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800";
   return (
-    <div className="p-2">
+    <div data-testid="about-entry">
       <button type="button" onClick={() => setShow(true)} title="Acerca de" className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm ${cls}`}>
         <Info size={17} className="shrink-0" aria-hidden />{open ? <span className="truncate">Acerca de</span> : <span className="sr-only">Acerca de</span>}
       </button>
       {open && about.data && (
-        <button type="button" onClick={() => setShow(true)} data-testid="sidebar-version" className={`mt-1 block w-full truncate rounded px-2.5 py-1 text-left text-[11px] ${navy ? "text-white/55 hover:text-white" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"}`} aria-label={`${about.data.software} versión ${about.data.version}. Abrir «Acerca de»`}>
+        <button type="button" onClick={() => setShow(true)} data-testid="sidebar-version" className={`block w-full truncate rounded px-2.5 py-0.5 text-left text-[11px] ${navy ? "text-white/55 hover:text-white" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"}`} aria-label={`${about.data.software} versión ${about.data.version}. Abrir «Acerca de»`}>
           {about.data.software} · v{about.data.version}
         </button>)}
       {show && <AboutDialog onClose={() => setShow(false)} />}

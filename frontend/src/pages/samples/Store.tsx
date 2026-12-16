@@ -349,7 +349,8 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50 ${tab === k ? "bg-primary text-white" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}><Icon size={15} />{label}</button>
         ))}
       </div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      {/* 1.9.0: en la importación CSV los dos racks usan todo el ancho; el panel de la sesión pasa abajo. */}
+      <div className={tab === "csv" ? "grid gap-4 min-[1900px]:grid-cols-[minmax(0,1fr)_340px]" : "grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]"}>
         {tab === "csv" ? (
           <CsvImport sessionId={sessionId} grid={grid.data} pending={queue.length} onBusy={setImporting} onStored={onImported}
             onScan={() => setTab("scan")} onFinish={finish} />

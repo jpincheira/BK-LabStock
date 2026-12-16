@@ -4,10 +4,12 @@ import { Archive, FileText, Grid3x3, LayoutGrid, Search, TestTubes, Trash2, Undo
 import { ArrowLeftRight, BadgeCheck, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string; badge?: "to_approve" | "purchasing" | "corrections" }
+export interface NavGroup { group: string; icon?: LucideIcon; items: NavItem[] }
 
-/** Menú lateral. Solo aparecen módulos implementados; `perm` controla la visibilidad por rol. */
-export const NAV: { group: string; items: NavItem[] }[] = [
-  { group: "Operación", items: [
+/** Menú lateral. Solo aparecen módulos implementados; `perm` controla la visibilidad por rol.
+ * 1.9.0: cada grupo es una sección plegable con su propio icono (el nombre del grupo es también su clave de preferencia). */
+export const NAV: NavGroup[] = [
+  { group: "Operación", icon: LayoutDashboard, items: [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard.view" },
     { to: "/tableros", label: "Mis tableros", icon: Gauge, perm: "dashboard.view" },
     { to: "/tareas", label: "Tareas", icon: CheckSquare, perm: "tasks.view" },
@@ -22,7 +24,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/movimientos", label: "Movimientos", icon: History, perm: "movements.view" },
     { to: "/notificaciones", label: "Notificaciones", icon: Bell, perm: "" },
   ] },
-  { group: "Almacenamiento de muestras", items: [
+  { group: "Almacenamiento de muestras", icon: TestTubes, items: [
     { to: "/muestras", label: "Panel de muestras", icon: TestTubes, perm: "samples.view" },
     { to: "/muestras/almacenar", label: "Almacenar muestras", icon: ScanBarcode, perm: "samples.store" },
     { to: "/muestras/buscar", label: "Buscar muestras", icon: Search, perm: "samples.search" },
@@ -36,18 +38,18 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/muestras/configuracion", label: "Configuración de muestras", icon: Archive, perm: "samples.configure|samples.retention_manage" },
   ] },
   // 1.7.0 — La sección dice QUIÉN usa o administra; la ubicación dice DÓNDE está. Un único módulo para ambas.
-  { group: "Organización del laboratorio", items: [
+  { group: "Organización del laboratorio", icon: Network, items: [
     { to: "/organizacion/secciones", label: "Secciones", icon: Building2, perm: "sections.manage" },
     { to: "/organizacion/infraestructura", label: "Infraestructura física", icon: Network, perm: "organization.view" },
     { to: "/organizacion/unidades", label: "Unidades de almacenamiento", icon: Refrigerator, perm: "organization.view" },
     { to: "/organizacion/ubicaciones", label: "Ubicaciones y compartimentos", icon: MapPin, perm: "organization.view" },
   ] },
-  { group: "Análisis", items: [
+  { group: "Análisis", icon: BarChart3, items: [
     { to: "/estadisticas", label: "Estadísticas", icon: BarChart3, perm: "reports.view" },
     { to: "/informes", label: "Informes", icon: FileBarChart, perm: "reports.view" },
     { to: "/disenar-informes", label: "Diseñador de informes", icon: PencilRuler, perm: "custom.design" },
   ] },
-  { group: "Abastecimiento", items: [
+  { group: "Abastecimiento", icon: ShoppingCart, items: [
     { to: "/proveedores", label: "Proveedores", icon: Truck, perm: "suppliers.view" },
     { to: "/marcas", label: "Marcas", icon: BadgeCheck, perm: "suppliers.view" },
     { to: "/mis-solicitudes", label: "Mis solicitudes de compra", icon: ClipboardPen, perm: "purchasing.request|purchasing.view_own", badge: "corrections" },
@@ -58,12 +60,12 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/cotizaciones", label: "Cotizaciones", icon: Scale, perm: "purchasing.view+products.view_prices" },
     { to: "/estadisticas-compras", label: "Estadísticas de compras", icon: PieChart, perm: "purchasing.history" },
   ] },
-  { group: "Catálogo", items: [
+  { group: "Catálogo", icon: FlaskConical, items: [
     { to: "/productos", label: "Catálogo de reactivos", icon: FlaskConical, perm: "products.view" },
     { to: "/listas", label: "Categorías y listas", icon: Tags, perm: "catalogs.manage" },
     { to: "/revision-migracion", label: "Revisión de migración", icon: ClipboardCheck, perm: "products.manage" },
   ] },
-  { group: "Administración", items: [
+  { group: "Administración", icon: Settings, items: [
     { to: "/usuarios", label: "Usuarios y permisos", icon: Users, perm: "users.view" },
     { to: "/importar", label: "Importación masiva", icon: FileUp, perm: "imports.run" },
     { to: "/auditoria", label: "Auditoría", icon: ShieldCheck, perm: "audit.view" },
@@ -74,7 +76,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/personalizacion", label: "Personalización", icon: SlidersHorizontal, perm: "custom.manage" },
     { to: "/historial-configuracion", label: "Historial de configuración", icon: GitCompare, perm: "custom.history" },
   ] },
-  { group: "Ayuda", items: [
+  { group: "Ayuda", icon: LifeBuoy, items: [
     { to: "/ayuda", label: "Ayuda", icon: LifeBuoy, perm: "" },
   ] },
 ];
