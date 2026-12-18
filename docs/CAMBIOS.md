@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.12.0 — Equipos y mantenciones
+
+En **Gestión técnica → Equipos y mantenciones** registre la ficha y sus intervenciones con sección propietaria,
+certificados y etiqueta QR. El centro de operaciones muestra los vencimientos de los próximos 30 días.
+Se aplican los permisos de organización, administración de unidades y visualización de precios.
+La migración 0002 de organización crea las tablas del módulo.
+
 ## 1.11.0 — Centro de operaciones, búsqueda y favoritos
 
 El centro de operaciones muestra pendientes según los permisos y módulos visibles. Use **Ctrl + K** para abrir
