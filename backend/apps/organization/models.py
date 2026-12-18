@@ -137,3 +137,24 @@ class RunLot(ImmutableModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["run", "lot"], name="run_lot_unique")]
+
+
+class LisExchange(ImmutableModel):
+    """Mensaje aceptado de la interfaz de pruebas. La recuperación nunca retira una muestra."""
+    control = models.CharField(max_length=64, unique=True)
+    digest = models.CharField(max_length=64)
+    sample = models.ForeignKey("samples.Sample", on_delete=models.PROTECT)
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT)
+    kind = models.CharField(max_length=16)
+    response = models.TextField()
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+
+
+class LisReview(ImmutableModel):
+    exchange = models.OneToOneField(LisExchange, on_delete=models.PROTECT, related_name="review")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)

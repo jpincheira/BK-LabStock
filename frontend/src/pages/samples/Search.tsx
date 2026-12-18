@@ -154,6 +154,7 @@ function Multiple() {
   const [text, setText] = useState("");
   const [scan, setScan] = useState("");
   const [result, setResult] = useState<any>(null);
+  const inbox = useQuery({queryKey:["lis-recovery"], queryFn:()=>api<any[]>("/lis/recovery/"), refetchInterval:60000});
   const [withdrawn, setWithdrawn] = useState<Set<number>>(new Set());
   const [guided, setGuided] = useState(false);
   const reset = () => { setGuided(false); setWithdrawn(new Set()); setResult(null); };
@@ -169,6 +170,17 @@ function Multiple() {
   return (
     <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
       <div className="card space-y-3 p-4">
+        {!!inbox.data?.length && <details className="rounded border p-2 text-sm">
+          <summary className="cursor-pointer">LIS · solicitudes de prueba ({inbox.data.length})</summary>
+          {inbox.data.map(row=><div key={row.id} className="mt-2 space-y-1 border-t pt-2">
+            <div>{row.control} · {row.code} · {row.status}</div>
+            <button className="mr-3 text-primary underline" onClick={()=>{reset();setText(t=>[...new Set([...t.split("\n").filter(Boolean),row.code])].join("\n"));}}>Agregar a la lista</button>
+            {can("samples.withdraw") && <button className="text-primary underline" onClick={async()=>{
+              try { await api("/lis/recovery/", {method:"POST",body:{id:row.id}}); await inbox.refetch(); toast("ok","Solicitud revisada. La muestra mantiene su estado."); }
+              catch(e) { toast("error",(e as Error).message); }
+            }}>Marcar revisada</button>}
+          </div>)}
+        </details>}
         <Field label="Escanee consecutivamente"><input className="input font-mono" value={scan} onChange={(e) => setScan(e.target.value)} placeholder="Código + Enter" autoFocus
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (scan.trim()) { reset(); setText((t) => (t ? t + "\n" : "") + scan.trim()); } setScan(""); } }} /></Field>
         <Field label={`O pegue una lista de códigos (${codes().length})`}><textarea className="input font-mono" rows={12} value={text} onChange={(e) => { reset(); setText(e.target.value); }} placeholder={"3213401\n3213402\n…"} /></Field>

@@ -434,8 +434,7 @@ ve los racks y muestras de sus secciones (por sección propietaria o por la secc
 
 ## 28.11 Integración con LIS (API)
 
-Preparada para integrarse con un LIS mediante la API REST y tokens (capítulo 19). **HL7 no está
-implementado.** Endpoints principales (todos bajo `/api/samples/`):
+Preparada para integrarse con un LIS mediante la API REST y tokens (capítulo 19). Para el piloto HL7 por archivos, consulte [el capítulo 31](31_OPERACIONES_E_INTEGRACIONES.md). Endpoints principales (todos bajo `/api/samples/`):
 
 | Método y ruta | Permiso | Uso |
 |---|---|---|
@@ -493,6 +492,6 @@ curl -H "Authorization: Bearer lsk_XXXX" "https://inventario.bklab.test/api/samp
 ## 28.13 Limitaciones conocidas
 
 - La temperatura es nominal (configurada); no hay lectura de sensores.
-- HL7 no está implementado (sí la API REST con tokens).
+- El perfil HL7 es local, solo para ensayos. La API REST admite tokens.
 - La importación masiva de muestras exige además el permiso general `imports.run`.
 - No se registran datos personales de pacientes; el módulo no los solicita.

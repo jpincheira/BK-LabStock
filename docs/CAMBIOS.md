@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 2.0.0 — Piloto de intercambio bidireccional con el LIS y exportación de revisión
+
+Consulte [el capítulo 31](31_OPERACIONES_E_INTEGRACIONES.md) para la puesta a prueba de los módulos.
+El perfil local de archivos HL7 está limitado al modo de prueba. Permite consultas y avisos de ubicación y
+solicitudes de recuperación revisables desde la aplicación. El CSV para evaluar el mapeo a Softland
+no se envía. No se habilitan integraciones en segundo plano ni conexiones de producción.
+
 ## 1.15.0 — Trazabilidad entre corridas, muestras y lotes
 
 Desde **Almacenamiento de muestras → Trazabilidad de corridas**, registre la corrida ya realizada,
