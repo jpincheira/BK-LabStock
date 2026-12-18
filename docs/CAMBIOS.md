@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## 1.15.0 — Trazabilidad entre corridas, muestras y lotes
+
+Desde **Almacenamiento de muestras → Trazabilidad de corridas**, registre la corrida ya realizada,
+sus códigos de muestra, equipo y códigos internos de lote. Las cantidades se expresan en unidades de stock.
+La búsqueda inversa admite muestras y lotes, incluso si el lote cambia después de estado. No se vuelven a
+descontar existencias. Con permiso de precios se muestra el costo directo según las cantidades declaradas y
+el precio de los lotes en CLP. Si falta un precio se informa el dato faltante. El responsable que aparece es
+quien registra la corrida. Esta función no registra resultados clínicos.
+
 ## 1.14.0 — Fichas de costo directo por examen
 
 En **Análisis → Costos por examen** indique una prestación, su sección y cuántos exámenes se informan.

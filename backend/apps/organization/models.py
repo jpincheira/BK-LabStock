@@ -101,3 +101,39 @@ class CostSheet(ImmutableModel):
 
     class Meta:
         ordering = ["-pk"]
+
+
+class LabRun(ImmutableModel):
+    code = models.CharField(max_length=80, unique=True)
+    instrument = models.ForeignKey(Instrument, on_delete=models.PROTECT)
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT)
+    performed_on = models.DateField()
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sheet = models.ForeignKey(CostSheet, null=True, on_delete=models.PROTECT)
+    outputs = models.PositiveIntegerField()
+    samples = models.ManyToManyField("samples.Sample", through="RunSample")
+    lots = models.ManyToManyField("inventory.Lot", through="RunLot")
+
+    class Meta:
+        ordering = ["-performed_on", "-pk"]
+
+
+class RunSample(ImmutableModel):
+    run = models.ForeignKey(LabRun, on_delete=models.PROTECT)
+    sample = models.ForeignKey("samples.Sample", on_delete=models.PROTECT)
+    code = models.CharField(max_length=80, db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["run", "sample"], name="run_sample_unique")]
+
+
+class RunLot(ImmutableModel):
+    run = models.ForeignKey(LabRun, on_delete=models.PROTECT)
+    lot = models.ForeignKey("inventory.Lot", on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=14, decimal_places=4)
+    price_clp = models.DecimalField(max_digits=14, decimal_places=2, null=True)
+    recorded_state = models.CharField(max_length=20)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["run", "lot"], name="run_lot_unique")]

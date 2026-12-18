@@ -68,3 +68,28 @@ def test_cost_by_reported_exam_and_snapshot(world):
     p.save()
     assert c.post(base, data, format="json").status_code == 400
     assert c.get(base).data["results"][0]["unit_cost"] == 12
+
+
+def test_run_links_and_lot_recall_do_not_change_stock(world):
+    from apps.inventory.models import StockBalance
+    from apps.inventory.services import set_quality_status
+    from .test_samples import Lab
+    lab = Lab(world)
+    lab.scan(lab.session(lab.rack()), "M001")
+    lot = world.receive("DEMO-1", 3)
+    inst = Instrument.objects.create(code="INS", name="Instrumento", section=world.sec_a, place="Sala 1")
+    c = world.client(world.admin)
+    base = "/api/lab-runs/"
+    body = {"code": "RUN01", "instrument": inst.id, "performed_on": days(0), "outputs": 1,
+            "sample_codes": ["M001"], "inputs": [{"code": lot.internal_code, "quantity": "0.2"}]}
+    assert c.post(base, {**body, "sample_codes": ["M001", "M001"]}, format="json").status_code == 400
+    res = c.post(base, body, format="json")
+    assert res.status_code == 201, res.content
+    assert c.post(base, body, format="json").status_code == 400
+    assert StockBalance.objects.get().quantity == 3
+    set_quality_status(user=world.admin, lot=lot, status="withdrawn")
+    for term in ["RUN01", "M001", "DEMO-1", lot.internal_code]:
+        r = c.get(base, {"search": term})
+        assert r.data["count"] == 1
+        assert r.data["results"][0]["materials"][0]["warning"]
+    assert world.client(world.operator_b).get(base).data["count"] == 0

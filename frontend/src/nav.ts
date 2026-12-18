@@ -28,6 +28,7 @@ export const NAV: NavGroup[] = [
   { group: "Almacenamiento de muestras", icon: TestTubes, items: [
     { to: "/muestras", label: "Panel de muestras", icon: TestTubes, perm: "samples.view" },
     { to: "/muestras/almacenar", label: "Almacenar muestras", icon: ScanBarcode, perm: "samples.store" },
+    { to: "/muestras/corridas", label: "Trazabilidad de corridas", icon: Microscope, perm: "samples.search+inventory.view+organization.view" },
     { to: "/muestras/buscar", label: "Buscar muestras", icon: Search, perm: "samples.search" },
     { to: "/muestras/racks", label: "Racks", icon: Grid3x3, perm: "samples.locations_view" },
     { to: "/muestras/disenador", label: "Diseñador de racks", icon: PencilRuler, perm: "samples.templates_manage" },

@@ -186,4 +186,4 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
 }
 
-APP_VERSION = "1.14.0"
+APP_VERSION = "1.15.0"
