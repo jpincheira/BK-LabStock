@@ -1,9 +1,9 @@
-# Registro de funcionalidades — LabStock Manager 1.3.0
+# Registro de funcionalidades — BK-LabStock
 
 Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que pasan.
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
-Pruebas: 211 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+Histórico en la versión 1.3.0: 211 pruebas de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
 88 verificaciones en navegador (`e2e/smoke.mjs`). En la 1.3.0 se agregaron 27 pruebas de solicitudes y
 aprobación de compras (los 20 escenarios obligatorios, la migración desde 1.2.0 y casos adicionales) y el
 recorrido de navegador pasó a crear, aprobar y ordenar con el flujo nuevo. En la 1.2.0 se agregaron 23 pruebas de marcas,

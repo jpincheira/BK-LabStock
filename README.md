@@ -1,7 +1,7 @@
 # LabStock Manager
 
-Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.0.0: fases 1 a 6 de la
-especificación, incluido el motor de personalización sin programar (sección 36). Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
+Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.9.1 con stock utilizable,
+control de envases abiertos y continuación de selecciones entre racks. Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
 (también en la aplicación, menú Ayuda). **Versión 1.9.0:** selección gráfica con el mouse de las muestras del CSV
 en el rack de origen y menú lateral con grupos plegables ([docs/28, 28.5 ter](docs/28_ALMACENAMIENTO_DE_MUESTRAS.md),
@@ -11,7 +11,7 @@ superposición de ventanas ([cambios](docs/CAMBIOS.md)). **Versión 1.7.0:** org
 compartido entre secciones ([docs/29](docs/29_ORGANIZACION_DEL_LABORATORIO.md)); para actualizar desde la
 1.6.0 sin perder datos, [docs/30](docs/30_ACTUALIZACION_A_1.7.0.md). Windows: [docs/02_INSTALACION_WINDOWS.md](docs/02_INSTALACION_WINDOWS.md).
 
-## Instalador gráfico (recomendado, versión 1.4.0)
+## Instalador gráfico (recomendado)
 
 Descargue el instalador de su sistema desde *Releases* (`BK-LabStock-Setup-v<versión>-Windows-x64.exe`,
 `…-Ubuntu-amd64.deb`, `…-Linux-x86_64.rpm` o `…-Linux-x86_64.sh`), haga doble clic y siga el asistente.
@@ -68,7 +68,7 @@ cd frontend && npm ci && npm run dev      # http://127.0.0.1:5173
 Pruebas:
 
 ```bash
-cd backend && .venv/bin/python -m pytest      # 72 pruebas, incluye concurrencia
+cd backend && .venv/bin/python -m pytest      # Incluye pruebas de concurrencia
 ./e2e/run.sh                                  # recorrido en navegador con base de datos temporal
 backend/.venv/bin/python scripts/build-docs.py  # regenera HTML, PDF, índice de ayuda y protocolo de validación
 ```
@@ -80,5 +80,5 @@ backend/    API Django (apps/core, accounts, catalog, inventory, samples, organi
 frontend/   Interfaz React + TypeScript + Tailwind, pruebas (npm test), Dockerfile y Caddyfile
 e2e/        Prueba de extremo a extremo y capturas reales de la aplicación
 scripts/    Instalación, inicio, detención, respaldo, restauración, actualización y diagnóstico (.sh y .ps1)
-docs/       Manuales 00–20, arquitectura, estado, cambios y protocolo de validación
+docs/       Manuales 00–30, arquitectura, estado, cambios y protocolo de validación
 ```

@@ -7,14 +7,16 @@ from django.utils import timezone
 from apps.catalog.models import Product
 from apps.core.audit import audit
 from apps.core.exceptions import BusinessError
+from apps.inventory import availability
 from apps.inventory.services import Forbidden
 
 from .models import PurchaseOrder, PurchaseOrderAllocation, PurchaseOrderItem, PurchaseRequest, PurchaseRequestItem
 
 
-def on_order_by_product():
-    """Cantidad pendiente de recibir por producto en órdenes abiertas."""
-    rows = (PurchaseOrderItem.objects.filter(order__status__in=PurchaseOrder.OPEN)
+def on_order_by_product(statuses=PurchaseOrder.RECEIVABLE):
+    """Cantidad pendiente de recibir por producto en órdenes emitidas o en los estados indicados."""
+    rows = (PurchaseOrderItem.objects.filter(order__status__in=statuses)
+            .filter(quantity__gt=F("received_quantity") + F("cancelled_quantity"))
             .values("product_id").annotate(t=Sum(F("quantity") - F("received_quantity") - F("cancelled_quantity"))))
     return {r["product_id"]: max(r["t"], 0) for r in rows}
 
@@ -30,7 +32,8 @@ def suggestions():
 
     from apps.inventory.models import StockBalance
 
-    stock = {r["product_id"]: r["t"] for r in StockBalance.objects.values("product_id").annotate(t=Sum("quantity"))}
+    stock = availability.by_product(StockBalance.objects.all())
+    planned = on_order_by_product((PurchaseOrder.Status.DRAFT, PurchaseOrder.Status.PENDING_APPROVAL))
     on_order = on_order_by_product()
     out = []
     today = timezone.localdate()
@@ -40,19 +43,21 @@ def suggestions():
         available, pending = stock.get(product.id) or Decimal(0), on_order.get(product.id) or Decimal(0)
         if available + pending >= threshold:
             continue
+        plan = planned.get(product.id, Decimal(0))
         target = product.max_stock if product.max_stock else threshold * 2
         supplier = product.get_preferred_supplier()
         lead = supplier.lead_time_days if supplier is not None else None
         out.append({
             "product": product.id, "internal_code": product.internal_code, "name": product.name,
-            "unit": product.unit.name, "stock": available, "on_order": pending, "threshold": threshold,
+            "unit": product.unit.name, "stock": available, "on_order": pending, "planned": plan, "threshold": threshold,
             "target": target, "suggested_quantity": max(target - available - pending, Decimal(1)),
             "supplier": supplier.pk if supplier else None, "supplier_name": str(supplier) if supplier else None,
             "lead_time_days": lead, "lead_time_label": f"{lead} días" if lead is not None else "No configurado",
             "expected_arrival": today + datetime.timedelta(days=lead) if lead is not None else None,
             "explanation": (f"Disponible {available.normalize():f} + pendiente de recibir {pending.normalize():f} "
-                            f"es menor que el stock mínimo {threshold.normalize():f}; "
-                            f"se sugiere completar hasta {target.normalize():f}. Tiempo de reposición: "
+                            f"es menor que el stock mínimo {threshold.normalize():f}. "
+                            f"En preparación (sin emitir): {plan.normalize():f}. "
+                            f"Se sugiere completar hasta {target.normalize():f}. Tiempo de reposición: "
                             + (f"{lead} días ({supplier})." if lead is not None else "No configurado.")),
         })
     return sorted(out, key=lambda s: s["stock"] / s["threshold"])

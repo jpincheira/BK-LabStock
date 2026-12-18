@@ -210,12 +210,14 @@ def next_number():
 
 
 def _stock_by_product(product_ids, section_id=None):
+    from apps.inventory import availability
     from apps.inventory.models import StockBalance
+    from apps.organization.rules import section_stock_q
 
     qs = StockBalance.objects.filter(product_id__in=product_ids)
     if section_id:
-        qs = qs.filter(section_id=section_id)
-    return {r["product_id"]: r["t"] or Decimal(0) for r in qs.values("product_id").annotate(t=Sum("quantity"))}
+        qs = qs.filter(section_stock_q(section_id))
+    return availability.by_product(qs)
 
 
 def snapshot(req):
