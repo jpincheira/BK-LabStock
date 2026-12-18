@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError, fmtDate, fmtDateTime } from "../../api";
 import { useAuth } from "../../auth";
 import { Button, DataTable, ErrorNote, Field, PageHeader, useToast } from "../../ui";
+import { GuidedWithdrawal } from "./Verification";
 import { download, LocationBlock, SampleStatus, useSamplesOptions } from "./common";
 
 export const locationLink = (s: any) => s?.location ? `/muestras/racks?rack=${s.location.rack.id}&pos=${s.location.position_id}&sample=${encodeURIComponent(s.barcode)}` : "";
@@ -153,10 +154,14 @@ function Multiple() {
   const [text, setText] = useState("");
   const [scan, setScan] = useState("");
   const [result, setResult] = useState<any>(null);
+  const [withdrawn, setWithdrawn] = useState<Set<number>>(new Set());
+  const [guided, setGuided] = useState(false);
+  const reset = () => { setGuided(false); setWithdrawn(new Set()); setResult(null); };
   const [error, setError] = useState("");
   const codes = () => text.split(/[\n,;\t]+/).map((c) => c.trim()).filter(Boolean);
   const run = async () => {
     setError("");
+    reset();
     try { setResult(await api("/samples/items/retrieval/", { method: "POST", body: { codes: codes() } })); }
     catch (e) { setError((e as Error).message); }
   };
@@ -165,10 +170,10 @@ function Multiple() {
     <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
       <div className="card space-y-3 p-4">
         <Field label="Escanee consecutivamente"><input className="input font-mono" value={scan} onChange={(e) => setScan(e.target.value)} placeholder="Código + Enter" autoFocus
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (scan.trim()) setText((t) => (t ? t + "\n" : "") + scan.trim()); setScan(""); } }} /></Field>
-        <Field label={`O pegue una lista de códigos (${codes().length})`}><textarea className="input font-mono" rows={12} value={text} onChange={(e) => setText(e.target.value)} placeholder={"3213401\n3213402\n…"} /></Field>
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (scan.trim()) { reset(); setText((t) => (t ? t + "\n" : "") + scan.trim()); } setScan(""); } }} /></Field>
+        <Field label={`O pegue una lista de códigos (${codes().length})`}><textarea className="input font-mono" rows={12} value={text} onChange={(e) => { reset(); setText(e.target.value); }} placeholder={"3213401\n3213402\n…"} /></Field>
         <ErrorNote>{error}</ErrorNote>
-        <div className="flex gap-2"><Button onClick={run} disabled={!codes().length}>Generar lista de recuperación</Button><Button variant="secondary" onClick={() => { setText(""); setResult(null); }}>Limpiar</Button></div>
+        <div className="flex gap-2"><Button onClick={run} disabled={!codes().length}>Generar lista de recuperación</Button><Button variant="secondary" onClick={() => { setText(""); reset(); }}>Limpiar</Button></div>
       </div>
       <div className="card p-4">
         {!result ? <p className="text-sm text-slate-500">La lista agrupa las muestras por unidad de almacenamiento, compartimento y rack, para abrir cada refrigerador o congelador una sola vez.</p> : (
@@ -177,11 +182,14 @@ function Multiple() {
               <p className="text-sm">{result.found} de {result.requested} muestras ubicadas · {result.groups.length} rack(s)</p>
               {can("samples.export") && <div className="flex gap-2"><Button variant="secondary" onClick={() => exp("pdf")}><Download size={14} /> PDF</Button><Button variant="secondary" onClick={() => exp("xlsx")}>Excel</Button><Button variant="secondary" onClick={() => exp("csv")}>CSV</Button></div>}
             </div>
+            {can("samples.withdraw") && !!result.found && !guided && <Button variant="secondary" onClick={() => setGuided(true)}>Iniciar retiro guiado</Button>}
+            {guided && <GuidedWithdrawal items={result.groups.flatMap((g: any) => g.samples).filter((s: any) => !withdrawn.has(s.id))}
+              onDone={id => setWithdrawn(old => new Set(old).add(id))} />}
             {result.groups.map((g: any) => (
               <div key={g.rack.id} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
                 <div className="text-sm font-semibold">{g.equipment?.name} {g.temperature && `(${g.temperature})`} {g.compartments.length ? `› ${g.compartments.join(" › ")}` : ""}</div>
                 <div className="mb-1 text-xs text-slate-500">Rack {g.rack.display_name} · <Link className="text-primary underline" to={`/muestras/racks?rack=${g.rack.id}`}>ver rack</Link></div>
-                <div className="flex flex-wrap gap-1.5">{g.samples.map((s: any) => <span key={s.id} className="rounded bg-blue-50 px-2 py-0.5 text-xs dark:bg-blue-950"><b className="font-mono">{s.position}</b> · <span className="font-mono">{s.barcode}</span></span>)}</div>
+                <div className="flex flex-wrap gap-1.5">{g.samples.map((s: any) => <span key={s.id} className={"rounded px-2 py-0.5 text-xs " + (withdrawn.has(s.id) ? "bg-emerald-100 text-emerald-900" : "bg-blue-50 dark:bg-blue-950")}>{withdrawn.has(s.id) && "✓ Retirada · "}<b className="font-mono">{s.position}</b> · <span className="font-mono">{s.barcode}</span></span>)}</div>
               </div>
             ))}
             {!!result.not_stored.length && <div className="text-sm text-amber-700 dark:text-amber-400">No almacenadas: {result.not_stored.map((s: any) => `${s.barcode} (${s.status_label})`).join(", ")}</div>}

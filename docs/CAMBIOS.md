@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 1.10.0 — Retiro guiado y cotejo físico de racks
+
+En **Buscar muestras → Búsqueda múltiple** genere una lista y pulse **Iniciar retiro guiado**. Cada código válido
+registra un retiro con motivo y reserva. Una posición desactualizada se rechaza antes de registrar el movimiento.
+En **Racks → Cotejo físico** revise el rack sin sesión activa. Escanee cada tubo o marque la posición como vacía.
+El resultado queda en Auditoría con las posiciones discordantes. No se modifican las ubicaciones.
+Para varios racks, use la continuación de la importación y confirme cada destino por separado.
+
 ## 1.9.1 — Disponibilidad, compras y continuidad de las muestras
 
 - El tablero conserva el saldo físico y distingue el utilizable del bloqueado. Los mínimos, las alertas, los informes y las sugerencias excluyen lotes sin aprobar o vencidos según la fecha efectiva. El día del vencimiento sigue incluido.

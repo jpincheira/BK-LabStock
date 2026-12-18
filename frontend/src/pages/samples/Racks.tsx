@@ -6,6 +6,7 @@ import { api, ApiError, fmtDate, fmtDateTime } from "../../api";
 import { useAuth } from "../../auth";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, useToast } from "../../ui";
 import { CreateRackForm, download, EquipmentCompartmentSelect, GridPos, LocationBlock, ModalForm, PositionPanel, RackGrid, RackStatus, useInvalidateSamples, useRackGrid, useSamplesOptions } from "./common";
+import { VerifyRack } from "./Verification";
 import { FILL_ORDERS, NAMINGS } from "./geometry";
 
 export default function Racks() {
@@ -81,6 +82,7 @@ export function RackDetail({ rackId, highlight, onBack, embedded }: { rackId: nu
         {can("samples.export") && <Button variant="secondary" onClick={label}><Printer size={14} /> Etiqueta</Button>}
         {can("samples.export") && <Button variant="secondary" onClick={() => exp("map", "pdf")}><FileText size={14} /> Mapa PDF</Button>}
         {can("samples.export") && <Button variant="secondary" onClick={() => exp("rack", "xlsx")}><Download size={14} /> Contenido (Excel)</Button>}
+        {can("samples.audit") && <Button variant="secondary" disabled={!!g.session} title={g.session ? "Finalice la sesión de almacenamiento" : undefined} onClick={() => setModal("check")}>Cotejo físico</Button>}
         {can("samples.audit") && <Button variant="secondary" onClick={() => setModal("history")}><History size={14} /> Historial</Button>}
       </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -110,6 +112,7 @@ export function RackDetail({ rackId, highlight, onBack, embedded }: { rackId: nu
       {modal === "state" && <StateModal rack={r} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
       {modal === "edit" && <EditRackModal rack={r} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
       {modal === "geometry" && <GeometryModal rack={r} geometry={g} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
+      {modal === "check" && <VerifyRack grid={g} onClose={() => { setModal(null); refresh(); }} />}
       {modal === "history" && <RackHistory rackId={r.id} onClose={() => setModal(null)} />}
     </div>
   );
