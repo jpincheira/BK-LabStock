@@ -40,6 +40,7 @@ export const NAV: NavGroup[] = [
   ] },
   // 1.7.0 — La sección dice QUIÉN usa o administra; la ubicación dice DÓNDE está. Un único módulo para ambas.
   { group: "Gestión técnica", icon: Microscope, items: [
+    { to: "/temperaturas", label: "Temperaturas", icon: Refrigerator, perm: "organization.view" },
     { to: "/equipos", label: "Equipos y mantenciones", icon: Microscope, perm: "organization.view" },
   ] },
   { group: "Organización del laboratorio", icon: Network, items: [

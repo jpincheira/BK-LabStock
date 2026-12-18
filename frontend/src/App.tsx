@@ -20,6 +20,7 @@ import Counts from "./pages/Counts";
 import Notifications from "./pages/Notifications";
 import Opened from "./pages/Opened";
 import Transfers from "./pages/Transfers";
+import Temperatures from "./pages/Temperatures";
 import Instruments from "./pages/Instruments";
 import Operations from "./pages/Operations";
 import Dashboard from "./pages/Dashboard";
@@ -68,7 +69,7 @@ import SamplesReports from "./pages/samples/Reports";
 import SamplesSettings from "./pages/samples/Settings";
 
 const PAGES: Record<string, React.ComponentType> = {
-  "/": Dashboard, "/operaciones": Operations, "/equipos": Instruments, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
+  "/": Dashboard, "/operaciones": Operations, "/equipos": Instruments, "/temperaturas": Temperatures, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
   "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers,
   "/organizacion/secciones": Sections, "/organizacion/infraestructura": OrgInfrastructure, "/organizacion/unidades": OrgUnits, "/organizacion/ubicaciones": OrgExplorer, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
   "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": RequestsAll, "/mis-solicitudes": MyRequests, "/solicitudes-por-aprobar": ApprovalInbox, "/solicitudes-aprobadas": ApprovedInbox, "/estadisticas-compras": PurchaseStats, "/flujos-aprobacion": ApprovalFlows, "/plantillas-notificacion": NotificationTemplates, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,

@@ -1,9 +1,10 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import about, assets, views
+from . import about, assets, temperatures, views
 
 router = DefaultRouter()
+router.register("temperatures", temperatures.TemperatureViewSet, basename="temperature")
 router.register("instruments", assets.InstrumentViewSet, basename="instrument")
 router.register("organization/nodes", views.NodeViewSet, basename="organization-node")
 router.register("organization/units", views.UnitViewSet, basename="organization-unit")

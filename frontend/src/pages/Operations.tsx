@@ -95,6 +95,7 @@ export default function Operations() {
   const query = { refetchInterval: 60_000, refetchOnWindowFocus: true };
   const dash = useQuery({ ...query, queryKey: ["dashboard", "operations"], queryFn: () => api<Totals>("/dashboard/?details=1"), enabled: visible("/") });
   const samples = useQuery({ ...query, queryKey: ["samples-dashboard", "operations"], queryFn: () => api<{withdrawn: number; overdue: number}>("/samples/dashboard/"), enabled: visible("/muestras") });
+  const temperatures = useQuery({ ...query, queryKey: ["temperatures", "open"], queryFn: () => api<{count: number}>("/temperatures/?open=1&page_size=1"), enabled: visible("/temperaturas") });
   const maintenance = useQuery({ ...query, queryKey: ["instruments", "due"], queryFn: () => api<{count: number}>("/instruments/?due=1&page_size=1"), enabled: visible("/equipos") });
   const orders = useQuery({ ...query, queryKey: ["purchase-orders", "late"], queryFn: () => api<{count: number}>("/purchase-orders/?late=1&page_size=1"), enabled: visible("/ordenes") });
   const inbox = useCounters(visible("/solicitudes-por-aprobar"));
@@ -103,6 +104,7 @@ export default function Operations() {
     ["/inventario?state=unreleased", "Lotes por liberar", dash.data?.quarantine_lots, false],
     ["/muestras/retiros", "Muestras por devolver", samples.data?.withdrawn, false],
     ["/muestras/descarte", "Conservación vencida", samples.data?.overdue, false],
+    ["/temperaturas?open=1", "Desviaciones de temperatura pendientes", temperatures.data?.count, true],
     ["/equipos?due=1", "Mantenciones y calibraciones vencidas o a 30 días", maintenance.data?.count, false],
     ["/ordenes?late=1", "Órdenes atrasadas", orders.data?.count, true],
     ["/solicitudes-por-aprobar", "Solicitudes por aprobar", inbox.data?.to_approve, false],
@@ -115,7 +117,7 @@ export default function Operations() {
       {favorites.length ? favorites.map(p => <Link key={p.to} to={p.to} className="card px-3 py-2 text-sm hover:text-primary">{p.label}</Link>) :
         <span className="text-sm text-slate-500">Abra Ctrl + K y marque las estrellas para crear accesos rápidos.</span>}
     </div>
-    {[dash, samples, orders, inbox, maintenance].some(q => q.isError) && <p role="alert">Hay indicadores pendientes de actualización.</p>}
+    {[dash, samples, orders, inbox, maintenance, temperatures].some(q => q.isError) && <p role="alert">Hay indicadores pendientes de actualización.</p>}
     <div className="card divide-y dark:divide-slate-700">
       {visible("/inventario") && (["unavailable_products", "low_stock"] as const).map(key =>
         <details key={key} className="p-4">

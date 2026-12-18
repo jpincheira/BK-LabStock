@@ -65,3 +65,25 @@ class Intervention(ImmutableModel):
 
     class Meta:
         ordering = ["-date", "-id"]
+
+
+class TemperatureReading(ImmutableModel):
+    unit = models.ForeignKey("samples.StorageEquipment", on_delete=models.PROTECT)
+    measured = models.DecimalField(max_digits=6, decimal_places=1)
+    minimum = models.DecimalField(max_digits=6, decimal_places=1, null=True)
+    maximum = models.DecimalField(max_digits=6, decimal_places=1, null=True)
+    deviation = models.BooleanField(db_index=True)
+    notes = models.CharField(max_length=350, blank=True)
+    affected = models.JSONField(default=dict)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+
+
+class TemperatureReview(ImmutableModel):
+    reading = models.OneToOneField(TemperatureReading, on_delete=models.PROTECT, related_name="review")
+    action = models.CharField(max_length=900)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)

@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## 1.13.0 — Temperaturas y revisión de desviaciones
+
+En **Gestión técnica → Temperaturas**, seleccione una unidad con límites configurados. Habilite
+el permiso de registro de temperaturas para los operadores designados. Al registrar un valor fuera
+de rango, los responsables habilitados reciben un aviso en la aplicación. Cada desviación guarda
+una referencia a los lotes, envases y muestras presentes en ese momento. La revisión se realiza con
+el permiso de administración de unidades. La aplicación no modifica el estado de los materiales.
+La gráfica corresponde a la página de lecturas seleccionada. El registro es manual, sin sensores.
+
 ## 1.12.0 — Equipos y mantenciones
 
 En **Gestión técnica → Equipos y mantenciones** registre la ficha y sus intervenciones con sección propietaria,
