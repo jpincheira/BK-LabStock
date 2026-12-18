@@ -11,6 +11,7 @@ export interface NavGroup { group: string; icon?: LucideIcon; items: NavItem[] }
 export const NAV: NavGroup[] = [
   { group: "Operación", icon: LayoutDashboard, items: [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard.view" },
+    { to: "/operaciones", label: "Centro de operaciones", icon: ListChecks, perm: "dashboard.view" },
     { to: "/tableros", label: "Mis tableros", icon: Gauge, perm: "dashboard.view" },
     { to: "/tareas", label: "Tareas", icon: CheckSquare, perm: "tasks.view" },
     { to: "/consumos", label: "Consumos", icon: ScanBarcode, perm: "consumption.create" },
@@ -27,6 +28,7 @@ export const NAV: NavGroup[] = [
   { group: "Almacenamiento de muestras", icon: TestTubes, items: [
     { to: "/muestras", label: "Panel de muestras", icon: TestTubes, perm: "samples.view" },
     { to: "/muestras/almacenar", label: "Almacenar muestras", icon: ScanBarcode, perm: "samples.store" },
+    { to: "/muestras/corridas", label: "Trazabilidad de corridas", icon: Microscope, perm: "samples.search+inventory.view+organization.view" },
     { to: "/muestras/buscar", label: "Buscar muestras", icon: Search, perm: "samples.search" },
     { to: "/muestras/racks", label: "Racks", icon: Grid3x3, perm: "samples.locations_view" },
     { to: "/muestras/disenador", label: "Diseñador de racks", icon: PencilRuler, perm: "samples.templates_manage" },
@@ -38,6 +40,10 @@ export const NAV: NavGroup[] = [
     { to: "/muestras/configuracion", label: "Configuración de muestras", icon: Archive, perm: "samples.configure|samples.retention_manage" },
   ] },
   // 1.7.0 — La sección dice QUIÉN usa o administra; la ubicación dice DÓNDE está. Un único módulo para ambas.
+  { group: "Gestión técnica", icon: Microscope, items: [
+    { to: "/temperaturas", label: "Temperaturas", icon: Refrigerator, perm: "organization.view" },
+    { to: "/equipos", label: "Equipos y mantenciones", icon: Microscope, perm: "organization.view" },
+  ] },
   { group: "Organización del laboratorio", icon: Network, items: [
     { to: "/organizacion/secciones", label: "Secciones", icon: Building2, perm: "sections.manage" },
     { to: "/organizacion/infraestructura", label: "Infraestructura física", icon: Network, perm: "organization.view" },
@@ -45,6 +51,7 @@ export const NAV: NavGroup[] = [
     { to: "/organizacion/ubicaciones", label: "Ubicaciones y compartimentos", icon: MapPin, perm: "organization.view" },
   ] },
   { group: "Análisis", icon: BarChart3, items: [
+    { to: "/costos", label: "Costos por examen", icon: Scale, perm: "products.view_prices" },
     { to: "/estadisticas", label: "Estadísticas", icon: BarChart3, perm: "reports.view" },
     { to: "/informes", label: "Informes", icon: FileBarChart, perm: "reports.view" },
     { to: "/disenar-informes", label: "Diseñador de informes", icon: PencilRuler, perm: "custom.design" },

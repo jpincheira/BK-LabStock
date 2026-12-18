@@ -1,5 +1,59 @@
 # Historial de cambios
 
+## 2.0.0 — Piloto de intercambio bidireccional con el LIS y exportación de revisión
+
+Consulte [el capítulo 31](31_OPERACIONES_E_INTEGRACIONES.md) para la puesta a prueba de los módulos.
+El perfil local de archivos HL7 está limitado al modo de prueba. Permite consultas y avisos de ubicación y
+solicitudes de recuperación revisables desde la aplicación. El CSV para evaluar el mapeo a Softland
+no se envía. No se habilitan integraciones en segundo plano ni conexiones de producción.
+
+## 1.15.0 — Trazabilidad entre corridas, muestras y lotes
+
+Desde **Almacenamiento de muestras → Trazabilidad de corridas**, registre la corrida ya realizada,
+sus códigos de muestra, equipo y códigos internos de lote. Las cantidades se expresan en unidades de stock.
+La búsqueda inversa admite muestras y lotes, incluso si el lote cambia después de estado. No se vuelven a
+descontar existencias. Con permiso de precios se muestra el costo directo según las cantidades declaradas y
+el precio de los lotes en CLP. Si falta un precio se informa el dato faltante. El responsable que aparece es
+quien registra la corrida. Esta función no registra resultados clínicos.
+
+## 1.14.0 — Fichas de costo directo por examen
+
+En **Análisis → Costos por examen** indique una prestación, su sección y cuántos exámenes se informan.
+El total incluye las cantidades ingresadas de consumibles, controles y repeticiones. Puede indicar
+determinaciones y prorratear el precio por kit. Se toma una copia del precio de referencia en CLP
+y del rendimiento. El margen directo excluye gastos indirectos, honorarios y depreciación. La ficha
+queda fechada, requiere permiso de precios y no mueve existencias.
+
+## 1.13.0 — Temperaturas y revisión de desviaciones
+
+En **Gestión técnica → Temperaturas**, seleccione una unidad con límites configurados. Habilite
+el permiso de registro de temperaturas para los operadores designados. Al registrar un valor fuera
+de rango, los responsables habilitados reciben un aviso en la aplicación. Cada desviación guarda
+una referencia a los lotes, envases y muestras presentes en ese momento. La revisión se realiza con
+el permiso de administración de unidades. La aplicación no modifica el estado de los materiales.
+La gráfica corresponde a la página de lecturas seleccionada. El registro es manual, sin sensores.
+
+## 1.12.0 — Equipos y mantenciones
+
+En **Gestión técnica → Equipos y mantenciones** registre la ficha y sus intervenciones con sección propietaria,
+certificados y etiqueta QR. El centro de operaciones muestra los vencimientos de los próximos 30 días.
+Se aplican los permisos de organización, administración de unidades y visualización de precios.
+La migración 0002 de organización crea las tablas del módulo.
+
+## 1.11.0 — Centro de operaciones, búsqueda y favoritos
+
+El centro de operaciones muestra pendientes según los permisos y módulos visibles. Use **Ctrl + K** para abrir
+una pantalla o buscar un código en inventario, muestras, racks u órdenes. La estrella agrega accesos rápidos por
+usuario en ese navegador. Las órdenes de compra se pueden filtrar por atraso de entrega.
+
+## 1.10.0 — Retiro guiado y cotejo físico de racks
+
+En **Buscar muestras → Búsqueda múltiple** genere una lista y pulse **Iniciar retiro guiado**. Cada código válido
+registra un retiro con motivo y reserva. Una posición desactualizada se rechaza antes de registrar el movimiento.
+En **Racks → Cotejo físico** revise el rack sin sesión activa. Escanee cada tubo o marque la posición como vacía.
+El resultado queda en Auditoría con las posiciones discordantes. No se modifican las ubicaciones.
+Para varios racks, use la continuación de la importación y confirme cada destino por separado.
+
 ## 1.9.1 — Disponibilidad, compras y continuidad de las muestras
 
 - El tablero conserva el saldo físico y distingue el utilizable del bloqueado. Los mínimos, las alertas, los informes y las sugerencias excluyen lotes sin aprobar o vencidos según la fecha efectiva. El día del vencimiento sigue incluido.

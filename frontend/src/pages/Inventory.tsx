@@ -59,6 +59,7 @@ export default function Inventory() {
           <option value="">Todos los estados</option>
           <option value="expiring">Próximos a vencer</option>
           <option value="expired">Vencidos</option>
+          <option value="unreleased">Por liberar</option>
           <option value="blocked">No liberados o bloqueados</option>
         </select>
         <select className="input w-auto" value={f.ordering} onChange={(e) => setF({ ordering: e.target.value })} aria-label="Orden">

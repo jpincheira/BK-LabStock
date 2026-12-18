@@ -1119,7 +1119,7 @@ def set_position_state(position, state, *, user, reason="", request=None):
 
 # ------------------------------------------------------------------ retiros y devoluciones
 
-def withdraw(*, sample, user, reason, destination="", reserve=True, request=None):
+def withdraw(*, sample, user, reason, destination="", reserve=True, request=None, expected_position=None, scanned=None):
     if not reason:
         raise BusinessError("Indique el motivo del retiro.")
     with transaction.atomic():
@@ -1127,6 +1127,9 @@ def withdraw(*, sample, user, reason, destination="", reserve=True, request=None
         check_sample(user, sample)
         if sample.status != Sample.Status.STORED:
             raise BusinessError(f"La muestra está «{sample.get_status_display()}»: no se puede retirar.")
+        if expected_position is not None or scanned is not None:
+            if expected_position != sample.position_id or normalize_code(scanned) != sample.barcode:
+                raise Conflict("La muestra o su posición cambiaron. Actualice la lista antes de continuar.")
         pos = RackPosition.objects.select_for_update().get(pk=sample.position_id)
         text = position_text(pos)
         sample.position = None
@@ -1425,7 +1428,49 @@ def retrieval_list(user, codes):
         out.append({"equipment": loc["equipment"], "temperature": loc["temperature"], "location": loc["text"],
                     "compartments": [c["name"] for c in loc["compartments"]],
                     "rack": {"id": rack.id, "display_name": rack.display_name, "barcode": rack.barcode},
-                    "samples": [{"id": s.id, "barcode": s.barcode, "position": s.position.label, "sample_type": s.sample_type.name if s.sample_type_id else ""}
+                    "samples": [{"id": s.id, "barcode": s.barcode, "position": s.position.label, "position_id": s.position_id, "sample_type": s.sample_type.name if s.sample_type_id else ""}
                                 for s in sorted(items, key=lambda s: (s.position.fill_index is None, s.position.fill_index or 0))]})
     return {"groups": out, "missing": missing, "not_stored": not_stored, "requested": len(ordered),
             "found": sum(len(g["samples"]) for g in out)}
+
+
+@transaction.atomic
+def reconcile_rack(rack, readings, user, request=None):
+    """Cotejo de posiciones. No traslada muestras ni corrige discrepancias automáticamente."""
+    rack = Rack.objects.select_for_update().get(pk=rack.pk)
+    check_rack(user, rack)
+    if StorageSession.objects.filter(rack=rack, status=StorageSession.Status.ACTIVE).exists():
+        raise Conflict("Hay una sesión de almacenamiento activa. Finalícela antes del cotejo.")
+    if not isinstance(readings, dict):
+        raise BusinessError("Faltan las posiciones revisadas.")
+    places = list(RackPosition.objects.filter(rack=rack, removed=False, fill_index__isnull=False)
+                  .select_related("sample").select_for_update(of=("self",)).order_by("fill_index"))
+    if set(readings) != {str(p.pk) for p in places} or not places:
+        raise Conflict("El mapa de posiciones cambió. Actualice el rack.")
+    counts = {"matched": 0, "missing": 0, "unexpected": 0, "different": 0, "empty": 0}
+    differences = []
+    seen = set()
+    for pos in places:
+        item = readings[str(pos.pk)]
+        sample = getattr(pos, "sample", None)
+        if not isinstance(item, dict) or "sample" not in item or item["sample"] != (sample.pk if sample else None):
+            raise Conflict("Cambió la ocupación del rack. Actualice el mapa y vuelva a revisar.")
+        if not isinstance(item.get("code"), str) or len(item["code"]) > 80:
+            raise BusinessError(f"Lectura no válida en {pos.label}.")
+        code = normalize_code(item["code"])
+        if code and code in seen:
+            raise BusinessError(f"Hay una lectura repetida en {pos.label}.")
+        if code:
+            seen.add(code)
+        if sample:
+            kind = "matched" if code == sample.barcode else "different" if code else "missing"
+        else:
+            kind = "unexpected" if code else "empty"
+        counts[kind] += 1
+        if kind not in ("matched", "empty"):
+            differences.append({"position": pos.label, "kind": kind})
+    result = {"counts": counts, "differences": differences}
+    entry = audit("samples_rack_check", user=user, request=request, obj=rack,
+                  detail=f"Cotejo físico de {len(places)} posiciones. Diferencias: {len(differences)}.",
+                  changes={"cotejo": [None, result]})
+    return {**result, "audit_id": entry.pk}

@@ -324,7 +324,7 @@ class RackViewSet(ModuleEnabled, viewsets.GenericViewSet):
                 "partial_update": "samples.locations_manage", "grid": "samples.locations_view",
                 "by_code": "samples.locations_view", "move": "samples.racks_move", "set_state": "samples.locations_manage",
                 "position_state": "samples.locations_manage", "geometry_plan": "samples.locations_manage",
-                "geometry": "samples.locations_manage", "history": "samples.audit", "next_identity": "samples.racks_create"}
+                "geometry": "samples.locations_manage", "history": "samples.audit", "reconcile": "samples.audit", "next_identity": "samples.racks_create"}
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
@@ -431,6 +431,11 @@ class RackViewSet(ModuleEnabled, viewsets.GenericViewSet):
         """Cuadrícula: ejes, posiciones con su estado y la muestra que ocupa cada una."""
         rack = self._get(pk)
         return Response(rack_grid(rack, request.user))
+
+    @action(detail=True, methods=["post"])
+    def reconcile(self, request, pk=None):
+        rack = self._get(pk)
+        return Response(services.reconcile_rack(rack, request.data.get("positions"), request.user, request))
 
     @action(detail=True, methods=["post"])
     def move(self, request, pk=None):
@@ -719,6 +724,7 @@ class SampleViewSet(ModuleEnabled, viewsets.GenericViewSet):
         s = self._get(pk)
         services.withdraw(sample=s, user=request.user, reason=(request.data.get("reason") or "").strip(),
                           destination=(request.data.get("destination") or "").strip(), reserve=request.data.get("reserve", True) not in (False, "0", "false"),
+                          expected_position=request.data.get("expected_position"), scanned=request.data.get("scanned"),
                           request=request)
         return Response(sample_row(self._get(pk)))
 

@@ -10,6 +10,7 @@ PERMISSION_GROUPS = [
     ("Organización del laboratorio", [
         ("organization.view", "Visualizar la organización del laboratorio (infraestructura, unidades y compartimentos)"),
         ("organization.infrastructure_manage", "Administrar la infraestructura física (sedes, edificios, pisos, salas)"),
+        ("organization.temperature_record", "Registrar temperaturas de almacenamiento"),
         ("organization.units_manage", "Crear y editar unidades de almacenamiento"),
         ("organization.compartments_manage", "Crear y editar ubicaciones y compartimentos"),
         ("organization.restrictions_manage", "Modificar restricciones de almacenamiento (modalidad de uso, secciones, finalidad, temperatura)"),

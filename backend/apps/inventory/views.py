@@ -232,6 +232,8 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
             from .alerts import AlertDays
 
             qs = AlertDays().filter_expiring(qs, today)
+        elif p.get("state") == "unreleased":
+            qs = qs.filter(lot__quality_status__in=Lot.UNRELEASED)
         elif p.get("state") == "blocked":
             qs = qs.exclude(lot__quality_status=Lot.Quality.APPROVED)
         return qs
@@ -517,6 +519,7 @@ class DashboardView(APIView):
             "filters": {k: p.get(k) for k in ("section", "category", "brand", "temperature", "site", "building",
                                               "floor", "unit", "compartment", "usage_mode") if p.get(k)},
             "out_of_stock": len(out_of_stock),
+            "unavailable_products": out_of_stock if p.get("details") == "1" else [],
             "below_min": len(low),
             "expiring_lots": expiring.values("lot_id").distinct().count(),
             "expired_lots": expired.values("lot_id").distinct().count(),
@@ -525,7 +528,7 @@ class DashboardView(APIView):
             "month_in": ins,
             "month_out": -outs,
             "alert_days": alert_days,
-            "low_stock": sorted(low, key=lambda p: p["stock"] / p["min_stock"])[:8],
+            "low_stock": sorted(low, key=lambda p: p["stock"] / p["min_stock"])[:None if p.get("details") == "1" else 8],
             "expiring": [
                 {"lot_id": b.lot_id, "product": b.product.name, "lot_number": b.lot.lot_number,
                  "expiry_date": b.lot.effective_expiry, "quantity": b.quantity, "location": b.location.code}

@@ -78,7 +78,7 @@ export default function Dashboard() {
             <Kpi label="Bajo stock mínimo" value={d.below_min} icon={<AlertTriangle size={14} />} tone={d.below_min ? "orange" : "slate"} />
             <Kpi label={`Vencen en ${d.alert_days} días`} value={d.expiring_lots} icon={<Clock size={14} />} tone={d.expiring_lots ? "orange" : "slate"} to="/inventario?state=expiring" />
             <Kpi label="Lotes vencidos con stock" value={d.expired_lots} icon={<XCircle size={14} />} tone={d.expired_lots ? "red" : "slate"} to="/inventario?state=expired" />
-            <Kpi label="Lotes sin liberar" value={d.quarantine_lots} icon={<ShieldAlert size={14} />} tone={d.quarantine_lots ? "blue" : "slate"} to="/inventario?state=blocked" />
+            <Kpi label="Lotes sin liberar" value={d.quarantine_lots} icon={<ShieldAlert size={14} />} tone={d.quarantine_lots ? "blue" : "slate"} to="/inventario?state=unreleased" />
             <Kpi label="Ingresos del mes" value={fmtQty(d.month_in)} icon={<ArrowDownToLine size={14} />} />
             <Kpi label="Egresos del mes" value={fmtQty(d.month_out)} icon={<ArrowUpFromLine size={14} />} />
             {d.inventory_value && (

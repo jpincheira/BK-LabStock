@@ -24,6 +24,7 @@ def _registry():
     from apps.catalog.models import Product, Supplier
     from apps.inventory.models import Lot, QualityEvaluation, Receipt
     from apps.purchasing.models import PurchaseOrder, Quotation
+    from apps.organization.models import Instrument
 
     def lot_scope(qs, user):
         ids = user.section_ids()
@@ -52,6 +53,7 @@ def _registry():
     no_scope = lambda qs, user: qs  # noqa: E731
     # entidad: (modelo, permiso para ver, permiso para adjuntar, alcance por sección)
     return {
+        "instrument": (Instrument, "organization.view", "organization.units_manage", section_scope("section_id")),
         "product": (Product, "products.view", "products.manage", no_scope),
         "lot": (Lot, "inventory.view", "lots.manage", lot_scope),
         "receipt": (Receipt, "receipts.view", "receipts.create", section_scope("section_id")),

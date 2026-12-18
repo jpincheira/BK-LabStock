@@ -1,6 +1,6 @@
 # LabStock Manager
 
-Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.9.1 con stock utilizable,
+Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 2.0.0 con stock utilizable,
 control de envases abiertos y continuación de selecciones entre racks. Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
 (también en la aplicación, menú Ayuda). **Versión 1.9.0:** selección gráfica con el mouse de las muestras del CSV
@@ -80,5 +80,5 @@ backend/    API Django (apps/core, accounts, catalog, inventory, samples, organi
 frontend/   Interfaz React + TypeScript + Tailwind, pruebas (npm test), Dockerfile y Caddyfile
 e2e/        Prueba de extremo a extremo y capturas reales de la aplicación
 scripts/    Instalación, inicio, detención, respaldo, restauración, actualización y diagnóstico (.sh y .ps1)
-docs/       Manuales 00–30, arquitectura, estado, cambios y protocolo de validación
+docs/       Manuales 00–31, arquitectura, estado, cambios y protocolo de validación
 ```
