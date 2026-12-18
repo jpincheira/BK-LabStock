@@ -7,7 +7,8 @@ import { useFilters, useList, useOptions } from "../hooks";
 import { Button, DataTable, ErrorNote, Field, Modal, PageHeader, Pagination, StateBadge, useToast } from "../ui";
 
 const today = () => new Date().toLocaleDateString("sv-SE");
-const stateOf = (o: any) => (o.status === "finished" ? ["inactive", "Terminado"] : o.status === "discarded" ? ["inactive", "Descartado"] : o.is_expired ? ["expired", "Vencido"] : o.days_to_expiry !== null && o.days_to_expiry <= 7 ? ["expiring", "Próximo a vencer"] : ["available", "En uso"]);
+const blocked = (o: any) => o.lot_status && o.lot_status !== "approved";
+const stateOf = (o: any) => (o.status === "finished" ? ["inactive", "Terminado"] : o.status === "discarded" ? ["inactive", "Descartado"] : blocked(o) ? ["inactive", o.lot_status_label] : o.is_expired ? ["expired", "Vencido"] : o.days_to_expiry !== null && o.days_to_expiry <= 7 ? ["expiring", "Próximo a vencer"] : ["available", "En uso"]);
 
 function OpenForm({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { me } = useAuth();
@@ -24,7 +25,7 @@ function OpenForm({ onClose, onDone }: { onClose: () => void; onDone: () => void
     const b = stock.find((s: any) => String(s.id) === v.balance);
     const reason = (reasons.data?.items ?? []).find((r: any) => r.code === "consumo_rutinario") ?? (reasons.data?.items ?? []).find((r: any) => r.is_active && !r.behavior?.disposal);
     try {
-      const r = await api("/opened-reagents/", { method: "POST", body: { lot: b.lot, location: b.location, reason: reason?.id, initial_amount: v.initial_amount === "" ? null : v.initial_amount, amount_unit: v.amount_unit, opened_at: v.opened_at, notes: v.notes, confirm_fefo: confirm, justification: v.justification } });
+      const r = await api("/opened-reagents/", { method: "POST", body: { consumer_section: Number(section), lot: b.lot, location: b.location, reason: reason?.id, initial_amount: v.initial_amount === "" ? null : v.initial_amount, amount_unit: v.amount_unit, opened_at: v.opened_at, notes: v.notes, confirm_fefo: confirm, justification: v.justification } });
       toast("ok", `Reactivo abierto registrado como ${r.code}; se descontó 1 unidad del stock.`); onDone(); onClose();
     } catch (err) {
       if (err instanceof ApiError && err.data?.confirm === "fefo") { setFefo(err.data); setError(""); } else setError((err as Error).message);
@@ -74,10 +75,11 @@ function UseForm({ o, onClose, onDone }: { o: any; onClose: () => void; onDone: 
     <Modal title={`${o.code} · ${o.product_name}`} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
-          {[["Lote", o.lot_number], ["Ubicación", o.location_code], ["Apertura", fmtDate(o.opened_at)], ["Reconstitución", fmtDate(o.reconstituted_at)], ["Vencimiento efectivo", fmtDate(o.effective_expiry)], ["Remanente", `${fmtQty(o.remaining_amount)} de ${fmtQty(o.initial_amount)} ${o.amount_unit}`], ["Abrió", o.opened_by_name], ["Estado", stateOf(o)[1]]]
+          {[["Lote", o.lot_number], ["Sección", o.section_name], ["Ubicación", o.location_code], ["Apertura", fmtDate(o.opened_at)], ["Reconstitución", fmtDate(o.reconstituted_at)], ["Vencimiento efectivo", fmtDate(o.effective_expiry)], ["Remanente", `${fmtQty(o.remaining_amount)} de ${fmtQty(o.initial_amount)} ${o.amount_unit}`], ["Abrió", o.opened_by_name], ["Estado", stateOf(o)[1]]]
             .map(([k, val]) => <div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd>{val}</dd></div>)}
         </dl>
-        {active && (
+        {active && (blocked(o) || o.is_expired) && <ErrorNote>Uso bloqueado · {stateOf(o)[1]}</ErrorNote>}
+        {active && !blocked(o) && !o.is_expired && (
           <div className="flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
             <Field label={`Cantidad utilizada (${o.amount_unit})`}><input name="amount" type="number" min="0.001" step="any" autoFocus className="input w-36" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
             <Field label="Observaciones / motivo" className="min-w-48 flex-1"><input name="notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>

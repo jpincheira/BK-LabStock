@@ -237,6 +237,15 @@ extractor. No hay un módulo nuevo en el menú: todo ocurre en **Almacenar muest
 9. **Continúe escaneando**, importe otro CSV o **finalice** la sesión. Puede alternar entre ambas modalidades
    cuantas veces quiera; el cursor y los contadores de la sesión siguen siendo uno solo.
 
+**Continuar una selección en otro rack (1.9.1)**
+
+Cuando el destino tiene menos espacio, confirme el primer grupo y pulse **Continuar con las pendientes en otro rack**.
+La sesión anterior se cierra y puede escoger o crear el siguiente rack. Revise los datos de la sesión nueva y las
+posiciones propuestas. Cada rack se confirma por separado. Una muestra ya almacenada sigue protegida de duplicados.
+Si vuelve a cargar el archivo en la misma pestaña, con el mismo usuario y columnas, se recuperan las filas
+pendientes que siguen disponibles. La pestaña solo recuerda números de fila y una clave opaca. Al cerrar la pestaña
+se pierde esa ayuda. Para cambiar la selección use el ratón antes de confirmar.
+
 **El orden del CSV y el orden del rack son independientes**
 
 - El sistema **ordena las muestras por columnas del extractor**, de arriba hacia abajo: A1, B1, C1 … H1, A2, B2

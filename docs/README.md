@@ -1,7 +1,7 @@
 # Documentación de LabStock Manager
 
 Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y dentro de la aplicación
-(menú **Ayuda**). Corresponde a la versión **1.1.0**.
+(menú **Ayuda**). Consulte la versión y los cambios en [CAMBIOS.md](CAMBIOS.md).
 
 | Documento | Para quién |
 |---|---|
@@ -18,7 +18,7 @@ Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y 
 | [07 Configuración del inventario](07_CONFIGURACION_INVENTARIO.md) | Administrador de inventario |
 | [08 Códigos de barras](08_CODIGOS_DE_BARRAS.md) | Administrador, operadores |
 | [09 Impresión de etiquetas](09_IMPRESION_ETIQUETAS.md) | Administrador |
-| [10 Correo electrónico](10_CONFIGURACION_EMAIL.md) | Administrador (pendiente) |
+| [10 Correo electrónico](10_CONFIGURACION_EMAIL.md) | Administrador |
 | [11 Personalización](11_PERSONALIZACION.md) | Administrador |
 | [12 Manual de usuario](12_MANUAL_USUARIO.md) | Todos |
 | [13 Manual del administrador](13_MANUAL_ADMINISTRADOR.md) | Administrador, informática |
@@ -32,6 +32,10 @@ Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y 
 | [21 Recepción por escaneo](21_RECEPCION_POR_ESCANEO.md) | Operadores, administrador |
 | [22 Marcas, proveedores y actualización a 1.2.0](22_MARCAS_PROVEEDORES_Y_MIGRACION.md) | Administrador, informática |
 | [23 Solicitudes y aprobación de compras (1.3.0)](23_SOLICITUDES_Y_APROBACION_DE_COMPRAS.md) | Todos, administrador, informática |
+| [24 Recepción contra OC](24_RECEPCION_CONTRA_ORDEN_DE_COMPRA.md) | Operadores |
+| [25 Inventario físico por escaneo](25_INVENTARIO_FISICO_POR_ESCANEO.md) | Inventario |
+| [26 Aplicación de bandeja](26_APLICACION_DE_BANDEJA.md) | Administradores |
+| [27 Actualización a 1.5.0](27_ACTUALIZACION_A_1.5.0.md) | Informática |
 | [28 Almacenamiento y trazabilidad de muestras (1.6.0)](28_ALMACENAMIENTO_DE_MUESTRAS.md) | Operadores, supervisores, administrador, integraciones |
 | [29 Organización del laboratorio y almacenamiento compartido (1.7.0)](29_ORGANIZACION_DEL_LABORATORIO.md) | Todos, administrador, integraciones |
 | [30 Actualización a 1.7.0](30_ACTUALIZACION_A_1.7.0.md) | Administrador, informática |

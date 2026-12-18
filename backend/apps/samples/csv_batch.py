@@ -136,6 +136,11 @@ def run(*, session, user, upload, mapping=None, excluded=None, limit=None, commi
         out["summary"] = {"total_rows": len(rows)}
         return out
 
+    # Identificador opaco por usuario, archivo y mapeo. Permite recuperar solo números
+    # de fila al reabrir el archivo en la misma pestaña, sin guardar códigos ni el CSV.
+    out["selection_key"] = salted_hmac(
+        "samples.deferred", json.dumps([user.pk, sha, mapping["code"], mapping["position"]]), algorithm="sha256"
+    ).hexdigest()
     items = _mark_stored(extractor.catalog(headers, rows, mapping, normalize=services.normalize_code))
     out.update(catalog=items, source_layout=extractor.layout(items), selection_mode=selected is not None)
     if selected is not None:

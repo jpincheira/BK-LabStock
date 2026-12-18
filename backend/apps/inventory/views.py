@@ -15,7 +15,7 @@ from apps.core.views import NoDeleteModelViewSet, crud_perms
 
 from apps.organization import rules as R
 
-from . import services
+from . import availability, services
 from .models import ConsumptionSession, Location, Lot, Receipt, StockBalance, StockMovement
 from .serializers import (ConsumeInputSerializer, ConsumptionSessionSerializer, LocationSerializer, LotSerializer,
                           ReceiptInputSerializer, ReceiptSerializer, StockBalanceSerializer,
@@ -157,10 +157,10 @@ class LotViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins.List
         if p.get("in_stock") == "1":
             qs = qs.filter(total__gt=0)
         if p.get("expired") == "1":
-            qs = qs.filter(expiry_date__lt=today)
+            qs = availability.dated(qs).filter(valid_until__lt=today)
         if p.get("expiring_days"):
-            qs = qs.filter(expiry_date__gte=today,
-                           expiry_date__lte=today + datetime.timedelta(days=int(p["expiring_days"])))
+            qs = availability.dated(qs).filter(valid_until__gte=today,
+                                                valid_until__lte=today + datetime.timedelta(days=int(p["expiring_days"])))
         return qs
 
     def perform_update(self, serializer):
@@ -227,7 +227,7 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
         if p.get("include_empty") != "1":
             qs = qs.filter(quantity__gt=0)
         if p.get("state") == "expired":
-            qs = qs.filter(lot__expiry_date__lt=today)
+            qs = availability.dated(qs).filter(valid_until__lt=today)
         elif p.get("state") == "expiring":
             from .alerts import AlertDays
 
@@ -475,7 +475,7 @@ class DashboardView(APIView):
         physical = any(p.get(k) for k in ("site", "building", "floor", "node", "unit", "compartment", "usage_mode",
                                            "unit_type"))
 
-        stock = {r["product_id"]: r["t"] for r in balances.values("product_id").annotate(t=Sum("quantity"))}
+        stock = availability.by_product(balances)
         products = Product.objects.filter(is_active=True)
         if category:
             products = products.filter(category_id=category)
@@ -496,7 +496,7 @@ class DashboardView(APIView):
         low = [dict(p, stock=stock.get(p["id"], 0)) for p in prod_rows
                if 0 < stock.get(p["id"], 0) < p["min_stock"]]
 
-        expired = balances.filter(lot__expiry_date__lt=today)
+        expired = availability.dated(balances).filter(valid_until__lt=today)
         from .alerts import AlertDays
 
         expiring = AlertDays().filter_expiring(balances, today)
@@ -505,9 +505,11 @@ class DashboardView(APIView):
         ins = month.filter(quantity__gt=0).aggregate(t=Sum("quantity"))["t"] or 0
         outs = month.filter(quantity__lt=0).aggregate(t=Sum("quantity"))["t"] or 0
 
+        physical_count = balances.aggregate(t=Sum("quantity"))["t"] or 0
+        available = sum(stock.values())
         data = {
             "active_products": len(prod_rows),
-            "total_units": balances.aggregate(t=Sum("quantity"))["t"] or 0,
+            "total_units": physical_count, "available_units": available, "blocked_units": physical_count - available,
             # 1.7.0: cada saldo físico se cuenta UNA vez aunque el producto sirva a varias secciones.
             "stock_lines": balances.count(),
             "shared_lines": balances.filter(section__isnull=True).count(),
@@ -526,8 +528,8 @@ class DashboardView(APIView):
             "low_stock": sorted(low, key=lambda p: p["stock"] / p["min_stock"])[:8],
             "expiring": [
                 {"lot_id": b.lot_id, "product": b.product.name, "lot_number": b.lot.lot_number,
-                 "expiry_date": b.lot.expiry_date, "quantity": b.quantity, "location": b.location.code}
-                for b in expiring.select_related("product", "lot", "location").order_by("lot__expiry_date")[:8]],
+                 "expiry_date": b.lot.effective_expiry, "quantity": b.quantity, "location": b.location.code}
+                for b in expiring.select_related("product", "lot__product", "location").order_by("valid_until")[:8]],
         }
         if user.has_code("products.view_prices"):
             value = balances.filter(lot__unit_price__isnull=False).values("lot__currency").annotate(

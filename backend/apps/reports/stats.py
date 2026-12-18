@@ -10,6 +10,7 @@ from django.db.models.functions import Coalesce, TruncDay, TruncMonth, TruncWeek
 from django.utils import timezone
 
 from apps.catalog.models import Product
+from apps.inventory import availability
 from apps.inventory.models import Lot, StockBalance, StockMovement
 from apps.purchasing.services import on_order_by_product
 
@@ -74,7 +75,7 @@ def overview(user, params):
                 for r in cons.values(field).annotate(t=Sum("quantity")).order_by("t") if r["t"]]
 
     balances = _scope(StockBalance.objects.filter(quantity__gt=0), user, p)
-    stock = {r["product_id"]: r["t"] for r in balances.values("product_id").annotate(t=Sum("quantity"))}
+    stock = availability.by_product(balances)
 
     # Consumo mensual por producto (para XYZ) y valor de consumo (para ABC).
     monthly = defaultdict(lambda: defaultdict(Decimal))
@@ -219,6 +220,7 @@ def forecast(user, params):
     balances = _scope(StockBalance.objects.filter(quantity__gt=0).select_related("lot__product"), user, p)
     usable, blocked, lots = defaultdict(Decimal), defaultdict(Decimal), defaultdict(list)
     for b in balances:
+        usable.setdefault(b.product_id, Decimal(0))
         if b.lot.quality_status == Lot.Quality.APPROVED and not b.lot.is_expired:
             usable[b.product_id] += b.quantity
             lots[b.product_id].append((b.lot.effective_expiry, float(b.quantity)))
@@ -263,19 +265,19 @@ def forecast(user, params):
         coverage = stock / mean if mean > 0 else None
         depletion = today + datetime.timedelta(days=int(coverage)) if coverage is not None and coverage < 3650 else None
         min_stock = float(prod.min_stock or 0)
-        if lead is not None:
+        if lead is not None and mean > 0:
             safety = Z_95 * sd * math.sqrt(lead)
             reorder_point = expected * lead + safety
-            recommended = max(expected * (lead + REVIEW_DAYS) + safety - stock - pending - quarantine, 0.0)
+            recommended = max(expected * (lead + REVIEW_DAYS) + safety - stock - pending, 0.0)
             order_date = max(depletion - datetime.timedelta(days=lead), today) if depletion else None
-            needs_order = mean > 0 and stock + pending + quarantine <= reorder_point
+            needs_order = mean > 0 and stock + pending <= reorder_point
         else:
             # Sin tiempo de entrega configurado no se supone uno: no hay fecha límite de pedido y la
             # necesidad se evalúa solo contra el stock mínimo.
             safety = reorder_point = order_date = None
             target = float(prod.max_stock) if prod.max_stock else min_stock * 2
-            needs_order = min_stock > 0 and stock + pending + quarantine < min_stock
-            recommended = max(target - stock - pending - quarantine, 0.0) if needs_order else 0.0
+            needs_order = min_stock > 0 and stock + pending < min_stock
+            recommended = max(target - stock - pending, 0.0) if needs_order else 0.0
 
         # Riesgo de vencimiento: consumo FEFO al ritmo promedio.
         at_risk, cursor_day = 0.0, 0.0
@@ -296,6 +298,8 @@ def forecast(user, params):
             reasons.append("Sin consumo registrado en los últimos 90 días.")
         if lead is not None:
             reasons.append(f"Tiempo de entrega del proveedor {supplier}: {lead} días.")
+            if mean <= 0:
+                reasons.append("Sin consumo histórico suficiente, se aplica el stock mínimo.")
         elif supplier is not None:
             reasons.append(f"Tiempo de entrega: No configurado (proveedor {supplier}); no se calcula la fecha límite de "
                            "pedido y la necesidad se evalúa contra el stock mínimo.")
@@ -307,7 +311,7 @@ def forecast(user, params):
         if pending:
             reasons.append(f"Pendiente de recibir en órdenes de compra: {es(pending)}.")
         if quarantine:
-            reasons.append(f"En cuarentena o evaluación: {es(quarantine)} (se considera que será liberado).")
+            reasons.append(f"En cuarentena o evaluación: {es(quarantine)} (excluido del stock utilizable).")
         if at_risk >= 0.5:
             reasons.append(f"Unas {es(at_risk, 1)} unidades vencerían antes de consumirse al ritmo actual.")
         out.append({

@@ -8,6 +8,7 @@ from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from apps.core.models import AuditLog, SystemSetting
+from apps.inventory import availability
 from apps.inventory.models import (Lot, PhysicalInventoryItem, QualityEvaluation, StockBalance, StockMovement,
                                    Transfer)
 
@@ -159,9 +160,12 @@ def below_min(user, params):
     from apps.catalog.models import Product
 
     balances = _scope(StockBalance.objects.all(), user, {})
-    stock = {r["product_id"]: r["t"] for r in balances.values("product_id").annotate(t=Sum("quantity"))}
+    stock = availability.by_product(balances)
     products = Product.objects.filter(is_active=True, min_stock__gt=0).select_related("unit", "category").prefetch_related(
         "productsupplier_set__supplier")
+    if user.section_ids() is not None:
+        from apps.organization.rules import product_authorized_q
+        products = products.filter(product_authorized_q(user.section_ids(), "pk"))
     if params.get("category"):
         products = products.filter(Q(category_id=params["category"]) | Q(category__parent_id=params["category"]))
     rows = []

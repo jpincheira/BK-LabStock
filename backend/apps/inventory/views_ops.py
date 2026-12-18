@@ -435,16 +435,19 @@ class OpenedReagentSerializer(serializers.ModelSerializer):
     days_to_expiry = serializers.IntegerField(read_only=True)
     is_expired = serializers.BooleanField(read_only=True)
     usages = UsageSerializer(many=True, read_only=True)
+    lot_status = serializers.CharField(source="lot.quality_status", read_only=True)
+    lot_status_label = serializers.CharField(source="lot.get_quality_status_display", read_only=True)
 
     class Meta:
         model = OpenedReagent
         fields = ["id", "code", "product", "product_name", "lot", "lot_number", "section", "section_name",
                   "location", "location_code", "opened_at", "reconstituted_at", "amount_unit", "initial_amount",
                   "remaining_amount", "status", "status_label", "opened_by_name", "effective_expiry",
-                  "days_to_expiry", "is_expired", "closed_at", "notes", "usages"]
+                  "days_to_expiry", "is_expired", "closed_at", "notes", "usages", "lot_status", "lot_status_label"]
 
 
 class OpenInput(serializers.Serializer):
+    consumer_section = serializers.PrimaryKeyRelatedField(queryset=Section.objects.filter(is_active=True), required=False)
     lot = serializers.PrimaryKeyRelatedField(queryset=Lot.objects.select_related("product"))
     location = serializers.PrimaryKeyRelatedField(queryset=Location.objects.select_related("section"))
     reason = serializers.PrimaryKeyRelatedField(queryset=OptionItem.objects.select_related("option_list"))

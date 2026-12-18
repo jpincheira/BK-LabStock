@@ -548,7 +548,7 @@ class OpenedReagent(models.Model):
 
     @property
     def effective_expiry(self):
-        dates = [self.lot.expiry_date]
+        dates = [self.lot.effective_expiry]
         p = self.product
         if p.stability_after_opening_days is not None:
             dates.append(self.opened_at + datetime.timedelta(days=p.stability_after_opening_days))

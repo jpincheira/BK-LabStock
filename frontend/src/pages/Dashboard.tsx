@@ -73,7 +73,7 @@ export default function Dashboard() {
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <Kpi label="Productos activos" value={d.active_products} icon={<FlaskConical size={14} />} to="/productos" />
-            <Kpi label="Unidades disponibles" value={fmtQty(d.total_units)} icon={<Boxes size={14} />} to="/inventario" />
+            <Kpi label="Unidades disponibles" value={<>{fmtQty(d.available_units ?? d.total_units)}<span className="block text-xs font-normal text-slate-500">{fmtQty(d.total_units)} físicas · {fmtQty(d.blocked_units ?? 0)} bloqueadas</span></>} icon={<Boxes size={14} />} to="/inventario" />
             <Kpi label="Sin stock" value={d.out_of_stock} icon={<PackageX size={14} />} tone={d.out_of_stock ? "red" : "slate"} />
             <Kpi label="Bajo stock mínimo" value={d.below_min} icon={<AlertTriangle size={14} />} tone={d.below_min ? "orange" : "slate"} />
             <Kpi label={`Vencen en ${d.alert_days} días`} value={d.expiring_lots} icon={<Clock size={14} />} tone={d.expiring_lots ? "orange" : "slate"} to="/inventario?state=expiring" />

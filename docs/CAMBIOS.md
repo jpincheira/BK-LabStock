@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.9.1 — Disponibilidad, compras y continuidad de las muestras
+
+- El tablero conserva el saldo físico y distingue el utilizable del bloqueado. Los mínimos, las alertas, los informes y las sugerencias excluyen lotes sin aprobar o vencidos según la fecha efectiva. El día del vencimiento sigue incluido.
+- El stock proyectado incorpora el remanente de las órdenes emitidas. Los borradores y las órdenes en autorización se muestran aparte. Revise las cantidades en preparación antes de crear otra solicitud.
+- La apertura de un envase respeta la sección elegida. Al poner su lote en cuarentena se bloquea el uso posterior y se conserva el historial.
+- La importación en varios racks conserva solo las filas pendientes de la selección. No hay migraciones de datos.
+
 ## 1.9.0 — 16-12-2026 (selección gráfica de muestras CSV y menú lateral plegable)
 
 **Nuevas funcionalidades**
