@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 1.11.0 — Centro de operaciones, búsqueda y favoritos
+
+El centro de operaciones muestra pendientes según los permisos y módulos visibles. Use **Ctrl + K** para abrir
+una pantalla o buscar un código en inventario, muestras, racks u órdenes. La estrella agrega accesos rápidos por
+usuario en ese navegador. Las órdenes de compra se pueden filtrar por atraso de entrega.
+
 ## 1.10.0 — Retiro guiado y cotejo físico de racks
 
 En **Buscar muestras → Búsqueda múltiple** genere una lista y pulse **Iniciar retiro guiado**. Cada código válido

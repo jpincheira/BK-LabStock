@@ -1,6 +1,6 @@
 # LabStock Manager
 
-Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.10.0 con stock utilizable,
+Gestión de inventario de reactivos e insumos para laboratorio clínico. Versión 1.11.0 con stock utilizable,
 control de envases abiertos y continuación de selecciones entre racks. Vea qué está hecho y qué falta en [docs/ESTADO.md](docs/ESTADO.md)
 y el diseño en [docs/00_ARQUITECTURA.md](docs/00_ARQUITECTURA.md). **Manuales:** [docs/README.md](docs/README.md)
 (también en la aplicación, menú Ayuda). **Versión 1.9.0:** selección gráfica con el mouse de las muestras del CSV

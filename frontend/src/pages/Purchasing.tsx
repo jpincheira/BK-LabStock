@@ -310,7 +310,7 @@ function OrderDetail({ id, onClose, onDone }: { id: number; onClose: () => void;
 export function PurchaseOrders() {
   const { can } = useAuth();
   const qc = useQueryClient();
-  const [f, setF] = useFilters("purchase-orders", { search: "", status: "", page: "1" });
+  const [f, setF] = useFilters("purchase-orders", { search: "", status: "", page: "1", late: "" });
   const list = useList<any>("purchase-orders", f);
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -322,6 +322,7 @@ export function PurchaseOrders() {
       </PageHeader>
       <div className="mb-3 flex flex-wrap gap-2">
         <input className="input max-w-xs" placeholder="N.º, proveedor o producto" value={f.search} onChange={(e) => setF({ search: e.target.value })} aria-label="Buscar" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.late === "1"} onChange={e => setF({ late: e.target.checked ? "1" : "" })}/>Solo atrasadas</label>
         <select className="input w-auto" value={f.status} onChange={(e) => setF({ status: e.target.value })} aria-label="Estado"><option value="">Todos los estados</option>{Object.entries(ORD).map(([k, x]) => <option key={k} value={k}>{x[1]}</option>)}</select>
       </div>
       {list.isError && <ErrorNote>{(list.error as Error).message}</ErrorNote>}

@@ -13,7 +13,9 @@ export default function Racks() {
   const [sp, setSp] = useSearchParams();
   const o = useSamplesOptions();
   const { can } = useAuth();
-  const [f, setF] = useState({ q: "", section: "", equipment: "", state: "", occupancy: "", container_type: "", include_archived: "" });
+  const [f, setF] = useState({ q: sp.get("q") ?? "", section: "", equipment: "", state: "", occupancy: "", container_type: "", include_archived: "" });
+  const query = sp.get("q") ?? "";
+  useEffect(() => { setF(old => ({ ...old, q: query })); }, [query]);
   const [creating, setCreating] = useState(sp.get("new") === "1");
   const racks = useQuery({ queryKey: ["samples-racks", f], queryFn: () => api<any[]>("/samples/racks/", { params: f }) });
   const selected = sp.get("rack") ? Number(sp.get("rack")) : null;

@@ -11,6 +11,7 @@ export interface NavGroup { group: string; icon?: LucideIcon; items: NavItem[] }
 export const NAV: NavGroup[] = [
   { group: "Operación", icon: LayoutDashboard, items: [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard.view" },
+    { to: "/operaciones", label: "Centro de operaciones", icon: ListChecks, perm: "dashboard.view" },
     { to: "/tableros", label: "Mis tableros", icon: Gauge, perm: "dashboard.view" },
     { to: "/tareas", label: "Tareas", icon: CheckSquare, perm: "tasks.view" },
     { to: "/consumos", label: "Consumos", icon: ScanBarcode, perm: "consumption.create" },
