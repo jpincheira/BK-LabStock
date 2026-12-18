@@ -87,3 +87,17 @@ class TemperatureReview(ImmutableModel):
     action = models.CharField(max_length=900)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CostSheet(ImmutableModel):
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT)
+    name = models.CharField(max_length=120)
+    outputs = models.PositiveIntegerField()
+    sale_price = models.DecimalField(max_digits=14, decimal_places=2, null=True)
+    lines = models.JSONField()
+    total = models.DecimalField(max_digits=22, decimal_places=4)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]

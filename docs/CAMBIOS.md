@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 1.14.0 — Fichas de costo directo por examen
+
+En **Análisis → Costos por examen** indique una prestación, su sección y cuántos exámenes se informan.
+El total incluye las cantidades ingresadas de consumibles, controles y repeticiones. Puede indicar
+determinaciones y prorratear el precio por kit. Se toma una copia del precio de referencia en CLP
+y del rendimiento. El margen directo excluye gastos indirectos, honorarios y depreciación. La ficha
+queda fechada, requiere permiso de precios y no mueve existencias.
+
 ## 1.13.0 — Temperaturas y revisión de desviaciones
 
 En **Gestión técnica → Temperaturas**, seleccione una unidad con límites configurados. Habilite

@@ -48,3 +48,23 @@ def test_temperature_records_freeze_limits_and_content(world):
     for status in (200, 400):
         assert c.post(url + "resolve/", {"action": "Acción registrada"}, format="json").status_code == status
     assert c.get(base, {"open": 1}).data["count"] == 0
+
+
+def test_cost_by_reported_exam_and_snapshot(world):
+    p = world.product
+    p.tests_per_kit = 100
+    p.save()
+    c = world.client(world.admin)
+    base = "/api/cost-sheets/"
+    data = {"name": "Prestación de prueba", "section": world.sec_a.pk, "outputs": 10, "sale_price": 30,
+            "inputs": [{"product": p.id, "quantity": 12, "per_kit": True}]}
+    assert c.post(base, {**data, "outputs": 0}, format="json").status_code == 400
+    assert world.client(world.operator).get(base).status_code == 403
+    result = c.post(base, data, format="json")
+    assert result.status_code == 201, result.content
+    assert result.data["unit_cost"] == 12 and result.data["margin"] == 18
+    p.currency = "EUR"
+    p.reference_price = 5000
+    p.save()
+    assert c.post(base, data, format="json").status_code == 400
+    assert c.get(base).data["results"][0]["unit_cost"] == 12

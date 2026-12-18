@@ -50,6 +50,7 @@ export const NAV: NavGroup[] = [
     { to: "/organizacion/ubicaciones", label: "Ubicaciones y compartimentos", icon: MapPin, perm: "organization.view" },
   ] },
   { group: "Análisis", icon: BarChart3, items: [
+    { to: "/costos", label: "Costos por examen", icon: Scale, perm: "products.view_prices" },
     { to: "/estadisticas", label: "Estadísticas", icon: BarChart3, perm: "reports.view" },
     { to: "/informes", label: "Informes", icon: FileBarChart, perm: "reports.view" },
     { to: "/disenar-informes", label: "Diseñador de informes", icon: PencilRuler, perm: "custom.design" },
