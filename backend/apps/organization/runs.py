@@ -63,6 +63,8 @@ class RunData(serializers.ModelSerializer):
         ).select_for_update().order_by("pk")}
         if len(lots) != len(inputs):
             raise serializers.ValidationError("Revise los códigos internos de lote y su sección.")
+        if sheet := data.get("sheet"):
+            data["sheet_snapshot"] = {"name": sheet.name, "reference": str(round(sheet.total / sheet.outputs, 2))}
         obj = LabRun.objects.create(section_id=sid, **data)
         RunSample.objects.bulk_create([RunSample(run=obj, sample=s, code=s.barcode) for s in samples])
         for entry in inputs:
@@ -84,8 +86,8 @@ class RunData(serializers.ModelSerializer):
             if links and all(l.price_clp is not None for l in links):
                 cost = round(sum(l.price_clp * l.quantity for l in links) / obj.outputs, 2)
             out["direct_cost"] = cost
-            out["reference"] = round(obj.sheet.total / obj.sheet.outputs, 2) if obj.sheet_id else None
-            out["sheet_name"] = obj.sheet.name if obj.sheet_id else ""
+            out["reference"] = Decimal(obj.sheet_snapshot["reference"]) if obj.sheet_snapshot else None
+            out["sheet_name"] = obj.sheet_snapshot["name"] if obj.sheet_snapshot else ""
         return out
 
 

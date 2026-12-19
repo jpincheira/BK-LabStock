@@ -9,7 +9,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .audit import AuditedViewSetMixin, audit
+from .audit import AuditedViewSetMixin, audit, visible_audit
 from .dependencies import DependencyAwareMixin
 from .exceptions import BusinessError
 from .models import AuditLog, HelpArticle, OptionItem, OptionList, Section, SystemSetting
@@ -224,6 +224,9 @@ class OptionItemViewSet(DependencyAwareMixin, NoDeleteModelViewSet):
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
+    def get_queryset(self):
+        return visible_audit(self.request.user)
+
     queryset = AuditLog.objects.all()
     serializer_class = AuditLogSerializer
     perm_map = {"list": "audit.view", "retrieve": "audit.view"}

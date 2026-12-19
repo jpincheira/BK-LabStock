@@ -7,7 +7,8 @@ from decimal import Decimal
 from django.db.models import F, Q, Sum
 from django.utils import timezone
 
-from apps.core.models import AuditLog, SystemSetting
+from apps.core.audit import visible_audit
+from apps.core.models import SystemSetting
 from apps.inventory import availability
 from apps.inventory.models import (Lot, PhysicalInventoryItem, QualityEvaluation, StockBalance, StockMovement,
                                    Transfer)
@@ -373,7 +374,7 @@ def purchase_stats(user, params):
 
 @report("user_audit", "Auditoría de usuarios", perm="audit.view", filters=("date_from", "date_to"))
 def user_audit(user, params):
-    qs = AuditLog.objects.all()
+    qs = visible_audit(user)
     if params.get("date_from"):
         qs = qs.filter(created_at__date__gte=params["date_from"])
     if params.get("date_to"):

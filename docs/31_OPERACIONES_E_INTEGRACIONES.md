@@ -2,7 +2,7 @@
 
 ## Uso y despliegue
 
-Trabaje en una instalación de ensayo con muestras ficticias. Las cinco migraciones nuevas de organización
+Trabaje en una instalación de ensayo con muestras ficticias. Las migraciones de organización
 añaden fichas, eventos, lecturas, costos, corridas y la bandeja del LIS. No reinterpretan consumos anteriores.
 Antes de actualizar una instalación, pruebe el respaldo y la restauración en una copia. Compruebe sección,
 permisos, etiquetas y todos los recorridos con los dispositivos del laboratorio. Para volver a una versión
@@ -16,16 +16,39 @@ anterior use el respaldo previo junto con su versión de la aplicación.
 | Retiro guiado | Buscar muestras → Búsqueda múltiple | Escanee el tubo solicitado. Se reserva su posición. Un código ajeno o que cambió de posición debe rechazarse. |
 | Cotejo | Racks → Cotejo físico | Con la sesión cerrada, revise todas las posiciones. Verifique las diferencias y consulte el registro de auditoría. No se hacen correcciones automáticas. |
 | Atajos | Centro de operaciones | Pruebe Ctrl + K, marque dos estrellas y cambie de usuario para verificar los permisos y los favoritos. |
-| Equipamiento | Gestión técnica → Equipos y mantenciones | Cree una ficha por sección, cargue el certificado, registre calibración y revise el aviso a 30 días. Imprima la etiqueta desde el nombre de red accesible a los lectores. |
-| Temperaturas | Gestión técnica → Temperaturas | Configure límites y responsables. Registre una lectura en el límite y otra fuera de rango. Revise el contenido registrado y guarde una acción correctiva. |
 | Prestaciones | Análisis → Costos por examen | Con precio de referencia $1.000 por 100 determinaciones, 12 utilizadas y 10 informadas, compruebe $12 por examen. |
 | Corridas | Almacenamiento de muestras → Trazabilidad de corridas | Vincule equipo, muestras y códigos internos de lotes. Verifique el estado actual tras retirar un lote. Compruebe que el saldo permanece igual. |
 
-Los operadores que miden temperatura necesitan ver la organización y el permiso **Registrar temperaturas
-de almacenamiento**. La administración de unidades permite gestionar equipos y revisar desviaciones.
-Los responsables de la unidad reciben la alerta interna si tienen acceso. La desviación muestra el contenido
-registrado al momento de la carga manual según los permisos del consultante. Los sensores externos no están conectados.
-La gestión de costos requiere permiso para ver precios. La corrida documenta cantidades retrospectivas en
+El menú ya no incluye Gestión técnica. Las lecturas, los equipos, las etiquetas y los avisos históricos
+se conservan. Los enlaces existentes siguen sujetos a los permisos de organización.
+
+### Editar una ficha de costos
+
+En **Análisis → Costos por examen**, seleccione **Ver ficha** para consultar el detalle o **Editar ficha**
+para cambiar la prestación, la sección, los exámenes informados, el precio de venta y los insumos.
+Indique las cantidades del grupo completo en unidades de stock o determinaciones. El servidor muestra
+el subtotal por línea, el total, el costo por examen y el margen si hay precio de venta.
+
+Los insumos existentes conservan sus precios y, al mantener la modalidad, su unidad y rendimiento.
+Los nuevos toman datos del catálogo en CLP. **Actualizar precios desde catálogo** permite revisar
+precios y rendimientos vigentes. **Cancelar** descarta la edición completa. **Guardar cambios** actualiza
+la misma ficha sin generar movimientos de inventario. Las corridas previas conservan el nombre y el costo
+unitario de referencia. La migración guarda los valores disponibles al actualizar la instalación.
+
+Ejecute `python manage.py migrate` antes de habilitar la edición. La consulta requiere
+`products.view_prices`. Crear y editar requieren además `costs.create` y `costs.edit`, respectivamente.
+La migración asigna ambos permisos a los roles del sistema superadministrador, administrador de inventario
+y supervisor que ya podían ver precios. Revise los roles personalizados. En Auditoría filtre por
+**Ficha de costos modificada** e identificador de ficha para consultar usuario, fecha, hora y valores anteriores
+y nuevos. Se requiere acceso a las secciones de origen y destino.
+
+La API admite `PATCH /api/cost-sheets/{id}/` con campos parciales. Si se envía `inputs`, sustituye
+la lista completa con filas de `product`, `quantity` y `per_kit`. Use `refresh_prices: true` para solicitar
+valores vigentes. El mismo cuerpo en `POST /api/cost-sheets/{id}/preview/` permite calcular sin guardar.
+
+### Corridas
+
+La corrida documenta cantidades retrospectivas en
 unidades de inventario y exige los permisos de consulta de muestras, inventario y organización, además de
 registro de muestras para crear. La cuenta que registra puede diferir de quien ejecutó el trabajo.
 El costo real declarado depende de cantidades y precios registrados. No incluye gastos indirectos.

@@ -20,6 +20,8 @@ PERMISSION_GROUPS = [
         ("products.view", "Ver productos"),
         ("products.manage", "Crear y modificar productos"),
         ("products.view_prices", "Ver precios y costos"),
+        ("costs.create", "Crear fichas de costos"),
+        ("costs.edit", "Editar fichas de costos"),
         ("catalogs.manage", "Administrar categorías, unidades y listas"),
         ("barcodes.manage", "Administrar formatos de códigos de barras propietarios"),
     ]),

@@ -89,7 +89,10 @@ class TemperatureReview(ImmutableModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
-class CostSheet(ImmutableModel):
+class CostSheet(models.Model):
+    def __str__(self):
+        return f"#{self.pk} · {self.name}"
+
     section = models.ForeignKey("core.Section", on_delete=models.PROTECT)
     name = models.CharField(max_length=120)
     outputs = models.PositiveIntegerField()
@@ -104,6 +107,7 @@ class CostSheet(ImmutableModel):
 
 
 class LabRun(ImmutableModel):
+    sheet_snapshot = models.JSONField(null=True, editable=False)
     code = models.CharField(max_length=80, unique=True)
     instrument = models.ForeignKey(Instrument, on_delete=models.PROTECT)
     section = models.ForeignKey("core.Section", on_delete=models.PROTECT)
