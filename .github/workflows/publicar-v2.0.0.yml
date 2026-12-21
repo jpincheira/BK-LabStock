@@ -1,0 +1,98 @@
+name: Publicar BK-LabStock 2.0.0
+on:
+  push:
+    branches: [release/publicar-v2.0.0]
+
+# Publicación única de los paquetes de main. Nunca se compila ni se publica el código de esta rama.
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    name: Verificar y publicar los instaladores de v2.0.0
+    if: github.repository == 'jpincheira/BK-LabStock' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERSION: '2.0.0'
+      COMMIT: 'a7aed53b2a39f997ebe5f57125aabf05ec5ff4bb'
+      BUILD: '50708677913'
+    steps:
+      - name: Comprobar el origen y el resultado de las pruebas de main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$COMMIT"
+          gh api "$repo/actions/runs/$BUILD" | jq -e --arg sha "$COMMIT" '
+            .head_sha == $sha and .head_branch == "main" and .event == "push"
+            and .path == ".github/workflows/instalador.yml" and .conclusion == "success"'
+          gh api "$repo/actions/runs/$BUILD/jobs" | jq -e '
+            [.jobs[] | select(.conclusion == "success") | .name] as $ok |
+            ["Pruebas (backend + motor + frontend)", "Windows (Setup.exe + prueba de humo)",
+             "Linux (paquetes + pruebas reales en Ubuntu 24.04)"] - $ok == []'
+          gh api "$repo/actions/runs/$BUILD/artifacts" | jq -e '
+            [.artifacts[] | select(.expired == false) | .name] | sort == ["linux", "windows"]'
+          test "$(gh api "$repo/git/matching-refs/tags/v$VERSION" --jq 'length')" = 0
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.BUILD }}
+          github-token: ${{ github.token }}
+          path: release
+          merge-multiple: true
+      - name: Verificar el payload, los instaladores, el paquete sin conexión y las pruebas reales
+        working-directory: release
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, tarfile
+          v = os.environ["VERSION"]
+          tests = json.loads(Path("resultados-e2e-linux.json").read_text())["summary"]
+          print(tests)
+          if tests["fallidas"]:
+              raise SystemExit("Fallaron las pruebas de instalación")
+          files = [f"Setup-v{v}-{kind}" for kind in ("Linux-x86_64.sh", "Linux-x86_64.rpm", "Ubuntu-amd64.deb", "Windows-x64.exe")]
+          files += [f"Offline-v{v}-x86_64.tar", f"Offline-v{v}-x86_64.tar.sha256", f"Payload-v{v}.tar.gz"]
+          required = {"BK-LabStock-" + name for name in files}
+          if {p.name for p in Path(".").glob("BK-LabStock-*")} != required or not all(Path(name).stat().st_size for name in required):
+              raise SystemExit("Paquetes faltantes, vacíos o inesperados")
+          with tarfile.open(f"BK-LabStock-Payload-v{v}.tar.gz") as payload:
+              data = json.load(payload.extractfile(f"bk-labstock-{v}/backend/build_info.json"))
+          if data["version"] != v or data["commit"] != os.environ["COMMIT"][:7]:
+              raise SystemExit("El payload no corresponde a la versión que se publicará")
+          PY
+          sha256sum -c "BK-LabStock-Offline-v$VERSION-x86_64.tar.sha256"
+          rm resultados-e2e-linux.json
+          sha256sum BK-LabStock-* > SHA256SUMS.txt
+      - name: Firmar la lista de comprobación si hay una clave de publicación configurada
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        working-directory: release
+        run: |
+          if [ -n "$RELEASE_SIGNING_KEY" ]; then
+            umask 077
+            trap 'rm -f "$RUNNER_TEMP/key.pem"' EXIT
+            printf '%s\n' "$RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/key.pem"
+            openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in SHA256SUMS.txt -out SHA256SUMS.txt.sig
+          fi
+      - name: Crear etiqueta y publicar en el commit integrado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notas.md" <<'EOF'
+          - Reposición entre bodegas centrales y satélites con preparación por lote, despacho y recepción parcial.
+          - Resumen diario configurable y alertas de compra por consumo, cobertura y plazo del proveedor.
+          - Edición y auditoría de costos por examen. Se retira Gestión técnica del menú y se conservan los datos.
+          - Mejoras de inventario, selección de muestras y trazabilidad de corridas. El intercambio con LIS sigue en modo de prueba.
+
+          Haga un respaldo antes de actualizar. Las unidades existentes conservan la función Independiente hasta configurarlas.
+
+          [Instalación](https://github.com/jpincheira/BK-LabStock/blob/v2.0.0/docs/instalador/01_MANUAL_DE_INSTALACION.md) · [Abastecimiento](https://github.com/jpincheira/BK-LabStock/blob/v2.0.0/docs/32_ABASTECIMIENTO.md) · [Cambios](https://github.com/jpincheira/BK-LabStock/blob/v2.0.0/docs/CAMBIOS.md)
+          EOF
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --title "BK-LabStock v$VERSION" --notes-file "$RUNNER_TEMP/notas.md" --latest
