@@ -237,6 +237,15 @@ extractor. No hay un módulo nuevo en el menú: todo ocurre en **Almacenar muest
 9. **Continúe escaneando**, importe otro CSV o **finalice** la sesión. Puede alternar entre ambas modalidades
    cuantas veces quiera; el cursor y los contadores de la sesión siguen siendo uno solo.
 
+**Continuar una selección en otro rack (1.9.1)**
+
+Cuando el destino tiene menos espacio, confirme el primer grupo y pulse **Continuar con las pendientes en otro rack**.
+La sesión anterior se cierra y puede escoger o crear el siguiente rack. Revise los datos de la sesión nueva y las
+posiciones propuestas. Cada rack se confirma por separado. Una muestra ya almacenada sigue protegida de duplicados.
+Si vuelve a cargar el archivo en la misma pestaña, con el mismo usuario y columnas, se recuperan las filas
+pendientes que siguen disponibles. La pestaña solo recuerda números de fila y una clave opaca. Al cerrar la pestaña
+se pierde esa ayuda. Para cambiar la selección use el ratón antes de confirmar.
+
 **El orden del CSV y el orden del rack son independientes**
 
 - El sistema **ordena las muestras por columnas del extractor**, de arriba hacia abajo: A1, B1, C1 … H1, A2, B2
@@ -425,8 +434,7 @@ ve los racks y muestras de sus secciones (por sección propietaria o por la secc
 
 ## 28.11 Integración con LIS (API)
 
-Preparada para integrarse con un LIS mediante la API REST y tokens (capítulo 19). **HL7 no está
-implementado.** Endpoints principales (todos bajo `/api/samples/`):
+Preparada para integrarse con un LIS mediante la API REST y tokens (capítulo 19). Para el piloto HL7 por archivos, consulte [el capítulo 31](31_OPERACIONES_E_INTEGRACIONES.md). Endpoints principales (todos bajo `/api/samples/`):
 
 | Método y ruta | Permiso | Uso |
 |---|---|---|
@@ -484,6 +492,6 @@ curl -H "Authorization: Bearer lsk_XXXX" "https://inventario.bklab.test/api/samp
 ## 28.13 Limitaciones conocidas
 
 - La temperatura es nominal (configurada); no hay lectura de sensores.
-- HL7 no está implementado (sí la API REST con tokens).
+- El perfil HL7 es local, solo para ensayos. La API REST admite tokens.
 - La importación masiva de muestras exige además el permiso general `imports.run`.
 - No se registran datos personales de pacientes; el módulo no los solicita.

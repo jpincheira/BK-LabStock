@@ -136,7 +136,10 @@ class PurchaseOrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSe
     search_fields = ["number", "supplier__legal_name", "supplier__trade_name", "items__product__name"]
 
     def get_queryset(self):
-        return PurchaseOrder.objects.select_related("supplier", "section", "created_by", "approved_by", "issued_by",
+        qs = PurchaseOrder.objects.all()
+        if self.action == "list" and self.request.query_params.get("late") == "1":
+            qs = qs.filter(status__in=PurchaseOrder.RECEIVABLE, expected_date__lt=timezone.localdate())
+        return qs.select_related("supplier", "section", "created_by", "approved_by", "issued_by",
                                                     "sent_by") \
             .prefetch_related("items__product__brand", "items__allocations__request_item__request__section",
                               "items__allocations__request_item__request__resolved_by").distinct()

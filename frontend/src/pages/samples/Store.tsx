@@ -5,7 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError, fmtDateTime } from "../../api";
 import { useAuth } from "../../auth";
 import { Button, DataTable, ErrorNote, Field, PageHeader, useToast } from "../../ui";
-import CsvImport from "./CsvImport";
+import CsvImport, { CsvContinuation } from "./CsvImport";
 import { beep, CreateRackForm, EquipmentCompartmentSelect, GridPos, LocationBlock, RackGrid, RackStatus, useInvalidateSamples, useRackGrid, useSamplesOptions } from "./common";
 
 type Pending = { code: string; client_id: string; aliquot_of?: number | null };
@@ -14,13 +14,21 @@ type Feedback = { kind: "ok" | "warning" | "error"; title: string; text?: string
 /** Almacenar muestras: seleccionar rack → verificar ubicación → escanear consecutivamente o importar el CSV del extractor → finalizar. */
 export default function StoreSamples() {
   const [sp, setSp] = useSearchParams();
+  const [carry, setCarry] = useState<CsvContinuation>();
   const sessionId = sp.get("session");
   const rackId = sp.get("rack");
   const summaryId = sp.get("summary");
   if (summaryId) return <Summary sessionId={Number(summaryId)} onAgain={(rack) => setSp(rack ? { rack: String(rack) } : {})} />;
-  if (sessionId) return <ScanSession sessionId={Number(sessionId)} onFinished={(id) => setSp({ summary: String(id) })} onChangeRack={() => setSp({})} />;
+  if (sessionId) return <ScanSession key={sessionId} sessionId={Number(sessionId)} continuation={carry} onClear={() => setCarry(undefined)}
+    onFinished={(id, next) => { setCarry(next); setSp(next ? {} : { summary: String(id) }, { replace: !!next }); }} onChangeRack={() => setSp({})} />;
   if (rackId) return <Verify rackId={Number(rackId)} onBack={() => setSp({})} onStarted={(id) => setSp({ session: String(id) })} />;
-  return <SelectRack onSelect={(id) => setSp({ rack: String(id) })} onResume={(id) => setSp({ session: String(id) })} />;
+  return <>
+    {carry && <div role="status" className="card mb-3 flex items-center justify-between gap-3 border-sky-300 p-3">
+      <span><b>{carry.rows.length} muestras pendientes.</b> Elija o cree el siguiente rack y confirme la distribución. No recargue la página.</span>
+      <Button variant="ghost" onClick={() => setCarry(undefined)}>Cancelar continuación</Button>
+    </div>}
+    <SelectRack onSelect={(id) => setSp({ rack: String(id) })} onResume={(id) => setSp({ session: String(id) })} />
+  </>;
 }
 
 // ------------------------------------------------------------------ paso 1: seleccionar el rack
@@ -194,7 +202,10 @@ function useLocalQueue(key: string): [Pending[], (q: Pending[]) => void] {
   return [q, set];
 }
 
-function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: number; onFinished: (id: number) => void; onChangeRack: () => void }) {
+function ScanSession({ sessionId, onFinished, onChangeRack, continuation, onClear }: {
+  sessionId: number; onFinished: (id: number, next?: CsvContinuation) => void; onChangeRack: () => void;
+  continuation?: CsvContinuation; onClear: () => void;
+}) {
   const { me } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
@@ -217,7 +228,7 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
   const [blocked, setBlocked] = useState<string | null>(null); // rack completo / recorrido agotado
   const busy = useRef(false);
   // 1.8.0: dos modalidades dentro de la misma sesión. Cambiar de una a otra no pierde lecturas pendientes ni el cursor.
-  const [tab, setTab] = useState<"scan" | "csv">("scan");
+  const [tab, setTab] = useState<"scan" | "csv">(continuation ? "csv" : "scan");
   const [importing, setImporting] = useState(false); // lote CSV confirmándose: no se finaliza ni se cambia de modalidad
 
   const refocus = useCallback(() => setTimeout(() => inputRef.current?.focus(), 20), []);
@@ -317,10 +328,10 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
     setFeedback(null); setSelected(null);
     inv();
   };
-  const finish = async () => {
+  const finish = async (next?: CsvContinuation) => {
     if (importing) return;
     if (queueRef.current.length) { toast("error", "Hay lecturas pendientes de confirmar. Espere a que se registren antes de finalizar."); return; }
-    try { await api(`/samples/sessions/${sessionId}/finish/`, { method: "POST" }); inv(); onFinished(sessionId); }
+    try { await api(`/samples/sessions/${sessionId}/finish/`, { method: "POST" }); inv(); onFinished(sessionId, next); }
     catch (e) { toast("error", (e as Error).message); }
   };
 
@@ -340,7 +351,7 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
         <div className="flex items-center gap-2">
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${online ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"}`}>{online ? <Wifi size={12} /> : <WifiOff size={12} />}{online ? "Conectado" : "Sin conexión"}</span>
           <Button variant="ghost" onClick={() => { const v = !sound; setSound(v); localStorage.setItem(`labstock:samples-sound:${me?.id}`, v ? "on" : "off"); refocus(); }} aria-label="Sonido">{sound ? <Volume2 size={16} /> : <VolumeX size={16} />}</Button>
-          <Button variant="danger" onClick={finish} disabled={importing}><Square size={14} /> Finalizar almacenamiento</Button>
+          <Button variant="danger" onClick={() => finish()} disabled={importing}><Square size={14} /> Finalizar almacenamiento</Button>
         </div>
       </div>
       <div className="mb-3 inline-flex rounded-md border border-slate-300 dark:border-slate-700" role="tablist" aria-label="Modalidad de almacenamiento">
@@ -353,7 +364,7 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
       <div className={tab === "csv" ? "grid gap-4 min-[1900px]:grid-cols-[minmax(0,1fr)_340px]" : "grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]"}>
         {tab === "csv" ? (
           <CsvImport sessionId={sessionId} grid={grid.data} pending={queue.length} onBusy={setImporting} onStored={onImported}
-            onScan={() => setTab("scan")} onFinish={finish} />
+            onScan={() => setTab("scan")} onFinish={() => finish()} onContinue={finish} continuation={continuation} onClear={onClear} />
         ) : (
         <div className="space-y-3">
           <div className="card p-3">
@@ -408,7 +419,7 @@ function ScanSession({ sessionId, onFinished, onChangeRack }: { sessionId: numbe
                 {blocked === "sequence_exhausted" && <Button onClick={() => setMode("reuse")}>Reutilizar espacios libres</Button>}
                 {blocked === "sequence_exhausted" && <Button variant="secondary" onClick={() => setPick(true)}>Elegir una posición libre</Button>}
                 <Button variant="secondary" onClick={async () => { await finish(); }}>Crear un rack nuevo / seleccionar otro rack</Button>
-                <Button variant="danger" onClick={finish}>Finalizar almacenamiento</Button>
+                <Button variant="danger" onClick={() => finish()}>Finalizar almacenamiento</Button>
               </div>
             </div>
           )}

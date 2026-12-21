@@ -19,7 +19,14 @@ import Consume from "./pages/Consume";
 import Counts from "./pages/Counts";
 import Notifications from "./pages/Notifications";
 import Opened from "./pages/Opened";
+import Supply from "./pages/Supply";
+import Planning from "./pages/Planning";
 import Transfers from "./pages/Transfers";
+import Instruments from "./pages/Instruments";
+import Temperatures from "./pages/Temperatures";
+import Costs from "./pages/Costs";
+import Runs from "./pages/Runs";
+import Operations from "./pages/Operations";
 import Dashboard from "./pages/Dashboard";
 import ImportPage from "./pages/Import";
 import Inventory from "./pages/Inventory";
@@ -66,7 +73,8 @@ import SamplesReports from "./pages/samples/Reports";
 import SamplesSettings from "./pages/samples/Settings";
 
 const PAGES: Record<string, React.ComponentType> = {
-  "/": Dashboard, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
+  "/reposiciones": Supply, "/planificacion": Planning,
+  "/": Dashboard, "/operaciones": Operations, "/muestras/corridas": Runs, "/costos": Costs, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
   "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers,
   "/organizacion/secciones": Sections, "/organizacion/infraestructura": OrgInfrastructure, "/organizacion/unidades": OrgUnits, "/organizacion/ubicaciones": OrgExplorer, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,
   "/notificaciones": Notifications, "/calidad": Quality, "/solicitudes": RequestsAll, "/mis-solicitudes": MyRequests, "/solicitudes-por-aprobar": ApprovalInbox, "/solicitudes-aprobadas": ApprovedInbox, "/estadisticas-compras": PurchaseStats, "/flujos-aprobacion": ApprovalFlows, "/plantillas-notificacion": NotificationTemplates, "/ordenes": PurchaseOrders, "/cotizaciones": Quotations,
@@ -107,6 +115,9 @@ function Main() {
       <Routes>
         {allowed.filter((i) => PAGES[i.to]).map((i) => { const C = PAGES[i.to]; return <Route key={i.to} path={i.to} element={<C />} />; })}
         {Object.keys(LEGACY_ROUTES).map((from) => <Route key={from} path={from} element={<LegacyRedirect from={from} />} />)}
+        {/* Etiquetas y avisos existentes siguen funcionando fuera del menú. */}
+        {can("organization.view") && <Route path="/equipos" element={<Instruments />} />}
+        {can("organization.view") && <Route path="/temperaturas" element={<Temperatures />} />}
         <Route path="/m/:code" element={<ModuleRecords />} />
         {/* Destino de los enlaces de los correos: exige sesión; el servidor valida que pueda verla. */}
         <Route path="/solicitudes/:id" element={<RequestDetail />} />

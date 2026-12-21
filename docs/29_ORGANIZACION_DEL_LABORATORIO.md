@@ -57,7 +57,7 @@ Un nivel no se puede desactivar mientras contenga unidades activas con existenci
 | Ubicación en la infraestructura | Opcional. |
 | **Modalidad de uso** | **Uso general:** cualquier sección. **Uso compartido:** dos o más secciones elegidas. **Uso exclusivo:** exactamente una sección. |
 | **Finalidad** | Reactivos e insumos, muestras biológicas, ambos u otros materiales. Define qué se puede guardar; es independiente de la modalidad de uso. |
-| Temperatura nominal, mínima y máxima | Opcionales (una bodega o un armario pueden no tenerlas). Es una característica declarada, **no una medición**: el sistema no monitorea temperaturas. |
+| Temperatura nominal, mínima y máxima | Opcionales (una bodega o un armario pueden no tenerlas). Es una característica declarada, **no una medición**: las lecturas manuales están en Gestión técnica → Temperaturas. |
 | Otras condiciones | Texto libre (p. ej. «Protegido de la luz»). |
 | Marca, modelo, serie, responsables, descripción, observaciones | Opcionales. |
 | Estado operativo y activo | Una unidad desactivada sigue en el historial y no admite nuevos almacenamientos. |

@@ -548,7 +548,7 @@ class OpenedReagent(models.Model):
 
     @property
     def effective_expiry(self):
-        dates = [self.lot.expiry_date]
+        dates = [self.lot.effective_expiry]
         p = self.product
         if p.stability_after_opening_days is not None:
             dates.append(self.opened_at + datetime.timedelta(days=p.stability_after_opening_days))
@@ -721,3 +721,92 @@ class LabelTemplate(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class SupplyPolicy(models.Model):
+    """Un destino físico por producto. En equipos compartidos se eligen compartimentos distintos."""
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="supply_policies")
+    section = models.ForeignKey("core.Section", on_delete=models.PROTECT)
+    source = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="supply_sources")
+    destination = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="supply_destinations")
+    minimum = models.DecimalField(**QTY)
+    target = models.DecimalField(**QTY)
+    automatic = models.BooleanField(default=True)
+    enabled = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["product", "destination"], name="supply_one_destination"),
+            models.CheckConstraint(condition=models.Q(minimum__gt=0, target__gte=models.F("minimum")),
+                                   name="supply_valid_limits"),
+        ]
+
+
+class SupplyOrder(models.Model):
+    """Una línea por necesidad. La bandeja agrupa por bodega y sección."""
+    policy = models.ForeignKey(SupplyPolicy, on_delete=models.PROTECT, related_name="orders")
+    state = models.CharField(max_length=12, default="open", choices=[("open", "Abierta"), ("done", "Completada"),
+                                                                    ("cancelled", "Cancelada")])
+    requested = models.DecimalField(**QTY)
+    received = models.DecimalField(default=0, **QTY)
+    manual = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["policy"], condition=models.Q(state="open"), name="supply_single_open"),
+            models.CheckConstraint(condition=models.Q(received__gte=0, requested__gte=models.F("received")),
+                                   name="supply_valid_received"),
+        ]
+
+    def __str__(self):
+        return f"REP-{self.pk:06d}"
+
+
+class SupplyParcel(models.Model):
+    """Cada preparación compromete un lote. El despacho descuenta una sola vez."""
+    order = models.ForeignKey(SupplyOrder, on_delete=models.PROTECT, related_name="parcels")
+    balance = models.ForeignKey(StockBalance, on_delete=models.PROTECT, related_name="parcels")
+    quantity = models.DecimalField(**QTY)
+    remaining = models.DecimalField(**QTY)
+    state = models.CharField(max_length=10, default="held", choices=[
+        ("held", "Preparado"), ("sent", "En tránsito"), ("closed", "Cerrado"), ("released", "Liberado")])
+    sent_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0, remaining__gte=0,
+                                   remaining__lte=models.F("quantity")), name="supply_valid_parcel")]
+
+
+class SupplyEvent(ImmutableModel):
+    order = models.ForeignKey(SupplyOrder, on_delete=models.PROTECT, related_name="events")
+    parcel = models.ForeignKey(SupplyParcel, null=True, on_delete=models.PROTECT, related_name="events")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+    action = models.CharField(max_length=24)
+    quantity = models.DecimalField(default=0, **QTY)
+    notes = models.CharField(max_length=500, blank=True)
+    movement = models.OneToOneField(StockMovement, null=True, on_delete=models.PROTECT, related_name="supply_event")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    key = models.UUIDField(null=True, unique=True)
+
+
+class SupplyPlan(models.Model):
+    product = models.OneToOneField("catalog.Product", on_delete=models.PROTECT, related_name="supply_plan")
+    mode = models.CharField(max_length=12, default="manual", choices=[
+        ("manual", "Manual"), ("suggest", "Sugerencias"), ("auto", "Automático")])
+    margin = models.PositiveSmallIntegerField(default=5)
+    history = models.PositiveSmallIntegerField(default=90)
+    min_days = models.PositiveSmallIntegerField(default=30)
+    min_events = models.PositiveSmallIntegerField(default=5)
+    release_days = models.PositiveSmallIntegerField(default=0)
+    lead_source = models.CharField(max_length=12, default="supplier", choices=[
+        ("supplier", "Ficha del proveedor"), ("mean", "Promedio histórico"), ("max", "Mayor plazo observado")])
+    accepted_min = models.DecimalField(null=True, **QTY)
+    accepted_critical = models.DecimalField(null=True, **QTY)
+
+
+class SupplyRun(models.Model):
+    """Un corte por calendario local. Se crea dentro de la transacción que genera el resumen."""
+    key = models.CharField(max_length=90, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)

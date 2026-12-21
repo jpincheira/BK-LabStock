@@ -29,6 +29,7 @@ class LocationSerializer(CustomFieldsMixin, serializers.ModelSerializer):
     path = serializers.CharField(read_only=True)
     section_name = serializers.CharField(source="section.name", read_only=True, default=None)
     type_label = serializers.CharField(source="get_type_display", read_only=True)
+    supply_role = serializers.CharField(source="storage_unit.supply_role", read_only=True, default="independent")
     physical_path = serializers.SerializerMethodField()
     usage_mode = serializers.SerializerMethodField()
     authorized_sections = serializers.SerializerMethodField()
@@ -37,7 +38,7 @@ class LocationSerializer(CustomFieldsMixin, serializers.ModelSerializer):
         model = Location
         fields = ["custom", "id", "code", "name", "type", "type_label", "section", "section_name", "parent", "path",
                   "temp_min", "temp_max", "responsible", "capacity", "is_active", "storage_unit", "compartment",
-                  "physical_path", "usage_mode", "authorized_sections"]
+                  "physical_path", "supply_role", "usage_mode", "authorized_sections"]
         read_only_fields = ["storage_unit", "compartment"]
         extra_kwargs = {"section": {"required": False, "allow_null": True}}
 

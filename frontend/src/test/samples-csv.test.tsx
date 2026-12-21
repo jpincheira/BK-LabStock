@@ -360,6 +360,42 @@ describe("importar desde CSV: recálculo del destino", () => {
     expect(screen.getByTestId("csv-store")).toHaveTextContent("Almacenar 24 muestras");
   });
 
+  it("continúa solo con las 8 pendientes de una selección discontinua de 20 en 96", async () => {
+    const preview = server(catalog96(), { capacity: 12 });
+    up.current = vi.fn((path, form) => path.endsWith("csv-commit/")
+      ? Promise.resolve({ result: { ...RESULT, stored: 12, deferred: 8 }, session: { id: 5 } })
+      : preview(path, form));
+    const onContinue = vi.fn();
+    mount({ grid: destGrid([], 12), onContinue });
+    choose();
+    await settled(1);
+    none(); drag(40, 49); drag(1, 10);
+    await settled(2);
+    await userEvent.click(screen.getByRole("button", { name: /solo las primeras 12/ }));
+    await settled(3);
+    await userEvent.click(screen.getByTestId("csv-store"));
+    await userEvent.click(await screen.findByRole("button", { name: /Continuar con 8 pendientes/ }));
+    const carry = onContinue.mock.calls[0][0];
+    expect(carry.rows).toEqual(catalog96().slice(41, 49).map((i) => i.row));
+    up.current = vi.fn(server(catalog96()));
+    mount({ sessionId: 6, continuation: carry });
+    await settled(1);
+    expect(selectedSeqs()).toEqual([42, 43, 44, 45, 46, 47, 48, 49]);
+    expect(lastSent().path).toBe("/samples/sessions/6/csv-preview/");
+    expect(lastSent().form.limit).toBeUndefined();
+  });
+
+  it("recupera las filas pendientes al recargar y excluye las que ya se guardaron", async () => {
+    const preview = server(catalog96({ 42: { stored: true } }));
+    up.current = vi.fn(async (path, form) => ({ ...await preview(path, form), selection_key: "opaque" }));
+    sessionStorage.setItem("labstock:deferred:opaque", JSON.stringify(catalog96().slice(41, 49).map((i) => i.row)));
+    mount(); choose(); await settled(2);
+    expect(selectedSeqs()).toEqual([43, 44, 45, 46, 47, 48, 49]);
+    await userEvent.click(screen.getByTestId("csv-store"));
+    await screen.findByTestId("csv-result");
+    expect(sessionStorage.getItem("labstock:deferred:opaque")).toBeNull();
+  });
+
   it("18–19. inválidos en incidencias, ya almacenadas en azul: ninguna se selecciona y no bloquean", async () => {
     const cat = catalog96({
       2: { kind: "no_sample", code: "", seq: null }, 5: { stored: true, stored_at: "Rack anterior · A5" }, 6: { stored: true, stored_at: "Rack anterior · A6" },

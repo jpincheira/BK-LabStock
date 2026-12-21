@@ -17,7 +17,7 @@ from apps.core.models import OptionItem, SystemSetting
 
 from apps.organization import rules as R
 
-from . import gs1
+from . import gs1, supply
 from .models import ConsumptionSession, Location, Lot, Receipt, ReceiptItem, StockBalance, StockMovement
 
 
@@ -72,7 +72,7 @@ def check_stock_access(user, balance_section_id, product):
 def _apply(*, lot, location, delta, type, user, reason=None, notes="", justification="", idempotency_key=None,
            session=None, receipt_item=None, reverses=None, authorized_by=None, transfer_item=None,
            inventory_item=None, reason_label="", equipment=None, custom=None, consumer_section=None,
-           reserve=_UNSET, relocation=None):
+           reserve=_UNSET, relocation=None, sync_supply=True):
     """Aplica una variación al saldo y registra el movimiento. Debe ejecutarse dentro de una transacción.
 
     `reserve`: sección a la que se reserva un saldo NUEVO (None = compartido). Sin indicar, se aplica
@@ -80,6 +80,7 @@ def _apply(*, lot, location, delta, type, user, reason=None, notes="", justifica
     delta = Decimal(delta)
     if delta == 0:
         raise BusinessError("La cantidad debe ser distinta de cero.")
+    routes = supply.lock_routes(location, lot.product_id) if sync_supply else []
     balance = StockBalance.objects.select_for_update().filter(lot=lot, location=location).first()
     if balance is None:
         section_id = default_reservation(location) if reserve is _UNSET else (reserve.pk if hasattr(reserve, "pk") else reserve)
@@ -97,9 +98,11 @@ def _apply(*, lot, location, delta, type, user, reason=None, notes="", justifica
         raise InsufficientStock(
             f"Stock insuficiente: disponible {before.normalize():f}, solicitado {(-delta).normalize():f}.",
             available=str(before))
+    if delta < 0 and after < supply.committed(balance):
+        raise InsufficientStock("Hay unidades comprometidas en una preparación de bodega.")
     balance.quantity = after
     balance.save(update_fields=["quantity", "updated_at"])
-    return StockMovement.objects.create(
+    movement = StockMovement.objects.create(
         type=type, product=lot.product, lot=lot, section=section, location=location, quantity=delta,
         balance_before=before, balance_after=after, reason=reason,
         reason_label=reason_label or (reason.label if reason else ""),
@@ -107,6 +110,9 @@ def _apply(*, lot, location, delta, type, user, reason=None, notes="", justifica
         authorized_by=authorized_by, idempotency_key=idempotency_key or None, session=session,
         receipt_item=receipt_item, reverses=reverses, transfer_item=transfer_item, inventory_item=inventory_item,
         equipment=equipment, custom=custom or {}, consumer_section=consumer_section, relocation=relocation)
+    for policy_id in routes:
+        supply.reconcile(policy_id, user)
+    return movement
 
 
 def _existing_for_key(idempotency_key, user):
@@ -147,6 +153,8 @@ def register_receipt(*, user, section, items, supplier=None, purchase_order=None
         if not header.get("purchase_order_number"):
             header["purchase_order_number"] = purchase_order.number
         order_items = {oi.product_id: oi for oi in purchase_order.items.all()}
+    from apps.receiving.services import is_purchase_reason
+    require_central = (purchase_order is not None or is_purchase_reason(reason)) and supply.has_central()
     receipt = Receipt.objects.create(section=section, supplier=supplier, received_by=user,
                                      purchase_order=purchase_order, **header)
     receipt.number = f"ING-{receipt.pk:06d}"
@@ -158,6 +166,8 @@ def register_receipt(*, user, section, items, supplier=None, purchase_order=None
             raise BusinessError("Las cantidades recibidas deben ser mayores que cero.")
         if not product.is_active:
             raise BusinessError(f"El producto {product.name} está inactivo.")
+        if require_central and supply.role(location) != "central":
+            raise BusinessError("Registre las compras en una bodega central.")
         rules = R.location_rules(location)
         if not rules.allows_section(section.id):
             raise BusinessError(f"La ubicación {location.code} no pertenece a la sección de la recepción."
@@ -231,6 +241,7 @@ def fefo_alternative(lot, user, consumer_section=None):
     if consumer_section is not None:
         # Solo cuentan los saldos que esa sección puede usar: compartidos o reservados a ella.
         qs = qs.filter(Q(section__isnull=True) | Q(section=consumer_section))
+    qs = supply.local_balances(qs, consumer_section)
     best = None
     for bal in qs:
         other = bal.lot
@@ -331,6 +342,13 @@ def consume(*, user, lot, location, quantity, reason, notes="", justification=""
         if not user.has_code("consumption.dispose"):
             raise Forbidden("No tiene permiso para registrar bajas de inventario.")
     else:
+        if supply.role(location) == "central":
+            if not user.has_code("supply.central_use"):
+                raise Forbidden("El consumo directo de la central requiere permiso especial.")
+        else:
+            supply.check_local_route(location, lot.product, consumer_section)
+        if supply.role(location) != "independent":
+            supply.validate_place(location, lot.product, consumer_section.pk)
         allowed = {Lot.Quality.APPROVED}
         if behavior.get("allow_unreleased"):
             allowed |= set(Lot.UNRELEASED)
@@ -495,6 +513,7 @@ def resolve_scan(code, user, consumer_section=None):
     else:
         raise BusinessError("Código no reconocido. Verifique que el producto o lote esté registrado.",
                             gs1={k: str(v) for k, v in parsed.items()})
+    balances = supply.local_balances(balances, consumer_section)
     candidates = sorted(balances, key=lambda b: (b.lot.effective_expiry or datetime.date.max, b.lot.received_at, b.pk))
     return {"product": product, "lot": lot, "candidates": candidates,
             "gs1": {k: str(v) for k, v in parsed.items()}}

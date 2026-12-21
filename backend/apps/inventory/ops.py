@@ -621,7 +621,7 @@ def export_rows(inventory, show_expected=True):
 
 @transaction.atomic
 def open_reagent(*, user, lot, location, reason, initial_amount=None, amount_unit="", opened_at=None,
-                 reconstituted_at=None, notes="", confirm_fefo=False, justification=""):
+                 reconstituted_at=None, notes="", confirm_fefo=False, justification="", consumer_section=None):
     """Abre una unidad: descuenta 1 del stock (con las mismas validaciones que un consumo) y crea el
     registro que controla su contenido remanente."""
     product = lot.product
@@ -636,7 +636,7 @@ def open_reagent(*, user, lot, location, reason, initial_amount=None, amount_uni
     if opened_at > timezone.localdate():
         raise BusinessError("La fecha de apertura no puede ser futura.")
     movement = services.consume(user=user, lot=lot, location=location, quantity=1, reason=reason,
-                                notes="Apertura de reactivo", confirm_fefo=confirm_fefo, justification=justification,
+                                consumer_section=consumer_section, notes="Apertura de reactivo", confirm_fefo=confirm_fefo, justification=justification,
                                 confirm_duplicate=True)
     opened = OpenedReagent.objects.create(
         product=product, lot=lot, section=movement.consumer_section or movement.section or location.section,
@@ -657,8 +657,8 @@ def use_opened_reagent(*, opened, user, amount, notes=""):
         raise BusinessError("La cantidad utilizada debe ser mayor que cero.")
     if opened.status != OpenedReagent.Status.IN_USE:
         raise BusinessError(f"El reactivo está «{opened.get_status_display()}».")
-    if opened.lot.quality_status in (Lot.Quality.REJECTED, Lot.Quality.WITHDRAWN):
-        raise services.LotBlocked(f"El lote {opened.lot.lot_number} fue {opened.lot.get_quality_status_display().lower()}"
+    if opened.lot.quality_status != Lot.Quality.APPROVED:
+        raise services.LotBlocked(f"El lote {opened.lot.lot_number} está {opened.lot.get_quality_status_display().lower()}"
                                   " y no puede utilizarse.")
     if opened.is_expired:
         raise services.LotBlocked(f"El reactivo abierto venció el {opened.effective_expiry:%d-%m-%Y}. Descártelo.")

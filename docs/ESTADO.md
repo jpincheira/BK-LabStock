@@ -1,9 +1,9 @@
-# Registro de funcionalidades — LabStock Manager 1.3.0
+# Registro de funcionalidades — BK-LabStock
 
 Leyenda: **Verificado** = implementado y cubierto por pruebas automáticas que pasan.
 **Pendiente** = no implementado. Nada de lo pendiente aparece en la interfaz.
 
-Pruebas: 211 de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
+Histórico en la versión 1.3.0: 211 pruebas de backend (`backend/tests`, incluye concurrencia real sobre PostgreSQL) y un recorrido de
 88 verificaciones en navegador (`e2e/smoke.mjs`). En la 1.3.0 se agregaron 27 pruebas de solicitudes y
 aprobación de compras (los 20 escenarios obligatorios, la migración desde 1.2.0 y casos adicionales) y el
 recorrido de navegador pasó a crear, aprobar y ordenar con el flujo nuevo. En la 1.2.0 se agregaron 23 pruebas de marcas,
@@ -35,6 +35,9 @@ en `.env`).
 | Transferencias | Solicitud, aprobación o rechazo, despacho y recepción entre secciones o ubicaciones; el stock en tránsito no figura en ninguna ubicación (sin duplicación); cancelación antes del despacho |
 | Inventario físico | Por sección, ubicación o categoría; conteo ciego; segundo conteo; lotes encontrados; justificación obligatoria de diferencias; aprobación por supervisor que genera ajustes auditables; los movimientos hechos durante el conteo se conservan |
 | Reactivos abiertos | Apertura de una unidad (descuenta 1 del stock con las validaciones de consumo), contenido inicial y remanente, usos parciales con historial, reconstitución, vencimiento efectivo por unidad, bloqueo si vence o si el lote se retira, terminar o descartar |
+| Abastecimiento interno (2.0.0) | [Bodegas centrales y satélites](32_ABASTECIMIENTO.md), reglas por producto y destino, preparación FEFO, despacho, recepción parcial, devolución y avisos configurables por horario y destinatario. |
+| Planificación de compras (2.0.0) | Mínimo manual, sugerencias y cálculo automático. Proyección de cobertura según consumo, stock utilizable, plazos y órdenes pendientes. Alertas amarilla y roja. |
+| Costos por examen (2.0.0) | [Creación, edición y auditoría de fichas](31_OPERACIONES_E_INTEGRACIONES.md) según permisos. |
 | Notificaciones | Centro de notificaciones con contador; alertas de vencidos, por vencer (umbrales 1–180 días), stock bajo o agotado, lotes sin liberar o bloqueados con stock, transferencias pendientes y reactivos abiertos por vencer; sin repeticiones; destinatarios por sección |
 | Etiquetas | PDF con QR y Code 128 del identificador del lote o de la ubicación; tamaño y copias configurables; una por página (térmica) u hoja A4 |
 | Control de calidad | Evaluación de lotes sin liberar (metodología, lote de referencia, criterios, resultados, conclusión); una evaluación abierta por lote; revisión del supervisor que libera o rechaza el lote; consumo del lote en evaluación solo con el motivo «Evaluación de reactivo»; informe PDF con firmas |

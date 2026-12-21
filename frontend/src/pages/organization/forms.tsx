@@ -97,7 +97,7 @@ export function UnitForm({ unit, node, onClose, onSaved }: { unit?: any; node?: 
         manufacturer: v.manufacturer ?? "", model: v.model ?? "", serial_number: v.serial_number ?? "", description: v.description ?? "", notes: v.notes ?? "",
         status: v.status, is_active: v.is_active,
       };
-      if (canRestrict) Object.assign(body, { usage_mode: v.usage_mode, sections: v.usage_mode === "general" ? [] : v.sections, purpose: v.purpose,
+      if (canRestrict) Object.assign(body, { supply_role: v.supply_role ?? "independent", usage_mode: v.usage_mode, sections: v.usage_mode === "general" ? [] : v.sections, purpose: v.purpose,
         temperature_label: v.temperature_label ?? "", temp_min: num(v.temp_min), temp_max: num(v.temp_max), conditions: v.conditions ?? "" });
       if (can("users.view")) body.responsibles = v.responsibles;
       const saved = await api(unit ? `/organization/units/${unit.id}/` : "/organization/units/", { method: unit ? "PATCH" : "POST", body });
@@ -127,6 +127,11 @@ export function UnitForm({ unit, node, onClose, onSaved }: { unit?: any; node?: 
       {!canRestrict && <p className="mb-2 text-xs text-slate-500">Su rol no permite modificar las restricciones (secciones, finalidad y temperatura).</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         <UsageFields v={v} set={set} options={options} disabled={!canRestrict} />
+        <Field label="Función de abastecimiento" hint="Se aplica también a los compartimentos.">
+          <select className="input" disabled={!canRestrict} value={v.supply_role ?? "independent"} onChange={(e) => set({ supply_role: e.target.value })}>
+            <option value="independent">Independiente</option><option value="central">Bodega central</option><option value="satellite">Bodega satélite</option>
+          </select>
+        </Field>
         <Field label="Finalidad" required hint="Define qué puede almacenarse: reactivos e insumos, muestras, ambos u otros materiales.">
           <select className="input" name="purpose" value={v.purpose} disabled={!canRestrict} onChange={(e) => set({ purpose: e.target.value })}>{options.purposes.filter((p) => p.value !== "inherit").map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
         </Field>

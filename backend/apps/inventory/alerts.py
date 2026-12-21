@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.catalog.models import Product
 from apps.core.models import Notification, Section, SystemSetting
 
+from . import availability
 from .models import Lot, OpenedReagent, StockBalance, Transfer
 
 THRESHOLDS = (1, 7, 15, 30, 60, 90, 180)
@@ -65,11 +66,11 @@ class AlertDays:
     def filter_expiring(self, balances, today):
         """Saldos cuyo lote vence dentro de la anticipación que le corresponde (por producto, categoría o sección)."""
         horizon = today + datetime.timedelta(days=self.max_days())
-        candidates = balances.filter(lot__expiry_date__gte=today, lot__expiry_date__lte=horizon) \
+        candidates = availability.dated(balances).filter(valid_until__gte=today, valid_until__lte=horizon) \
             .select_related("lot__product")
         ids = [b.pk for b in candidates
-               if (b.lot.expiry_date - today).days <= self.for_product(b.lot.product, b.section_id)]
-        return balances.filter(pk__in=ids)
+               if (b.lot.effective_expiry - today).days <= self.for_product(b.lot.product, b.section_id)]
+        return availability.dated(balances).filter(pk__in=ids)
 
 
 def unusual_consumption(today):
@@ -175,9 +176,13 @@ def generate_alerts():
             "Verifique si corresponde (aumento de demanda, pérdidas o registros erróneos).",
             f"/movimientos?product={product_id}", f"unusual:{product_id}:{section_id}:{week}")
 
-    stock = {r["product_id"]: r["t"] for r in StockBalance.objects.values("product_id").annotate(t=Sum("quantity"))}
-    for p in Product.objects.filter(is_active=True, min_stock__gt=0).prefetch_related("sections"):
-        total = stock.get(p.id) or 0
+    stock = availability.by_product(balances)
+    # La planificación activa utiliza su propio corte. Evitar alertas adicionales por el mínimo estático.
+    from .planning import managed_products, transit_quantities
+    active = managed_products()
+    transit = transit_quantities()
+    for p in Product.objects.filter(is_active=True, min_stock__gt=0).exclude(pk__in=active).prefetch_related("sections"):
+        total = (stock.get(p.id) or 0) + transit.get(p.id, 0)
         if total >= p.min_stock:
             continue
         sections = {s.id for s in p.sections.all()}

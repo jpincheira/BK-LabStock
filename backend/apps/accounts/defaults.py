@@ -6,13 +6,13 @@ VIEW_ALL = ["reports.view", "dashboard.view", "products.view", "inventory.view",
 DEFAULT_ROLES = {
     "superadmin": ("Superadministrador", "Acceso completo al sistema.", ALL_PERMISSIONS),
     "inventory_admin": ("Administrador de inventario", "Productos, ingresos, egresos, ajustes y proveedores.", VIEW_ALL + [
-        "products.manage", "products.view_prices", "catalogs.manage", "lots.manage", "lots.edit_expiry",
+        "products.manage", "products.view_prices", "costs.create", "costs.edit", "catalogs.manage", "lots.manage", "lots.edit_expiry",
         "receipts.create", "consumption.create", "consumption.dispose", "consumption.fefo_override",
         "movements.reverse", "locations.manage", "suppliers.manage", "opened.use", "transfers.view",
         "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
         "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request", "purchasing.manage", "imports.run", "reports.schedule"]),
     "supervisor": ("Jefe de sección o supervisor", "Aprobaciones, liberación de lotes y revisión de su sección.", VIEW_ALL + [
-        "products.view_prices", "lots.manage", "lots.release", "receipts.create", "consumption.create",
+        "products.view_prices", "costs.create", "costs.edit", "lots.manage", "lots.release", "receipts.create", "consumption.create",
         "consumption.dispose", "consumption.fefo_override", "movements.reverse", "opened.use", "transfers.view",
         "transfers.request", "transfers.approve", "transfers.execute", "counts.view", "counts.count",
         "counts.approve", "alerts.receive", "lots.evaluate", "purchasing.view", "purchasing.request",
@@ -183,3 +183,13 @@ def phase13_additions(perms):
 for _code, (_n, _d, _perms) in DEFAULT_ROLES.items():
     if _code != "superadmin":
         _perms.extend(p for p in phase13_additions(_perms) if p not in _perms)
+
+SUPPLY_PERMISSIONS = {
+    "superadmin": ["supply.manage", "supply.dispatch", "supply.receive", "supply.plan", "supply.central_use"],
+    "inventory_admin": ["supply.manage", "supply.dispatch", "supply.receive", "supply.plan"],
+    "supervisor": ["supply.receive"],
+    "operator": ["supply.receive"],
+    "purchasing": ["supply.plan"],
+}
+for _code, _extra in SUPPLY_PERMISSIONS.items():
+    DEFAULT_ROLES[_code][2].extend(p for p in _extra if p not in DEFAULT_ROLES[_code][2])

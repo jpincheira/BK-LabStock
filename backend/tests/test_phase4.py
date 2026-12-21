@@ -89,7 +89,13 @@ def test_suggestions_consider_stock_and_open_orders(world, supplier):
     s = purchasing.suggestions()
     assert len(s) == 1 and s[0]["suggested_quantity"] == 7 and "stock mínimo" in s[0]["explanation"]
     order = purchasing.create_order(user=w.admin, supplier=supplier, items=[{"product": w.product, "quantity": 7}])
-    assert purchasing.suggestions() == []  # lo pendiente de recibir cubre la necesidad
+    assert purchasing.suggestions()[0]["planned"] == 7
+    assert purchasing.suggestions()[0]["suggested_quantity"] == 7
+    order = purchasing.transition_order(order=order, user=w.admin, action="issue")
+    assert order.status == PurchaseOrder.Status.PENDING_APPROVAL
+    assert purchasing.suggestions()[0]["on_order"] == 0
+    order = purchasing.transition_order(order=order, user=w.admin, action="approve")
+    assert purchasing.suggestions() == []  # ahora la orden está emitida
     purchasing.transition_order(order=order, user=w.admin, action="cancel")
     assert len(purchasing.suggestions()) == 1
 

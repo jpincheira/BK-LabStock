@@ -15,7 +15,7 @@ export interface CsvRow {
 }
 export interface CsvPreview {
   file_name: string; headers: string[]; mapping: { code: string | null; position: string | null }; recognized: boolean;
-  needs_mapping: boolean; rows: CsvRow[]; preview_id?: string; csv_order: string;
+  selection_key?: string; needs_mapping: boolean; rows: CsvRow[]; preview_id?: string; csv_order: string;
   /** 1.9.0: catálogo completo del archivo (independiente de la selección) y geometría del extractor. */
   catalog?: CatalogItem[]; source_layout?: SourceLayout; selected?: number[] | null; selection_mode?: boolean;
   summary: {
@@ -33,6 +33,17 @@ export interface CsvResult {
   rack: { id: number; display_name: string; barcode: string };
 }
 
+// Se mantiene únicamente en memoria mientras el operador elige el siguiente rack.
+export type CsvContinuation = { file: File; mapping: { code: string; position: string }; rows: number[] };
+
+function continuationRows(key?: string): number[] {
+  if (!key) return [];
+  try {
+    const rows = JSON.parse(sessionStorage.getItem("labstock:deferred:" + key) || "[]");
+    return Array.isArray(rows) && rows.every(Number.isInteger) ? rows : [];
+  } catch { return []; }
+}
+
 const CAPACITY = ["rack_full", "sequence_exhausted"];
 const Row = ({ k, v, strong }: { k: string; v: any; strong?: boolean }) => (
   <><dt className="text-slate-500">{k}</dt><dd className={strong ? "font-semibold" : ""}>{v ?? "—"}</dd></>
@@ -47,7 +58,8 @@ const Row = ({ k, v, strong }: { k: string; v: any; strong?: boolean }) => (
  * una respuesta antigua no sobrescribe una selección más reciente. Nada se da por almacenado hasta que el servidor
  * confirma la transacción.
  */
-export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, onScan, onFinish }: {
+export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, onScan, onFinish, continuation, onContinue, onClear }: {
+  continuation?: CsvContinuation; onContinue?: (batch: CsvContinuation) => void; onClear?: () => void;
   sessionId: number; grid?: GridData; pending: number; onBusy: (busy: boolean) => void;
   onStored: (session: any) => void; onScan: () => void; onFinish: () => void;
 }) {
@@ -59,6 +71,7 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusyState] = useState<"" | "preview" | "commit">("");
+  const [remaining, setRemaining] = useState<number[]>([]);
   const [selection, setSelection] = useState<Set<number>>(() => new Set());
   const [version, setVersion] = useState(0); // versión de la selección vigente
   const [previewVersion, setPreviewVersion] = useState(-1); // versión de la selección a la que corresponde `preview`
@@ -102,6 +115,18 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
 
   const bump = (sel: Set<number>) => { versionRef.current += 1; setSelection(sel); setVersion(versionRef.current); return versionRef.current; };
 
+  // Una continuación nunca selecciona todas las filas elegibles. Se vuelven a validar
+  // los códigos y las posiciones contra el nuevo rack, incluso si cambió el inventario.
+  useEffect(() => {
+    if (!continuation) return;
+    const { file: source, mapping: columns, rows: pendingRows } = continuation;
+    const selected = new Set(pendingRows);
+    setFile(source); setMapping(columns);
+    const v = bump(selected);
+    void request(source, columns, selected, null, v);
+    return () => { req.current += 1; };
+  }, [sessionId]); // La continuación se consume una vez al entrar a la sesión.
+
   /** Primera lectura de un archivo (o tras indicar las columnas): se seleccionan todas las muestras elegibles. */
   const load = async (f: File, map: { code: string; position: string }) => {
     clearTimeout(timer.current);
@@ -109,6 +134,15 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
     const p = await request(f, map, null, null, -2);
     if (!p || p.needs_mapping || !p.catalog) return;
     const pool = p.catalog.filter(eligible).map((i) => i.row);
+    const saved = continuationRows(p.selection_key);
+    if (saved.length) {
+      const pending = new Set(saved);
+      const selected = new Set(pool.filter((row) => pending.has(row)));
+      const v = bump(selected);
+      setNotice(`Se recuperaron ${selected.size} de ${saved.length} filas pendientes de esta pestaña. Revise la selección antes de confirmar.`);
+      await request(f, map, selected, null, v);
+      return;
+    }
     const v = bump(new Set(pool));
     // Si no hay registros inválidos ni ya almacenados, la vista previa recibida ya es la de esta selección.
     if (pool.length === p.catalog.filter((i) => i.kind !== "no_sample").length) setPreviewVersion(v);
@@ -118,6 +152,7 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
   const choose = (f: File | null) => {
     clearTimeout(timer.current);
     req.current += 1;
+    onClear?.();
     setFile(f); setPreview(null); setResult(null); setNotice(""); setError(""); setBusy("");
     setMapping({ code: "", position: "" }); bump(new Set()); setPreviewVersion(-1);
     if (f) load(f, { code: "", position: "" });
@@ -147,6 +182,16 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
       fd.append("preview_id", preview.preview_id);
       fd.append("idempotency_key", key.current);
       const r = await upload<{ result: CsvResult; session: any }>(`/samples/sessions/${sessionId}/csv-commit/`, fd);
+      const rest = preview.rows.filter((row) => row.status === "deferred").map((row) => row.row);
+      setRemaining(rest);
+      if (preview.selection_key) {
+        const key = "labstock:deferred:" + preview.selection_key;
+        try {
+          if (rest.length) sessionStorage.setItem(key, JSON.stringify(rest));
+          else sessionStorage.removeItem(key);
+        } catch { /* El botón de continuación también funciona sin almacenamiento del navegador. */ }
+      }
+      onClear?.();
       setResult(r.result); setPreview(null); onStored(r.session);  // éxito solo con la confirmación del servidor
     } catch (e) {
       if (e instanceof ApiError && e.data?.reason === "preview_stale") {
@@ -196,7 +241,14 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
           <Row k="Última posición" v={<span className="font-mono">{result.last_position}</span>} />
           <Row k="Próxima posición" v={<span className="font-mono">{result.next_position ?? "— (rack completo)"}</span>} />
         </dl>
-        {!!result.deferred && <p className="text-sm text-slate-600 dark:text-slate-400">Para las {result.deferred} muestras pendientes, finalice esta sesión, elija otro rack y cargue el mismo archivo: las ya almacenadas aparecen en azul y no se seleccionan.</p>}
+        {!!result.deferred && file && onContinue && remaining.length === result.deferred && (
+          <div className="space-y-2 rounded-lg bg-sky-50 p-3 dark:bg-sky-950">
+            <Button onClick={() => onContinue({ file, mapping, rows: remaining })}>
+              Continuar con {remaining.length} pendientes en otro rack
+            </Button>
+            <p className="text-xs">Se cerrará la sesión actual. Elija el destino y revise las posiciones antes de confirmar. La selección se conserva mientras permanezca en esta pantalla, sin recargar la página.</p>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <Link to={`/muestras/racks?rack=${result.rack.id}`} target="_blank" className="inline-flex items-center rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700">Ver el rack</Link>
           <Button variant="secondary" onClick={() => choose(null)}><Upload size={15} /> Importar otro CSV</Button>
@@ -239,6 +291,10 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
           <span className="min-w-0 flex-1 truncate text-sm">{file ? <b>{file.name}</b> : <span className="text-slate-500">Cargue el CSV exportado por el equipo de extracción. Elija con el mouse las muestras a almacenar: siempre se procesan por columnas del extractor (A1, B1 … H1, A2 …) y se ubican según el orden de llenado de este rack.</span>}</span>
           {busy === "preview" && <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Loader2 size={13} className="animate-spin" /> Calculando posiciones…</span>}
         </div>
+        {continuation && !preview && !busy && error && <Button variant="secondary" onClick={() => {
+          const selected = new Set(continuation.rows);
+          void request(continuation.file, continuation.mapping, selected, null, bump(selected));
+        }}>Reintentar con las pendientes</Button>}
         {!!pending && <p className="text-xs text-amber-700 dark:text-amber-300">Hay {pending} lectura(s) de escaneo pendientes de confirmar: se registrarán antes de poder almacenar el lote.</p>}
         <ErrorNote>{error}</ErrorNote>
         {notice && <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{notice}</div>}
@@ -287,7 +343,7 @@ export default function CsvImport({ sessionId, grid, pending, onBusy, onStored, 
               </dl>
               <p className="text-sm text-slate-600 dark:text-slate-400">No se almacenó nada. Quite muestras de la selección, o divida el lote: no se crean racks ni se reparten muestras entre racks sin que usted lo decida.</p>
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={onFinish}>Finalizar y elegir o crear otro rack</Button>
+                <Button variant="secondary" onClick={() => file && onContinue ? onContinue({ file, mapping, rows: [...selection] }) : onFinish()}>Finalizar y elegir o crear otro rack</Button>
                 {sm.suggested_limit && <Button variant="secondary" disabled={!!busy} onClick={() => applyLimit(sm.suggested_limit!)}>Almacenar aquí solo las primeras {sm.suggested_limit} y dejar {sm.missing_positions} para otro rack</Button>}
               </div>
             </div>

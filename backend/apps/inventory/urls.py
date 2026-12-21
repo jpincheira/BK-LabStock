@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import views, views_ops
+from . import views, views_ops, supply_views
 
 router = DefaultRouter()
 router.register("locations", views.LocationViewSet)
@@ -20,6 +20,9 @@ router.register("quality-evaluations", views_ops.QualityEvaluationViewSet, basen
 router.register("notifications", views_ops.NotificationViewSet, basename="notification")
 
 urlpatterns = [
+    path("supply/", supply_views.SupplyView.as_view()),
+    path("supply/planning/", supply_views.PlanningView.as_view()),
+    path("supply/preferences/", supply_views.PreferencesView.as_view()),
     path("labels/", views_ops.LabelView.as_view()),
     path("scan/", views.ScanView.as_view()),
     path("consume/", views.ConsumeView.as_view()),

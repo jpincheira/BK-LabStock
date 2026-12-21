@@ -255,14 +255,14 @@ def test_alerts_are_generated_once_and_scoped(world):
     assert created > 0 and generate_alerts() == 0           # idempotente
     sup = Notification.objects.filter(user=w.supervisor)
     kinds = sorted(sup.values_list("kind", flat=True))
-    assert kinds == ["expired", "expiring"]                  # stock total 3 ≥ mínimo 2; no ve la sección B
+    assert kinds == ["expired", "expiring", "low_stock"]  # queda una sola unidad utilizable
     assert not Notification.objects.filter(user=w.operator).exists()  # el operador no recibe alertas
     assert Notification.objects.filter(user=w.admin, kind="expired").count() == 2
     services.consume(user=w.supervisor, lot=w.product.lots.get(lot_number="OLD"), location=w.loc_a2, quantity=1,
                      reason=w.reason_for("vencimiento"))
     services.consume(user=w.admin, lot=w.product.lots.get(lot_number="B-OLD"), location=w.loc_b, quantity=1,
                      reason=w.reason_for("vencimiento"))
-    assert generate_alerts() > 0
+    assert generate_alerts() == 0  # la alerta ya llegó antes de dar de baja los vencidos
     assert Notification.objects.filter(user=w.supervisor, kind="low_stock").count() == 1
 
     c = w.client(w.supervisor)

@@ -258,6 +258,10 @@ export default function SettingsPage() {
         <div className="flex justify-end"><Button type="submit">Guardar configuración</Button></div>
       </div>
     </form>
+    {can("settings.manage") && can("inventory.view") && <div className="card flex items-center justify-between gap-3 p-4">
+      <div><h3 className="font-semibold">Avisos de abastecimiento</h3><p className="text-sm text-slate-500">Hora de corte, frecuencia y destinatarios por evento.</p></div>
+      <a href="/reposiciones?tab=messages" className="text-sm font-medium text-primary">Configurar avisos</a>
+    </div>}
     {can("settings.manage") && <EmailSettings digestHour={v.email_digest_hour ?? 7} onDigestHour={(h) => set("email_digest_hour", h)} />}
     {can("settings.manage") && <Rates main={v.main_currency} />}
     {can("backups.manage") && <Backups />}

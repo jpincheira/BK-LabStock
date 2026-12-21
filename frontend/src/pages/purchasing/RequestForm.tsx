@@ -13,7 +13,7 @@ type Line = { key: number; product: string; new_product_name: string; catalog_nu
 const blank = (): Line => ({ key: Math.random(), product: "", new_product_name: "", catalog_number: "", brand_name: "", quantity: "", unit_price: "", suggested_supplier: "", notes: "" });
 
 /** Crear o editar una solicitud (borrador o con correcciones). Muestra el stock de cada producto al elegirlo. */
-export default function RequestForm({ request, onClose }: { request?: any; onClose: () => void }) {
+export default function RequestForm({ request, onClose, initialProduct = "" }: { initialProduct?: string; request?: any; onClose: () => void }) {
   const { me, can } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
@@ -30,7 +30,7 @@ export default function RequestForm({ request, onClose }: { request?: any; onClo
   const [lines, setLines] = useState<Line[]>(() => request ? request.items.map((i: any) => ({
     key: Math.random(), product: i.product ? String(i.product) : "", new_product_name: i.new_product_name, catalog_number: i.catalog_number, brand_name: i.brand_name,
     quantity: String(Number(i.quantity)), unit_price: i.unit_price ?? "", suggested_supplier: i.suggested_supplier ? String(i.suggested_supplier) : "", notes: i.notes, isNew: !i.product,
-  })) : [blank()]);
+  })) : [{ ...blank(), product: initialProduct }]);
   const [hints, setHints] = useState<any[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,7 +50,7 @@ export default function RequestForm({ request, onClose }: { request?: any; onClo
       } : x)));
     } catch { /* sin datos adicionales */ }
   };
-  useEffect(() => { lines.forEach((l, i) => l.product && !l.info && loadInfo(i, l.product)); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [v.section]);
+  useEffect(() => { lines.forEach((l, i) => l.product && loadInfo(i, l.product)); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [v.section]);
   useEffect(() => { if (!request && v.section) { const s = sections.find((x: any) => String(x.id) === v.section); if (s?.cost_center && !v.cost_center) setV((o: any) => ({ ...o, cost_center: s.cost_center })); } }, [v.section, sections]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const suggest = async () => {
@@ -135,7 +135,7 @@ export default function RequestForm({ request, onClose }: { request?: any; onClo
                     <div><dt className="inline">Código: </dt><dd className="inline font-mono">{l.info.internal_code}</dd></div>
                     <div><dt className="inline">Referencia: </dt><dd className="inline">{l.info.catalog_number || "—"}</dd></div>
                     <div><dt className="inline">Fabricante: </dt><dd className="inline">{l.info.brand || "—"}</dd></div>
-                    <div className={Number(l.info.stock) < Number(l.info.min_stock) ? "font-semibold text-orange-700" : ""}><dt className="inline">Stock actual: </dt><dd className="inline">{fmtQty(l.info.stock)} {l.info.unit}{l.info.section_stock !== null && ` (sección: ${fmtQty(l.info.section_stock)})`}</dd></div>
+                    <div className={Number(l.info.stock) < Number(l.info.min_stock) ? "font-semibold text-orange-700" : ""}><dt className="inline">Stock utilizable: </dt><dd className="inline">{fmtQty(l.info.stock)} {l.info.unit}{l.info.section_stock !== null && ` (sección: ${fmtQty(l.info.section_stock)})`}</dd></div>
                     <div><dt className="inline">Stock mínimo: </dt><dd className="inline">{fmtQty(l.info.min_stock)}</dd></div>
                     {l.unit_price && l.quantity && <div><dt className="inline">Subtotal: </dt><dd className="inline">{fmtMoney(Number(l.quantity) * Number(l.unit_price), v.currency)}</dd></div>}
                   </dl>

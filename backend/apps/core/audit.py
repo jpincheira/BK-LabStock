@@ -71,3 +71,17 @@ class AuditedViewSetMixin:
         changes = diff(before, snapshot(obj, fields))
         if changes:
             audit("update", request=self.request, obj=obj, changes=changes)
+
+
+def visible_audit(user):
+    """La auditoría de costos requiere acceso a ambas secciones de la modificación."""
+    qs = AuditLog.objects.all()
+    if not user.has_code("products.view_prices"):
+        return qs.exclude(entity="costsheet")
+    ids = user.section_ids()
+    if ids is None:
+        return qs
+    return qs.filter(
+        ~models.Q(entity="costsheet")
+        | models.Q(changes__section__0__in=list(ids), changes__section__1__in=list(ids))
+    )

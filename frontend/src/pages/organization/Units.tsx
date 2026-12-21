@@ -50,7 +50,7 @@ export default function Units() {
         { header: "Dónde está", cell: (r) => r.node_path || "Sin asignar" },
         { header: "Temperatura", cell: (r) => r.temperature_label || (r.temp_min !== null || r.temp_max !== null ? `${r.temp_min ?? "…"} a ${r.temp_max ?? "…"} °C` : "—") },
         { header: "Uso", cell: (r) => <div className="space-y-0.5"><ModeBadge mode={r.usage_mode} label={r.usage_label} /><div className="text-xs text-slate-500">{r.usage_mode === "general" ? "Todas las secciones" : (r.section_names ?? []).join(", ")}</div></div> },
-        { header: "Finalidad", cell: (r) => r.purpose_label },
+        { header: "Finalidad", cell: (r) => <>{r.purpose_label}<div className="text-xs text-slate-500">{r.supply_role === "central" ? "Bodega central" : r.supply_role === "satellite" ? "Bodega satélite" : ""}</div></> },
         { header: "Estado", cell: (r) => <StateBadge state={r.is_active ? "active" : "inactive"} label={r.is_active ? r.status_label : "Desactivada"} /> },
         ...(can("organization.units_manage") ? [{ header: "", className: "text-right", cell: (r: any) => <Button variant="ghost" aria-label={`Editar ${r.name}`} onClick={() => setForm({ edit: r })}><Pencil size={15} /></Button> }] : []),
       ]} />

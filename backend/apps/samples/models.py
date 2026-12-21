@@ -174,6 +174,9 @@ class StorageEquipment(TemperatureMixin):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     # 1.7.0 — organización del laboratorio
+    supply_role = models.CharField("función de abastecimiento", max_length=12, default="independent",
+                                    choices=[("independent", "Independiente"), ("central", "Central"),
+                                             ("satellite", "Satélite")])
     usage_mode = models.CharField("modalidad de uso", max_length=12, choices=UsageMode.choices, default=UsageMode.GENERAL)
     sections = models.ManyToManyField("core.Section", blank=True, related_name="storage_units",
                                       verbose_name="secciones autorizadas")

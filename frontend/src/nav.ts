@@ -3,7 +3,7 @@ import { ClipboardPen, MailCheck, PackageCheck, PieChart, Stamp, Workflow } from
 import { Archive, FileText, Grid3x3, LayoutGrid, Search, TestTubes, Trash2, Undo2 } from "lucide-react";
 import { ArrowLeftRight, BadgeCheck, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
-export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string; badge?: "to_approve" | "purchasing" | "corrections" }
+export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string; badge?: "supply" | "to_approve" | "purchasing" | "corrections" }
 export interface NavGroup { group: string; icon?: LucideIcon; items: NavItem[] }
 
 /** Menú lateral. Solo aparecen módulos implementados; `perm` controla la visibilidad por rol.
@@ -11,6 +11,7 @@ export interface NavGroup { group: string; icon?: LucideIcon; items: NavItem[] }
 export const NAV: NavGroup[] = [
   { group: "Operación", icon: LayoutDashboard, items: [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard.view" },
+    { to: "/operaciones", label: "Centro de operaciones", icon: ListChecks, perm: "dashboard.view" },
     { to: "/tableros", label: "Mis tableros", icon: Gauge, perm: "dashboard.view" },
     { to: "/tareas", label: "Tareas", icon: CheckSquare, perm: "tasks.view" },
     { to: "/consumos", label: "Consumos", icon: ScanBarcode, perm: "consumption.create" },
@@ -27,6 +28,7 @@ export const NAV: NavGroup[] = [
   { group: "Almacenamiento de muestras", icon: TestTubes, items: [
     { to: "/muestras", label: "Panel de muestras", icon: TestTubes, perm: "samples.view" },
     { to: "/muestras/almacenar", label: "Almacenar muestras", icon: ScanBarcode, perm: "samples.store" },
+    { to: "/muestras/corridas", label: "Trazabilidad de corridas", icon: Microscope, perm: "samples.search+inventory.view+organization.view" },
     { to: "/muestras/buscar", label: "Buscar muestras", icon: Search, perm: "samples.search" },
     { to: "/muestras/racks", label: "Racks", icon: Grid3x3, perm: "samples.locations_view" },
     { to: "/muestras/disenador", label: "Diseñador de racks", icon: PencilRuler, perm: "samples.templates_manage" },
@@ -45,11 +47,14 @@ export const NAV: NavGroup[] = [
     { to: "/organizacion/ubicaciones", label: "Ubicaciones y compartimentos", icon: MapPin, perm: "organization.view" },
   ] },
   { group: "Análisis", icon: BarChart3, items: [
+    { to: "/costos", label: "Costos por examen", icon: Scale, perm: "products.view_prices" },
     { to: "/estadisticas", label: "Estadísticas", icon: BarChart3, perm: "reports.view" },
     { to: "/informes", label: "Informes", icon: FileBarChart, perm: "reports.view" },
     { to: "/disenar-informes", label: "Diseñador de informes", icon: PencilRuler, perm: "custom.design" },
   ] },
   { group: "Abastecimiento", icon: ShoppingCart, items: [
+    { to: "/reposiciones", label: "Reposición interna", icon: PackageCheck, perm: "inventory.view", badge: "supply" },
+    { to: "/planificacion", label: "Planificación de compras", icon: BarChart3, perm: "supply.plan" },
     { to: "/proveedores", label: "Proveedores", icon: Truck, perm: "suppliers.view" },
     { to: "/marcas", label: "Marcas", icon: BadgeCheck, perm: "suppliers.view" },
     { to: "/mis-solicitudes", label: "Mis solicitudes de compra", icon: ClipboardPen, perm: "purchasing.request|purchasing.view_own", badge: "corrections" },
@@ -84,6 +89,8 @@ export const NAV: NavGroup[] = [
 /** Ayuda contextual: pantalla → manual y sección (anclas de los títulos de docs/). */
 export const CONTEXT_HELP: Record<string, string> = {
   "/": "12_MANUAL_USUARIO",
+  "/reposiciones": "32_ABASTECIMIENTO",
+  "/planificacion": "32_ABASTECIMIENTO",
   "/consumos": "12_MANUAL_USUARIO#122-registrar-un-consumo",
   "/ingresos": "21_RECEPCION_POR_ESCANEO",
   "/formatos-codigos": "21_RECEPCION_POR_ESCANEO#219-formatos-propietarios-de-fabricantes",
