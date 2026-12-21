@@ -1,6 +1,17 @@
 # Historial de cambios
 
-## 2.0.0 — Piloto de intercambio bidireccional con el LIS y exportación de revisión
+## 2.0.0 — Abastecimiento interno, planificación y costos por examen
+
+Esta entrega reúne las mejoras desarrolladas desde la versión 1.9.0.
+
+- **Reposición interna.** Las bodegas centrales abastecen ubicaciones satélite por sección. Las reglas por producto generan solicitudes al bajar del mínimo y permiten preparar por lote, despachar y recibir cantidades parciales.
+- **Avisos de abastecimiento.** Se reúnen los pendientes en un resumen diario por destinatario. Puede ajustar la hora de corte, los días, los canales y los eventos desde la pestaña Avisos.
+- **Planificación de compras.** El mínimo manual se conserva. Los modos de sugerencias y automático usan el consumo satélite, el stock consolidado y el plazo del proveedor. La alerta amarilla comienza con cinco días de anticipación por defecto. La roja indica un déficit previsto.
+- **Costos por examen.** Los usuarios autorizados pueden editar las fichas y consultar el historial de cambios. Se retira Gestión técnica del menú y se conservan los registros y referencias existentes.
+
+**Actualización.** Haga un respaldo antes de actualizar. Las ubicaciones existentes conservan la función Independiente. Para iniciar la reposición, clasifique las unidades, revise los destinatarios y configure las reglas siguiendo el [capítulo 32](32_ABASTECIMIENTO.md).
+
+### Piloto de intercambio bidireccional con el LIS y exportación de revisión
 
 Consulte [el capítulo 31](31_OPERACIONES_E_INTEGRACIONES.md) para la puesta a prueba de los módulos.
 El perfil local de archivos HL7 está limitado al modo de prueba. Permite consultas y avisos de ubicación y
