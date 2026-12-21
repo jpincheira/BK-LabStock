@@ -95,7 +95,7 @@ class StorageEquipmentSerializer(serializers.ModelSerializer):
         fields = ["id", "uid", "code", "name", "equipment_type", "type_label", "type_detail", "manufacturer", "model",
                   "serial_number", "node", "node_path", "physical_path", "section", "section_name", "location_detail",
                   "temperature_label", "temp_min", "temp_max", "status", "status_label", "notes", "is_active",
-                  "created_at", "usage_mode", "usage_label", "sections", "section_names", "purpose", "purpose_label",
+                  "created_at", "supply_role", "usage_mode", "usage_label", "sections", "section_names", "purpose", "purpose_label",
                   "responsibles", "conditions", "description", "barcode", "position", "location_id"]
         extra_kwargs = {"sections": {"required": False}, "responsibles": {"required": False},
                         "barcode": {"required": False, "allow_null": True, "allow_blank": True}}
@@ -129,6 +129,18 @@ class StorageEquipmentSerializer(serializers.ModelSerializer):
         _temp_range(attrs, self.instance)
         inst = self.instance
         user = self.context["request"].user
+        old_role = inst.supply_role if inst else "independent"
+        role = attrs.get("supply_role", old_role)
+        if old_role != role:
+            _require(self, "organization.restrictions_manage", "cambiar la función de abastecimiento")
+            if inst:
+                from apps.inventory.models import SupplyPolicy
+                from django.db.models import Q
+                linked = SupplyPolicy.objects.filter(Q(source__storage_unit=inst) | Q(destination__storage_unit=inst))
+                if linked.filter(enabled=True).exists() or linked.filter(orders__state="open").exists():
+                    raise serializers.ValidationError("Cierre las reposiciones y desactive las reglas de esta unidad primero.")
+        if role != "independent" and "reagents" not in PURPOSE_KINDS[attrs.get("purpose", inst.purpose if inst else "both")]:
+            raise serializers.ValidationError("Una bodega de abastecimiento debe admitir reactivos e insumos.")
         # Compatibilidad 1.6.0: `section` sin `usage_mode` = uso exclusivo de esa sección (o general si se vacía).
         if "section" in attrs and "usage_mode" not in attrs and "sections" not in attrs:
             section = attrs["section"]

@@ -411,7 +411,7 @@ function Header({ draft, editable, onSaved }: { draft: any; editable: boolean; o
           </Field>
           <Field label="Ubicación predeterminada" hint="Se asigna a cada producto escaneado; puede cambiarse por fila.">
             <select className="input" name="default_location" disabled={!editable || !draft.section} value={v.default_location ?? ""} onChange={(e) => save({ default_location: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">{draft.section ? "— La última usada para cada producto —" : "Elija una sección"}</option>{locations.map((l: any) => <option key={l.id} value={l.id}>{l.code} · {l.physical_path || l.name}</option>)}
+              <option value="">{draft.section ? "— La última usada para cada producto —" : "Elija una sección"}</option>{supplyLocations(locations, purchase).map((l: any) => <option key={l.id} value={l.id}>{l.code} · {l.physical_path || l.name}</option>)}
             </select>
           </Field>
           <Field label="Proveedor">
@@ -539,7 +539,7 @@ function LineEditor({ draft, line, onClose, onSaved, canPrices }: { draft: any; 
           </Field>
           <Field label="Ubicación" required>
             <select className="input" name="location" value={v.location} onChange={(e) => set({ location: e.target.value })}>
-              <option value="">— Seleccione —</option>{locations.map((l: any) => <option key={l.id} value={l.id}>{l.code} · {l.physical_path || l.name}</option>)}
+              <option value="">— Seleccione —</option>{supplyLocations(locations, !!draft.purchase?.is_purchase_reason).map((l: any) => <option key={l.id} value={l.id}>{l.code} · {l.physical_path || l.name}</option>)}
             </select>
           </Field>
           {canPrices && <Field label="Precio unitario"><input type="number" min="0" step="any" className="input" value={v.unit_price} onChange={(e) => set({ unit_price: e.target.value })} /></Field>}
@@ -839,4 +839,9 @@ export function ExpectedTable({ draft, onNotify }: { draft: any; onNotify?: () =
       </div>
     </section>
   );
+}
+
+function supplyLocations(rows: any[], purchase: boolean) {
+  const central = rows.filter((l) => l.supply_role === "central");
+  return purchase && central.length ? central : rows;
 }

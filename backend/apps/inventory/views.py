@@ -219,6 +219,9 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
         if p.get("section"):
             # «Mi sección» = exclusivos, compartidos y generales que puede usar. Cada saldo físico aparece una vez.
             qs = section_filter(qs, p["section"])
+            if p.get("for") == "consumption":
+                from .supply import local_balances
+                qs = local_balances(qs, p["section"])
         if p.get("reservation") == "shared":
             qs = qs.filter(section__isnull=True)
         elif p.get("reservation") == "reserved":
@@ -503,7 +506,7 @@ class DashboardView(APIView):
 
         expiring = AlertDays().filter_expiring(balances, today)
         month_start = today.replace(day=1)
-        month = movements.filter(created_at__date__gte=month_start)
+        month = movements.filter(created_at__date__gte=month_start, supply_event__isnull=True)
         ins = month.filter(quantity__gt=0).aggregate(t=Sum("quantity"))["t"] or 0
         outs = month.filter(quantity__lt=0).aggregate(t=Sum("quantity"))["t"] or 0
 

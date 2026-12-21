@@ -13,7 +13,7 @@ type Line = { key: number; product: string; new_product_name: string; catalog_nu
 const blank = (): Line => ({ key: Math.random(), product: "", new_product_name: "", catalog_number: "", brand_name: "", quantity: "", unit_price: "", suggested_supplier: "", notes: "" });
 
 /** Crear o editar una solicitud (borrador o con correcciones). Muestra el stock de cada producto al elegirlo. */
-export default function RequestForm({ request, onClose }: { request?: any; onClose: () => void }) {
+export default function RequestForm({ request, onClose, initialProduct = "" }: { initialProduct?: string; request?: any; onClose: () => void }) {
   const { me, can } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
@@ -30,7 +30,7 @@ export default function RequestForm({ request, onClose }: { request?: any; onClo
   const [lines, setLines] = useState<Line[]>(() => request ? request.items.map((i: any) => ({
     key: Math.random(), product: i.product ? String(i.product) : "", new_product_name: i.new_product_name, catalog_number: i.catalog_number, brand_name: i.brand_name,
     quantity: String(Number(i.quantity)), unit_price: i.unit_price ?? "", suggested_supplier: i.suggested_supplier ? String(i.suggested_supplier) : "", notes: i.notes, isNew: !i.product,
-  })) : [blank()]);
+  })) : [{ ...blank(), product: initialProduct }]);
   const [hints, setHints] = useState<any[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

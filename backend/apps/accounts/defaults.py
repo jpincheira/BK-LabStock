@@ -183,3 +183,13 @@ def phase13_additions(perms):
 for _code, (_n, _d, _perms) in DEFAULT_ROLES.items():
     if _code != "superadmin":
         _perms.extend(p for p in phase13_additions(_perms) if p not in _perms)
+
+SUPPLY_PERMISSIONS = {
+    "superadmin": ["supply.manage", "supply.dispatch", "supply.receive", "supply.plan", "supply.central_use"],
+    "inventory_admin": ["supply.manage", "supply.dispatch", "supply.receive", "supply.plan"],
+    "supervisor": ["supply.receive"],
+    "operator": ["supply.receive"],
+    "purchasing": ["supply.plan"],
+}
+for _code, _extra in SUPPLY_PERMISSIONS.items():
+    DEFAULT_ROLES[_code][2].extend(p for p in _extra if p not in DEFAULT_ROLES[_code][2])

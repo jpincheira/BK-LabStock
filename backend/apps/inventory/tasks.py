@@ -8,3 +8,9 @@ def generate_alerts_task():
 
     run_count_schedules()
     return generate_alerts()
+
+
+@shared_task
+def supply_tick():
+    from .supply_messages import tick
+    return tick()

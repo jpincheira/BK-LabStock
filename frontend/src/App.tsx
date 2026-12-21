@@ -19,6 +19,8 @@ import Consume from "./pages/Consume";
 import Counts from "./pages/Counts";
 import Notifications from "./pages/Notifications";
 import Opened from "./pages/Opened";
+import Supply from "./pages/Supply";
+import Planning from "./pages/Planning";
 import Transfers from "./pages/Transfers";
 import Instruments from "./pages/Instruments";
 import Temperatures from "./pages/Temperatures";
@@ -71,6 +73,7 @@ import SamplesReports from "./pages/samples/Reports";
 import SamplesSettings from "./pages/samples/Settings";
 
 const PAGES: Record<string, React.ComponentType> = {
+  "/reposiciones": Supply, "/planificacion": Planning,
   "/": Dashboard, "/operaciones": Operations, "/muestras/corridas": Runs, "/costos": Costs, "/consumos": Consume, "/ingresos": Receipts, "/inventario": Inventory, "/lotes": Lots,
   "/movimientos": Movements, "/productos": Products, "/proveedores": Suppliers,
   "/organizacion/secciones": Sections, "/organizacion/infraestructura": OrgInfrastructure, "/organizacion/unidades": OrgUnits, "/organizacion/ubicaciones": OrgExplorer, "/abiertos": Opened, "/transferencias": Transfers, "/inventario-fisico": Counts,

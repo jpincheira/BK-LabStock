@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import F, Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from apps.catalog.models import Product
@@ -24,29 +24,45 @@ def on_order_by_product(statuses=PurchaseOrder.RECEIVABLE):
 def suggestions():
     """Sugerencias de compra por stock mínimo. Solo informa: nunca crea compras por sí sola.
 
-    Necesidad = stock disponible + pendiente de recibir < stock mínimo.
+    En modo manual se compara el disponible más lo pendiente con el mínimo.
+    En planificación se usa el riesgo por fecha y se evita duplicar pedidos ya emitidos.
     Cantidad sugerida = stock máximo (o el doble del mínimo) − (disponible + pendiente).
     Tiempo de reposición = tiempo habitual de entrega del proveedor preferente («No configurado» si falta).
     """
     import datetime
 
     from apps.inventory.models import StockBalance
+    from apps.inventory.planning import active_plans, transit_quantities
 
+    active = active_plans()
+    transit = transit_quantities()
     stock = availability.by_product(StockBalance.objects.all())
     planned = on_order_by_product((PurchaseOrder.Status.DRAFT, PurchaseOrder.Status.PENDING_APPROVAL))
     on_order = on_order_by_product()
     out = []
     today = timezone.localdate()
-    for product in Product.objects.filter(is_active=True, min_stock__gt=0).select_related("unit").prefetch_related(
-            "productsupplier_set__supplier"):
+    products = Product.objects.filter(Q(min_stock__gt=0) | Q(pk__in=active), is_active=True)
+    for product in products.select_related("unit").prefetch_related("productsupplier_set__supplier"):
+        row = active.get(product.id)
         threshold = product.min_stock
-        available, pending = stock.get(product.id) or Decimal(0), on_order.get(product.id) or Decimal(0)
-        if available + pending >= threshold:
+        available = stock.get(product.id, Decimal(0)) + transit.get(product.id, Decimal(0))
+        pending = on_order.get(product.id, Decimal(0))
+        if row:
+            if row["state"] not in ("yellow", "red"):
+                continue
+            threshold = row["accepted_min"] or Decimal(row["yellow"])
+            available = row["total"]
+        elif available + pending >= threshold:
             continue
         plan = planned.get(product.id, Decimal(0))
         target = product.max_stock if product.max_stock else threshold * 2
         supplier = product.get_preferred_supplier()
         lead = supplier.lead_time_days if supplier is not None else None
+        if row:
+            lead = row["lead"] + row["release_days"]
+            if available + pending >= target:
+                # Si la cantidad ya se pidió, Planificación conserva el aviso para adelantar la entrega.
+                continue
         out.append({
             "product": product.id, "internal_code": product.internal_code, "name": product.name,
             "unit": product.unit.name, "stock": available, "on_order": pending, "planned": plan, "threshold": threshold,
@@ -54,7 +70,10 @@ def suggestions():
             "supplier": supplier.pk if supplier else None, "supplier_name": str(supplier) if supplier else None,
             "lead_time_days": lead, "lead_time_label": f"{lead} días" if lead is not None else "No configurado",
             "expected_arrival": today + datetime.timedelta(days=lead) if lead is not None else None,
-            "explanation": (f"Disponible {available.normalize():f} + pendiente de recibir {pending.normalize():f} "
+            "explanation": (f"Cobertura de {row['coverage']} días con un plazo de {lead} días. "
+                            f"Revise las fechas de las órdenes emitidas antes de solicitar más unidades. "
+                            f"Se sugiere completar hasta {target.normalize():f}." if row else
+                            f"Disponible {available.normalize():f} + pendiente de recibir {pending.normalize():f} "
                             f"es menor que el stock mínimo {threshold.normalize():f}. "
                             f"En preparación (sin emitir): {plan.normalize():f}. "
                             f"Se sugiere completar hasta {target.normalize():f}. Tiempo de reposición: "

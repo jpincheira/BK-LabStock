@@ -16,7 +16,7 @@ function OpenForm({ onClose, onDone }: { onClose: () => void; onDone: () => void
   const sections = useOptions("sections", { is_active: true });
   const reasons = useQuery({ queryKey: ["option-lists", "motivos_egreso"], queryFn: () => api("/option-lists/motivos_egreso/") });
   const [section, setSection] = useState(me?.default_section ? String(me.default_section) : "");
-  const stock = useOptions("stock", { section, ordering: "lot__expiry_date" }, !!section);
+  const stock = useOptions("stock", { section, for: "consumption", ordering: "lot__expiry_date" }, !!section);
   const [v, setV] = useState<any>({ balance: "", initial_amount: "", amount_unit: "", opened_at: today(), notes: "", justification: "" });
   const [fefo, setFefo] = useState<any>(null);
   const [error, setError] = useState("");

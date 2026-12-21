@@ -52,7 +52,7 @@ export function MyRequests() {
       <DataTable rows={list.data?.results ?? []} loading={list.isLoading} rowKey={(r) => r.id} empty="No tiene solicitudes en este estado."
         columns={requestColumns({ requester: false, wait: tab.key === "pending", limit: meta?.dashboard.overdue_hours })} />
       <Pagination page={Number(f.page)} count={list.data?.count ?? 0} onPage={(p) => setF({ page: String(p) })} />
-      {creating && <RequestForm onClose={() => setCreating(false)} />}
+      {creating && <RequestForm initialProduct={sp.get("producto") || ""} onClose={() => setCreating(false)} />}
     </div>
   );
 }

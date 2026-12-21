@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleHelp, Compass, LogOut, Menu, Moon, ShieldCheck, Sun } from "lucide-react";
 import { ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -25,6 +25,8 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const { can } = useAuth();
   const counters = useCounters(!minimal && can("purchasing.request|purchasing.approve|purchasing.manage_approved|purchasing.view_own"));
+  const supply = useQuery({ queryKey: ["supply", "count"], queryFn: () => api("/supply/", { params: { tab: "count" } }),
+    enabled: !minimal && can("inventory.view"), refetchInterval: 60000 });
   const toggleSidebar = () => { localStorage.setItem("labstock:sidebar", open ? "closed" : "open"); setOpen(!open); };
   const toggleDark = () => {
     document.documentElement.classList.toggle("dark", !dark);
@@ -42,7 +44,7 @@ export default function Layout({ children, minimal }: { children: ReactNode; min
             : <span className={`flex items-center gap-2 truncate font-semibold ${navy ? "text-white" : "text-primary"}`}>{info.icon?.url && <img src={info.icon.url} alt="" className="h-6 w-6 rounded" />}{info.app_name}</span>)}
         </div>
         {/* 1.9.0: grupos plegables; «Acerca de» va dentro del menú, después de «Ayuda» (sin pie fijo). */}
-        {!minimal ? <SidebarNav groups={groups} open={open} navy={navy} counters={counters.data} /> : <div className="flex-1" />}
+        {!minimal ? <SidebarNav groups={groups} open={open} navy={navy} counters={{ ...counters.data, supply: supply.data?.count ?? 0 }} /> : <div className="flex-1" />}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="topbar-accent flex h-14 items-center justify-between border-b border-slate-200 bg-white px-5 dark:border-slate-800 dark:bg-slate-900">

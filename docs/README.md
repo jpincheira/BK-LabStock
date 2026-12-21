@@ -40,6 +40,7 @@ Disponible en Markdown (esta carpeta), HTML (`docs/html/`), PDF (`docs/pdf/`) y 
 | [29 Organización del laboratorio y almacenamiento compartido (1.7.0)](29_ORGANIZACION_DEL_LABORATORIO.md) | Todos, administrador, integraciones |
 | [30 Actualización a 1.7.0](30_ACTUALIZACION_A_1.7.0.md) | Administrador, informática |
 | [31 Operaciones e integraciones en evaluación](31_OPERACIONES_E_INTEGRACIONES.md) | Operación, informática y calidad |
+| [32 Reposición interna y planificación de compras](32_ABASTECIMIENTO.md) | Operadores, bodega, compras y administración |
 | [Historial de cambios](CAMBIOS.md) | Todos |
 | [Estado de funcionalidades](ESTADO.md) | Todos |
 | [Arquitectura](00_ARQUITECTURA.md) | Desarrollo |

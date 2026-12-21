@@ -177,8 +177,12 @@ def generate_alerts():
             f"/movimientos?product={product_id}", f"unusual:{product_id}:{section_id}:{week}")
 
     stock = availability.by_product(balances)
-    for p in Product.objects.filter(is_active=True, min_stock__gt=0).prefetch_related("sections"):
-        total = stock.get(p.id) or 0
+    # La planificación activa utiliza su propio corte. Evitar alertas adicionales por el mínimo estático.
+    from .planning import managed_products, transit_quantities
+    active = managed_products()
+    transit = transit_quantities()
+    for p in Product.objects.filter(is_active=True, min_stock__gt=0).exclude(pk__in=active).prefetch_related("sections"):
+        total = (stock.get(p.id) or 0) + transit.get(p.id, 0)
         if total >= p.min_stock:
             continue
         sections = {s.id for s in p.sections.all()}

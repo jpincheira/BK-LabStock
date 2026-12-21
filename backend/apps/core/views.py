@@ -128,12 +128,13 @@ class SettingsView(APIView):
     perm_map = {"GET": None, "PUT": "settings.manage"}
 
     # Claves que se administran por su propio endpoint validado (p. ej. el ícono, que se sanea al subirlo).
-    MANAGED_ELSEWHERE = ("setup_completed", "app_icon")
+    MANAGED_ELSEWHERE = ("setup_completed", "app_icon", "supply_preferences")
 
     @staticmethod
     def _values():
         values = SystemSetting.all_values()
         values.pop("app_icon", None)
+        values.pop("supply_preferences", None)
         return values
 
     def get(self, request):

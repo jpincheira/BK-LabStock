@@ -3,7 +3,7 @@ import { ClipboardPen, MailCheck, PackageCheck, PieChart, Stamp, Workflow } from
 import { Archive, FileText, Grid3x3, LayoutGrid, Search, TestTubes, Trash2, Undo2 } from "lucide-react";
 import { ArrowLeftRight, BadgeCheck, Barcode, CheckSquare, Gauge, PencilRuler, SlidersHorizontal, GitCompare, LifeBuoy, BarChart3, FileBarChart, FileUp, ClipboardList, Microscope, ShoppingCart, Bell, ClipboardCheck, LucideIcon, PackageOpen, ArrowDownToLine, Boxes, Building2, FlaskConical, History, LayoutDashboard, ListChecks, MapPin, Scale, ScanBarcode, Settings, ShieldCheck, Tags, Truck, Users } from "lucide-react";
 
-export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string; badge?: "to_approve" | "purchasing" | "corrections" }
+export interface NavItem { to: string; label: string; icon: LucideIcon; perm: string; badge?: "supply" | "to_approve" | "purchasing" | "corrections" }
 export interface NavGroup { group: string; icon?: LucideIcon; items: NavItem[] }
 
 /** Menú lateral. Solo aparecen módulos implementados; `perm` controla la visibilidad por rol.
@@ -53,6 +53,8 @@ export const NAV: NavGroup[] = [
     { to: "/disenar-informes", label: "Diseñador de informes", icon: PencilRuler, perm: "custom.design" },
   ] },
   { group: "Abastecimiento", icon: ShoppingCart, items: [
+    { to: "/reposiciones", label: "Reposición interna", icon: PackageCheck, perm: "inventory.view", badge: "supply" },
+    { to: "/planificacion", label: "Planificación de compras", icon: BarChart3, perm: "supply.plan" },
     { to: "/proveedores", label: "Proveedores", icon: Truck, perm: "suppliers.view" },
     { to: "/marcas", label: "Marcas", icon: BadgeCheck, perm: "suppliers.view" },
     { to: "/mis-solicitudes", label: "Mis solicitudes de compra", icon: ClipboardPen, perm: "purchasing.request|purchasing.view_own", badge: "corrections" },
@@ -87,6 +89,8 @@ export const NAV: NavGroup[] = [
 /** Ayuda contextual: pantalla → manual y sección (anclas de los títulos de docs/). */
 export const CONTEXT_HELP: Record<string, string> = {
   "/": "12_MANUAL_USUARIO",
+  "/reposiciones": "32_ABASTECIMIENTO",
+  "/planificacion": "32_ABASTECIMIENTO",
   "/consumos": "12_MANUAL_USUARIO#122-registrar-un-consumo",
   "/ingresos": "21_RECEPCION_POR_ESCANEO",
   "/formatos-codigos": "21_RECEPCION_POR_ESCANEO#219-formatos-propietarios-de-fabricantes",

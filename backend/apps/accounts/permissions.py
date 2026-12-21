@@ -27,6 +27,11 @@ PERMISSION_GROUPS = [
     ]),
     ("Inventario", [
         ("inventory.view", "Ver existencias"),
+        ("supply.manage", "Configurar reposición interna"),
+        ("supply.dispatch", "Preparar y despachar desde la bodega central"),
+        ("supply.receive", "Recibir reposiciones de la sección"),
+        ("supply.plan", "Consultar planificación de compras del laboratorio completo"),
+        ("supply.central_use", "Autorizar consumo directo de la bodega central"),
         ("lots.manage", "Modificar datos de lotes"),
         ("lots.edit_expiry", "Modificar fechas de vencimiento"),
         ("lots.release", "Liberar, rechazar o retirar lotes"),

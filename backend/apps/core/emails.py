@@ -44,7 +44,7 @@ def send_user_alerts(digest):
     since = timezone.now() - datetime.timedelta(days=2)
     sent = 0
     for user in User.objects.filter(is_active=True, email_alerts=mode).exclude(email=""):
-        pending = list(Notification.objects.filter(user=user, emailed_at__isnull=True, created_at__gte=since))
+        pending = list(Notification.objects.filter(user=user, emailed_at__isnull=True, created_at__gte=since).exclude(kind="supply_digest"))
         if not pending:
             continue
         _send_alerts(user, pending, digest)

@@ -93,7 +93,12 @@ export function SearchSelect({ options, value, onChange, multiple, placeholder =
             {filtered.map((o, i) => {
               const on = selected.includes(o.value);
               return (
-                <li key={o.value} role="option" aria-selected={on} onMouseEnter={() => setCursor(i)} onClick={() => toggle(o.value)}
+                <li key={o.value} role="option" aria-selected={on} onMouseEnter={() => setCursor(i)}
+                  onClick={(e) => {
+                    // Evitar que el label de Field active de nuevo el botón al seleccionar una opción.
+                    e.preventDefault();
+                    toggle(o.value);
+                  }}
                   className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 ${i === cursor ? "bg-slate-100 dark:bg-slate-800" : ""} ${o.muted ? "text-slate-500" : ""}`}>
                   <span className="w-4">{on && <Check size={14} className="text-primary" />}</span>
                   <span className="flex-1">{o.label}{o.hint && <span className="ml-2 text-xs text-slate-500">{o.hint}</span>}</span>

@@ -19,6 +19,7 @@ WEB=$!
 trap 'kill $API $WEB 2>/dev/null || true' EXIT
 for i in $(seq 1 40); do curl -sf http://127.0.0.1:5183/api/public-info/ >/dev/null && break; sleep 0.5; done
 SCRIPT=e2e/smoke.mjs
+[ "${1:-}" = "supply" ] && SCRIPT=e2e/supply.mjs
 [ "${1:-}" = "samples" ] && SCRIPT=e2e/samples.mjs
 [ "${1:-}" = "organization" ] && SCRIPT=e2e/organization.mjs
 [ "${1:-}" = "about" ] && SCRIPT=e2e/about.mjs

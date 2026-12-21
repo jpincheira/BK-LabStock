@@ -276,6 +276,18 @@ def _msg(level, code, text):
 
 
 def _default_location(draft, product):
+    from apps.inventory.supply import has_central, role
+    if is_purchase_reason(draft.reason) and has_central():
+        if draft.default_location_id and role(draft.default_location) == "central":
+            return draft.default_location
+        if product and product.default_location_id and role(product.default_location) == "central":
+            return product.default_location
+        if product:
+            choices = location_choices(draft.user, draft.section_id).filter(storage_unit__supply_role="central")
+            for place in choices.select_related("storage_unit", "compartment"):
+                if not place.storage_conflict(product) and _loc_usable(draft.user, place):
+                    return place
+        return None
     if draft.default_location_id:
         return draft.default_location
     if product is None:
@@ -422,6 +434,9 @@ def validate_line(line, draft=None):
             msgs.append(_msg("error", "location_forbidden", f"El responsable no tiene acceso a la sección de {loc.code}."))
         if not rules.allows_kind("reagents"):
             msgs.append(_msg("error", "location_purpose", f"{loc.code} no está autorizada para almacenar reactivos e insumos."))
+        from apps.inventory.supply import has_central, role
+        if draft and is_purchase_reason(draft.reason) and role(loc) != "central" and has_central():
+            msgs.append(_msg("error", "central", "Seleccione una bodega central para la compra."))
         conflict = R.temperature_conflict(rules, *product.temperature_limits(), product.name)
         if conflict:
             blocking = R.temperature_policy() == "block"

@@ -18,7 +18,7 @@ export default function Notifications() {
   const regenerate = async () => { const r = await api("/notifications/refresh/", { method: "POST" }); toast("ok", r.created ? `${r.created} alerta(s) nueva(s).` : "No hay alertas nuevas."); refresh(); };
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Notificaciones" subtitle="Alertas de inventario (se recalculan cada hora) y avisos de solicitudes de compra (al instante).">
+      <PageHeader title="Notificaciones" subtitle="Alertas de inventario, resúmenes de abastecimiento y avisos de solicitudes de compra.">
         <Button variant="secondary" onClick={regenerate}><RefreshCw size={15} />Actualizar ahora</Button>
         <Button variant="secondary" onClick={readAll}><CheckCheck size={15} />Marcar todas como leídas</Button>
       </PageHeader>
@@ -35,7 +35,7 @@ export default function Notifications() {
               <Icon size={18} className={`mt-0.5 shrink-0 ${cls}`} aria-label={n.severity} />
               <div className="min-w-0 flex-1 text-sm">
                 <div className="font-medium">{n.link ? <Link to={n.link} className="hover:underline">{n.title}</Link> : n.title}</div>
-                <div className="text-slate-600 dark:text-slate-400">{n.body}</div>
+                <div className="whitespace-pre-line text-slate-600 dark:text-slate-400">{n.body}</div>
                 <div className="text-xs text-slate-400">{fmtDateTime(n.created_at)}</div>
               </div>
               {!n.read_at && <Button variant="ghost" onClick={() => read(n.id)}>Marcar leída</Button>}

@@ -107,6 +107,7 @@ CELERY_BEAT_SCHEDULE["correo-cada-hora"] = {"task": "apps.core.tasks.hourly_emai
 # Automatizaciones programadas (diarias, semanales, umbrales de stock y vencimientos): cada hora.
 CELERY_BEAT_SCHEDULE["automatizaciones"] = {"task": "apps.custom.tasks.run_automations", "schedule": crontab(minute=15)}
 # Cola de correo (reintentos) cada minuto y recordatorios de solicitudes de compra cada 15 minutos.
+CELERY_BEAT_SCHEDULE["abastecimiento"] = {"task": "apps.inventory.tasks.supply_tick", "schedule": crontab()}
 CELERY_BEAT_SCHEDULE["cola-de-correo"] = {"task": "apps.core.tasks.process_email_queue", "schedule": crontab()}
 CELERY_BEAT_SCHEDULE["recordatorios-compras"] = {"task": "apps.purchasing.tasks.purchase_reminders",
                                                  "schedule": crontab(minute="*/15")}
