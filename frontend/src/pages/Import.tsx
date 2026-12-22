@@ -54,6 +54,13 @@ export default function ImportPage() {
             <input name="file" type="file" accept=".xlsx,.csv" className="input" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); setResult(null); if (f) send(false, undefined, f); }} />
           </Field>
         </div>
+        {entity === "products" && (
+          <div className="space-y-1 text-sm">
+            <p><strong>Secciones</strong> · Use códigos o nombres separados por punto y coma (Biología Molecular; Inmunología) o escriba Todas.</p>
+            <p><strong>Ubicaciones</strong> · Indique códigos o nombres de equipos centrales o satélites (REF-C01; CONG-S02). La primera será la predeterminada. Esto no registra existencias.</p>
+            <p>Al actualizar, cada lista reemplaza la anterior. Deje la celda vacía para conservarla. En productos nuevos, el valor vacío significa todas las secciones o ninguna ubicación.</p>
+          </div>
+        )}
         {spec?.supports_update && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={update} onChange={(e) => { setUpdate(e.target.checked); setResult(null); }} />Actualizar los registros que ya existen (si no, se informan como duplicados)</label>}
         <ErrorNote>{error}</ErrorNote>
 

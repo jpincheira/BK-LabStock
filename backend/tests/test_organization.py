@@ -671,3 +671,21 @@ def test_default_location_is_a_suggestion_and_legacy_api_creates_central_records
     r2 = c.post("/api/locations/", {"code": "ARM-1-C1", "name": "Cajón 1", "type": "drawer", "parent": r.json()["id"]}, format="json")
     assert r2.status_code == 201 and r2.json()["storage_unit"] == unit.id and r2.json()["compartment"]
     assert r2.json()["physical_path"] == "Armario 1 → Cajón 1"
+
+
+def test_import_product_central_and_satellite(lab):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    api = lab.w.client(lab.w.admin)
+    central = lab.unit("REF-C01", "Refrigerador central", "fridge", lab.floor1, purpose="reagents")
+    satellite = lab.unit("CONG-S02", "Congelador satélite", "freezer", lab.floor1,
+                         mode="exclusive", sections=[lab.bm], purpose="reagents")
+    data = f"Código,Nombre,Unidad,Secciones,Ubicaciones\nKIT-Z,Kit,kit,{lab.bm.code},REF-C01; CONG-S02\n"
+    response = api.post("/api/imports/products/", {"file": SimpleUploadedFile("kits.csv", data.encode()),
+                                                  "commit": "1"}, format="multipart")
+    assert response.data["committed"], response.data
+    product = Product.objects.get(internal_code="KIT-Z")
+    detail = api.get(f"/api/products/{product.pk}/").json()
+    assert detail["default_location"] == lab.loc(central).pk
+    assert detail["additional_locations"] == [lab.loc(satellite).pk]
+    assert not StockBalance.objects.filter(product=product).exists()

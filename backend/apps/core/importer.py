@@ -313,6 +313,26 @@ class LocationImporter(Importer):
         self.created += 1
 
 
+class ReferenceIndex:
+    """Índice por archivo. Los códigos tienen prioridad sobre los nombres."""
+    def __init__(self, records, label):
+        self.label = label
+        self.codes, self.names = {}, {}
+        for record in records:
+            self.codes.setdefault(record.code.casefold(), []).append(record)
+            self.names.setdefault(normalize_name(record.name), []).append(record)
+
+    def resolve(self, value):
+        matches = self.codes.get(value.casefold()) or self.names.get(normalize_name(value))
+        if not matches:
+            raise RowError(f"{self.label} «{value}» no existe.")
+        if len(matches) > 1:
+            raise RowError(f"{self.label} «{value}» es ambigua. Use un código único.")
+        if not matches[0].is_active:
+            raise RowError(f"{self.label} «{value}» está inactiva.")
+        return matches[0]
+
+
 class ProductImporter(Importer):
     custom_entity = "product"
     title = "Productos"
@@ -320,6 +340,10 @@ class ProductImporter(Importer):
     fields = [
         F("internal_code", "Identificador interno", True, "RX-0001", aliases=("codigo", "codigo interno")),
         F("name", "Nombre", True, "Kit PCR SARS-CoV-2"), F("unit_code", "Unidad de medida", True, "kit", aliases=("unidad",)),
+        F("description", "Descripción", example="Kit para detección de ARN"),
+        F("sections", "Secciones", example="BM; MIC", aliases=("seccion", "section_code", "codigo de seccion")),
+        F("locations", "Ubicaciones", example="BM-REF01; MIC-CONG01",
+          aliases=("ubicacion", "location_code", "codigo de ubicacion", "default_location", "ubicacion predeterminada")),
         F("category", "Categoría", example="Reactivos"),
         F("subcategory", "Subcategoría", aliases=("sub categoria",)),
         F("brand", "Marca", example="QIAGEN"),
@@ -339,6 +363,46 @@ class ProductImporter(Importer):
           aliases=("ingresa en cuarentena (si/no)", "requiere evaluacion")),
     ]
 
+    def assignments(self, obj, row):
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+        from apps.catalog.serializers import validate_product_locations
+        from apps.inventory.models import Location
+
+        sections = extras = None
+        for key in ("sections", "locations"):
+            raw = str(row[key] if row.get(key) is not None else "").strip()
+            if not raw:
+                continue
+            tokens = split_list(raw.replace(",", ";"))
+            if not tokens:
+                raise RowError("Indique códigos o nombres entre los separadores.")
+            if key == "sections":
+                if any(normalize_name(t) in ("todas", "todos", "*") for t in tokens):
+                    if len(tokens) != 1:
+                        raise RowError("Use «Todas» sin combinarla con otras secciones.")
+                    sections = []
+                    continue
+                if not hasattr(self, "section_index"):
+                    self.section_index = ReferenceIndex(Section.objects.all(), "La sección")
+                sections = list(dict.fromkeys(self.section_index.resolve(t) for t in tokens))
+                if any(not self.user.can_access_section(s.pk) for s in sections):
+                    raise RowError("Sin acceso a una de las secciones indicadas.")
+            else:
+                if not hasattr(self, "location_index"):
+                    records = Location.objects.select_related("storage_unit", "compartment")
+                    self.location_index = ReferenceIndex(records, "La ubicación")
+                locations = list(dict.fromkeys(self.location_index.resolve(t) for t in tokens))
+                obj.default_location, *extras = locations
+
+        if sections is not None or extras is not None:
+            final_sections = sections if sections is not None else (list(obj.sections.all()) if obj.pk else [])
+            final_extras = extras if extras is not None else (list(obj.additional_locations.all()) if obj.pk else [])
+            try:
+                validate_product_locations(final_sections, obj.default_location, final_extras, self.user)
+            except DRFValidationError as exc:
+                raise RowError(str(next(iter(exc.detail.values())))) from exc
+        return sections, extras
+
     def row(self, r):
         from apps.catalog.serializers import check_brand_suppliers
 
@@ -348,6 +412,9 @@ class ProductImporter(Importer):
         if existing and not self.update_existing:
             raise RowError("El producto ya existe (active «Actualizar existentes» para modificarlo).")
         obj = existing or Product(internal_code=code)
+        description = text(r.get("description"), "Descripción")
+        if description:
+            obj.description = description
         obj.name = text(r["name"], "Nombre", True, 200)
         unit_text = text(r["unit_code"], "Unidad de medida", True)
         unit = next((u for u in UnitOfMeasure.objects.all() if norm(unit_text) in (norm(u.code), norm(u.name))), None)
@@ -407,7 +474,12 @@ class ProductImporter(Importer):
             raise RowError(error)
         equipment = [find_option("equipos", n) for n in split_list(r.get("equipment"))] if r.get("equipment") else None
         methods = [find_option("metodologias", n) for n in split_list(r.get("methodologies"))] if r.get("methodologies") else None
+        sections, extras = self.assignments(obj, r)
         self.save(obj)
+        if sections is not None:
+            obj.sections.set(sections)
+        if extras is not None:
+            obj.additional_locations.set(extras)
         if suppliers is not None:
             ProductSupplier.objects.filter(product=obj).exclude(supplier__in=suppliers).delete()
             for s in suppliers:
@@ -742,6 +814,10 @@ def template(entity, fmt="xlsx"):
         notes.append([f.label, "Sí" if f.required else "No", f.example])
     notes.append([])
     notes.append(["Reemplace la fila de ejemplo de la hoja «Datos». Las fechas van como DD-MM-AAAA."])
+    if entity == "products":
+        notes.append(["Secciones: códigos o nombres separados por ; o Todas para uso general."])
+        notes.append(["Ubicaciones: códigos o nombres separados por ;. La primera es la predeterminada. No se crea stock."])
+        notes.append(["Al actualizar, una lista sustituye la anterior y una celda vacía la conserva."])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

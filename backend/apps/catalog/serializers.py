@@ -189,6 +189,25 @@ def check_brand_suppliers(brand, suppliers):
     return None
 
 
+def validate_product_locations(sections, default, extras, user):
+    from apps.organization.rules import location_rules
+
+    if default in extras:
+        raise serializers.ValidationError({"additional_locations": "La ubicación predeterminada ya está incluida."})
+    ids = {s.pk for s in sections}
+    for loc in ([default] if default else []) + list(extras):
+        rules = location_rules(loc)
+        field = "default_location" if loc == default else "additional_locations"
+        if user and not rules.usable_by_user(user):
+            raise serializers.ValidationError({field: f"Sin acceso a la ubicación «{loc.code}»."})
+        if not rules.active:
+            raise serializers.ValidationError({field: f"La ubicación «{loc.code}» está inactiva."})
+        if ids and rules.sections is not None and not ids.intersection(rules.sections):
+            raise serializers.ValidationError({field: f"La ubicación «{loc.code}» debe pertenecer a una de las secciones autorizadas."})
+        if not rules.allows_kind("reagents"):
+            raise serializers.ValidationError({field: f"La ubicación «{loc.code}» no admite reactivos ni insumos."})
+
+
 class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
     custom_entity = "product"
     category_name = serializers.SerializerMethodField()
@@ -316,16 +335,13 @@ class ProductSerializer(CustomFieldsMixin, serializers.ModelSerializer):
             # Si se quita el preferente de la lista, deja de serlo.
             current_pref = inst.productsupplier_set.filter(is_preferred=True).first()
             attrs["preferred_supplier"] = current_pref.supplier if current_pref and current_pref.supplier in suppliers else None
-        loc = attrs.get("default_location")
-        if loc is not None:
+        if {"sections", "default_location", "additional_locations"} & attrs.keys():
             sections = attrs["sections"] if "sections" in attrs else (list(inst.sections.all()) if inst else [])
-            from apps.organization import rules as R
-
-            rules = R.location_rules(loc)
-            if sections and rules.sections is not None and not ({s.pk for s in sections} & set(rules.sections)):
-                raise serializers.ValidationError({"default_location": "La ubicación predeterminada debe pertenecer a una de las secciones autorizadas."})
-            if not rules.allows_kind("reagents"):
-                raise serializers.ValidationError({"default_location": "La ubicación predeterminada no admite reactivos ni insumos."})
+            loc = attrs.get("default_location", inst.default_location if inst else None)
+            extras = attrs.get("additional_locations")
+            if extras is None:
+                extras = list(inst.additional_locations.all()) if inst else []
+            validate_product_locations(sections, loc, extras, request.user if request else None)
         return super().validate(attrs)
 
     def _save_related(self, product, rel):

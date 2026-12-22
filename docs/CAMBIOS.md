@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 2.0.2 — Importación del catálogo de reactivos
+
+Las plantillas CSV y Excel incorporan **Descripción**, **Secciones** y **Ubicaciones**.
+Use nombres o códigos separados por punto y coma. Escriba «Todas» para autorizar todas las secciones.
+La primera ubicación queda como predeterminada y las demás se pueden editar en la ficha del producto.
+Al actualizar, las celdas vacías de estas tres columnas conservan los datos anteriores. Las listas nuevas
+reemplazan las existentes. La importación del catálogo no modifica las existencias.
+
 ## 2.0.1 — Actualización desde la versión de prueba 2.0.0
 
 La versión de prueba y la publicación anterior compartían el número 2.0.0. El Manager podía informar que

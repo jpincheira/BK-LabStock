@@ -167,7 +167,7 @@ class ProductViewSet(NoDeleteModelViewSet):
                   .annotate(t=Sum("quantity")).values("t"))
         qs = Product.objects.select_related("category__parent", "unit", "brand", "storage_temperature",
                                             "default_location").prefetch_related(
-            "sections", "productsupplier_set__supplier", "conversions__unit", "equipment", "methodologies")
+            "sections", "additional_locations", "productsupplier_set__supplier", "conversions__unit", "equipment", "methodologies")
         qs = qs.annotate(stock_total=Coalesce(Subquery(totals, output_field=dec), Value(0), output_field=dec))
         if ids is not None:
             # Productos autorizados para alguna de sus secciones, o sin restricción de sección.
