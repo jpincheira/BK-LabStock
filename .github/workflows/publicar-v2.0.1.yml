@@ -1,0 +1,106 @@
+name: Publicar BK-LabStock 2.0.1
+on:
+  push:
+    branches: [release/publicar-v2.0.1]
+
+# Publicación única de los paquetes de main. Nunca se compila ni se publica el código de esta rama.
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    name: Verificar y publicar los instaladores de v2.0.1
+    if: github.repository == 'jpincheira/BK-LabStock' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERSION: '2.0.1'
+      COMMIT: '5230177bbca0ae39b38cfb036228b978827a3da3'
+      BUILD: '50951724042'
+    steps:
+      - name: Comprobar el origen y el resultado de las pruebas de main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$COMMIT"
+          gh api "$repo/actions/runs/$BUILD" | jq -e --arg sha "$COMMIT" '
+            .head_sha == $sha and .head_branch == "main" and .event == "push"
+            and .path == ".github/workflows/instalador.yml" and .conclusion == "success"'
+          gh api "$repo/actions/runs/$BUILD/jobs" | jq -e '
+            [.jobs[] | select(.conclusion == "success") | .name] as $ok |
+            ["Pruebas (backend + motor + frontend)", "Windows (Setup.exe + prueba de humo)",
+             "Linux (paquetes + pruebas reales en Ubuntu 24.04)"] - $ok == []'
+          gh api "$repo/actions/runs/$BUILD/artifacts" | jq -e '
+            [.artifacts[] | select(.expired == false) | .name] | sort == ["linux", "windows"]'
+          test "$(gh api "$repo/git/matching-refs/tags/v$VERSION" --jq 'length')" = 0
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.BUILD }}
+          github-token: ${{ github.token }}
+          path: release
+          merge-multiple: true
+      - name: Verificar el payload, los instaladores, el paquete sin conexión y las pruebas reales
+        working-directory: release
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, os, tarfile
+          v = os.environ["VERSION"]
+          tests = json.loads(Path("resultados-e2e-linux.json").read_text())["summary"]
+          print(tests)
+          if tests["fallidas"]:
+              raise SystemExit("Fallaron las pruebas de instalación")
+          files = [f"Setup-v{v}-{kind}" for kind in ("Linux-x86_64.sh", "Linux-x86_64.rpm", "Ubuntu-amd64.deb", "Windows-x64.exe")]
+          files += [f"Offline-v{v}-x86_64.tar", f"Offline-v{v}-x86_64.tar.sha256", f"Payload-v{v}.tar.gz"]
+          required = {"BK-LabStock-" + name for name in files}
+          if {p.name for p in Path(".").glob("BK-LabStock-*")} != required or not all(Path(name).stat().st_size for name in required):
+              raise SystemExit("Paquetes faltantes, vacíos o inesperados")
+          with tarfile.open(f"BK-LabStock-Payload-v{v}.tar.gz") as payload:
+              root = f"bk-labstock-{v}/"
+              data = json.load(payload.extractfile(root + "backend/build_info.json"))
+              nav = payload.extractfile(root + "frontend/src/nav.ts").read().decode()
+              urls = payload.extractfile(root + "backend/apps/inventory/urls.py").read().decode()
+              frontend = json.load(payload.extractfile(root + "frontend/package.json"))
+              if "Gestión técnica" in nav or "Reposición interna" not in nav or "Planificación de compras" not in nav:
+                  raise SystemExit("El menú empaquetado no corresponde a la versión solicitada")
+              if frontend["version"] != v or 'path("supply/"' not in urls:
+                  raise SystemExit("Falta la versión de interfaz o la ruta de abastecimiento")
+          if data["version"] != v or data["commit"] != os.environ["COMMIT"][:7]:
+              raise SystemExit("El payload no corresponde a la versión que se publicará")
+          PY
+          sha256sum -c "BK-LabStock-Offline-v$VERSION-x86_64.tar.sha256"
+          rm resultados-e2e-linux.json
+          sha256sum BK-LabStock-* > SHA256SUMS.txt
+      - name: Firmar la lista de comprobación si hay una clave de publicación configurada
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        working-directory: release
+        run: |
+          if [ -n "$RELEASE_SIGNING_KEY" ]; then
+            umask 077
+            trap 'rm -f "$RUNNER_TEMP/key.pem"' EXIT
+            printf '%s\n' "$RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/key.pem"
+            openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in SHA256SUMS.txt -out SHA256SUMS.txt.sig
+          fi
+      - name: Crear etiqueta y publicar en el commit integrado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notas.md" <<'EOF'
+          La versión 2.0.1 permite que BK-LabStock Manager detecte la actualización incluso si se instaló la compilación de prueba 2.0.0. Usa nuevas etiquetas de Docker para el servidor y la interfaz.
+
+          - Conserva el abastecimiento entre bodegas, el resumen diario y la planificación de compras.
+          - Permite editar fichas de costos y conserva su historial. Gestión técnica ya no aparece en el menú.
+
+          En BK-LabStock Manager, elija la instancia que utiliza el laboratorio. En **Actualizaciones**, pulse **Buscar actualizaciones** y luego **Instalar actualización**. El Manager realiza un respaldo antes de instalar. Recargue el navegador y confirme la versión 2.0.1 en **Acerca de**.
+
+          [Instalación](https://github.com/jpincheira/BK-LabStock/blob/v2.0.1/docs/instalador/01_MANUAL_DE_INSTALACION.md) · [Abastecimiento](https://github.com/jpincheira/BK-LabStock/blob/v2.0.1/docs/32_ABASTECIMIENTO.md) · [Cambios](https://github.com/jpincheira/BK-LabStock/blob/v2.0.1/docs/CAMBIOS.md)
+          EOF
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --title "BK-LabStock v$VERSION" --notes-file "$RUNNER_TEMP/notas.md" --latest
