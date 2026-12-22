@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## 2.0.1 — Actualización desde la versión de prueba 2.0.0
+
+La versión de prueba y la publicación anterior compartían el número 2.0.0. El Manager podía informar que
+la instalación ya estaba al día y Docker podía reutilizar las imágenes anteriores. La versión 2.0.1 utiliza
+etiquetas nuevas para el servidor y la interfaz. Mantiene las funciones de la versión oficial 2.0.0.
+
+En **BK-LabStock Manager → Actualizaciones**, seleccione la instancia correcta, busque actualizaciones y
+pulse **Instalar actualización**. El Manager realiza un respaldo antes de aplicar los cambios.
+Al terminar, recargue el navegador. Compruebe que **Acerca de** indique 2.0.1 y que, con permiso para
+ver inventario, figure **Abastecimiento → Reposición interna**. El menú ya no incluye Gestión técnica.
+
 ## 2.0.0 — Abastecimiento interno, planificación y costos por examen
 
 Esta entrega reúne las mejoras desarrolladas desde la versión 1.9.0.
