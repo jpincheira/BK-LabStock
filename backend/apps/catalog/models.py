@@ -141,6 +141,7 @@ class Product(models.Model):
     category = models.ForeignKey(Category, null=True, blank=True, on_delete=models.PROTECT, related_name="products")
     sections = models.ManyToManyField("core.Section", blank=True, related_name="products",
                                       help_text="Secciones autorizadas. Vacío = todas.")
+    additional_locations = models.ManyToManyField("inventory.Location", blank=True, related_name="additional_for_products")
     default_location = models.ForeignKey("inventory.Location", null=True, blank=True, on_delete=models.PROTECT,
                                          related_name="default_for_products", verbose_name="ubicación predeterminada")
     suppliers = models.ManyToManyField(Supplier, through="ProductSupplier", blank=True, related_name="products")

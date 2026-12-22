@@ -188,6 +188,7 @@ export default function Products() {
     // 1.7.0: la sección indica QUIÉN usa el producto; es independiente de dónde se guarda. Lista vacía = todas.
     { group: G.stock, name: "sections", label: "Secciones que utilizan este producto", type: "custom", default: [], render: (v, setVal) => <SectionModePicker value={v ?? []} onChange={setVal} sections={sections} /> },
     { group: G.stock, name: "default_location", label: "Ubicación física predeterminada", type: "combo", resource: "locations", full: true, optionLabel: (l) => `${l.physical_path || l.path || l.name} · ${l.code}`, hint: "Es una sugerencia al registrar ingresos: las existencias reales pueden estar en otras ubicaciones y trasladarse." },
+    { group: G.stock, name: "additional_locations", label: "Ubicaciones adicionales", type: "multicombo", resource: "locations", default: [], full: true, optionLabel: (l) => `${l.physical_path || l.path || l.name} · ${l.code}`, hint: "Incluya otros equipos centrales o satélites sin repetir la ubicación predeterminada." },
     { group: G.stock, name: "min_stock", label: "Stock mínimo", type: "number", default: "0", required: true, hint: "Bajo este valor se generan las alertas y sugerencias de compra." },
     { group: G.stock, name: "max_stock", label: "Stock máximo", type: "number" },
     { group: G.tech, name: "equipment", label: "Equipos compatibles", type: "multicombo", resource: "option-items", params: { option_list__code: "equipos" }, optionLabel: (o) => o.label },

@@ -406,3 +406,47 @@ def test_search_by_brand_and_supplier(cat):
     assert w.api.get("/api/products/?search=DemoDiag").data["count"] == 1
     assert w.api.get(f"/api/products/?brand={w.illumina.id},{w.qiagen.id}").data["count"] == 1
     assert w.api.get(f"/api/products/?preferred_supplier={w.insu.id}").data["count"] == 0
+
+
+def test_product_import_assignments(world):
+    w = world
+    headers = ["Código", "Nombre", "Unidad", "Secciones", "Ubicaciones"]
+    rows = [headers, ["RX-Z", "Kit", "kit", "biologia molecular; MIC", "BM-R1; Refrigerador M; BM-R1"]]
+    preview = importer.run("products", xlsx(rows), user=w.admin)
+    assert not preview["errors"] and not Product.objects.filter(internal_code="RX-Z").exists()
+    assert importer.run("products", xlsx(rows), user=w.admin, commit=True)["committed"]
+    obj = Product.objects.get(internal_code="RX-Z")
+    assert set(obj.sections.all()) == {w.sec_a, w.sec_b}
+    assert obj.default_location == w.loc_a
+    assert list(obj.additional_locations.all()) == [w.loc_b]
+
+    def update(sections, locations):
+        data = f"Código;Nombre;Unidad;Sección;Ubicación\nRX-Z;Kit;kit;{sections};{locations}\n"
+        result = importer.run("products", SimpleUploadedFile("datos.csv", data.encode()), user=w.admin,
+                              commit=True, update_existing=True)
+        obj.refresh_from_db()
+        return result
+
+    assert "MIC-R1" in update("BM", "")["errors"][0]["message"]
+    assert update("Todas", "")["committed"]
+    assert not obj.sections.exists() and obj.additional_locations.get() == w.loc_b
+    assert update("BM", "BM-R2")["committed"]
+    assert obj.sections.get() == w.sec_a and obj.default_location == w.loc_a2
+    assert not obj.additional_locations.exists()
+    assert update("", '"BM-R1;BM-R2"')["committed"]
+    assert obj.sections.get() == w.sec_a and obj.additional_locations.get() == w.loc_a2
+
+
+def test_product_import_invalid_assignments_roll_back(world):
+    w = world
+    w.loc_a2.name = w.loc_a.name
+    w.loc_a2.save()
+    rows = [["Código", "Nombre", "Unidad", "Secciones", "Ubicaciones"],
+            ["RX-OK", "Kit", "kit", "BM", "BM-R1"],
+            ["RX-A", "Kit", "kit", "Todas; BM", ""],
+            ["RX-B", "Kit", "kit", "BM", "Refrigerador 1"],
+            ["RX-C", "Kit", "kit", "BM", "MIC-R1"],
+            ["RX-D", "Kit", "kit", "Desconocida", ""]]
+    result = importer.run("products", xlsx(rows), user=w.admin, commit=True)
+    assert [e["row"] for e in result["errors"]] == [3, 4, 5, 6]
+    assert not Product.objects.filter(internal_code="RX-OK").exists()
