@@ -450,3 +450,21 @@ def test_product_import_invalid_assignments_roll_back(world):
     result = importer.run("products", xlsx(rows), user=w.admin, commit=True)
     assert [e["row"] for e in result["errors"]] == [3, 4, 5, 6]
     assert not Product.objects.filter(internal_code="RX-OK").exists()
+
+
+def test_product_import_description(world):
+    w = world
+    rows = [["Código", "Nombre", "Unidad", "Descripción"], ["RX-DESC", "PCR", "kit", "Detección de ARN"]]
+    assert importer.run("products", xlsx(rows), user=w.admin, commit=True)["committed"]
+    obj = Product.objects.get(internal_code="RX-DESC")
+    assert obj.description == "Detección de ARN"
+    for value in ("Uso clínico", ""):
+        data = f"Código;Nombre;Unidad;Descripcion\nRX-DESC;PCR;kit;{value}\n"
+        result = importer.run("products", SimpleUploadedFile("datos.csv", data.encode()), user=w.admin,
+                              commit=True, update_existing=True)
+        assert result["committed"]
+        obj.refresh_from_db()
+        assert obj.description == "Uso clínico"
+    for fmt in ("xlsx", "csv"):
+        upload = SimpleUploadedFile(f"productos.{fmt}", importer.template("products", fmt))
+        assert "Descripción" in importer.read_file(upload)[0]

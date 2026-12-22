@@ -340,6 +340,7 @@ class ProductImporter(Importer):
     fields = [
         F("internal_code", "Identificador interno", True, "RX-0001", aliases=("codigo", "codigo interno")),
         F("name", "Nombre", True, "Kit PCR SARS-CoV-2"), F("unit_code", "Unidad de medida", True, "kit", aliases=("unidad",)),
+        F("description", "Descripción", example="Kit para detección de ARN"),
         F("sections", "Secciones", example="BM; MIC", aliases=("seccion", "section_code", "codigo de seccion")),
         F("locations", "Ubicaciones", example="BM-REF01; MIC-CONG01",
           aliases=("ubicacion", "location_code", "codigo de ubicacion", "default_location", "ubicacion predeterminada")),
@@ -411,6 +412,9 @@ class ProductImporter(Importer):
         if existing and not self.update_existing:
             raise RowError("El producto ya existe (active «Actualizar existentes» para modificarlo).")
         obj = existing or Product(internal_code=code)
+        description = text(r.get("description"), "Descripción")
+        if description:
+            obj.description = description
         obj.name = text(r["name"], "Nombre", True, 200)
         unit_text = text(r["unit_code"], "Unidad de medida", True)
         unit = next((u for u in UnitOfMeasure.objects.all() if norm(unit_text) in (norm(u.code), norm(u.name))), None)
