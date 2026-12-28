@@ -8,7 +8,7 @@ import { Button, DataTable, ErrorNote, Field, PageHeader, useToast } from "../..
 import CsvImport, { CsvContinuation } from "./CsvImport";
 import { beep, CreateRackForm, EquipmentCompartmentSelect, GridPos, LocationBlock, RackGrid, RackStatus, useInvalidateSamples, useRackGrid, useSamplesOptions } from "./common";
 
-type Pending = { code: string; client_id: string; aliquot_of?: number | null };
+type Pending = { additional_tube?: boolean; code: string; client_id: string; aliquot_of?: number | null };
 type Feedback = { kind: "ok" | "warning" | "error"; title: string; text?: string; result?: any };
 
 /** Almacenar muestras: seleccionar rack → verificar ubicación → escanear consecutivamente o importar el CSV del extractor → finalizar. */
@@ -270,7 +270,7 @@ function ScanSession({ sessionId, onFinished, onChangeRack, continuation, onClea
       while (queueRef.current.length) {
         const item = queueRef.current[0];
         try {
-          const r = await api(`/samples/sessions/${sessionId}/scan/`, { method: "POST", body: { code: item.code, client_id: item.client_id, aliquot_of: item.aliquot_of ?? undefined } });
+          const r = await api(`/samples/sessions/${sessionId}/scan/`, { method: "POST", body: { additional_tube: item.additional_tube, code: item.code, client_id: item.client_id, aliquot_of: item.aliquot_of ?? undefined } });
           setOnline(true);
           queueRef.current = queueRef.current.slice(1);
           setQueue(queueRef.current);
@@ -298,12 +298,12 @@ function ScanSession({ sessionId, onFinished, onChangeRack, continuation, onClea
     return () => clearInterval(t);
   }, [queue.length, flush]);
 
-  const submit = () => {
-    const value = code.replace(/[\r\n]/g, "").trim();
+  const submit = (another?: string) => {
+    const value = another ?? code.replace(/[\r\n]/g, "").trim();
     setCode("");
     refocus();
     if (!value) return;
-    const item: Pending = { code: value, client_id: crypto.randomUUID(), aliquot_of: aliquotOf?.id ?? null };
+    const item: Pending = { additional_tube: !!another, code: value, client_id: crypto.randomUUID(), aliquot_of: aliquotOf?.id ?? null };
     setAliquotOf(null);
     queueRef.current = [...queueRef.current, item];
     setQueue(queueRef.current);
@@ -390,6 +390,11 @@ function ScanSession({ sessionId, onFinished, onChangeRack, continuation, onClea
                 <div className="min-w-0 flex-1">
                   <div className="text-lg font-semibold">{fb.title}</div>
                   {fb.text && <div className="text-sm">{fb.text}</div>}
+                  {["repeated", "already_stored"].includes(res?.result) && !aliquotOf && (
+                    <Button className="mt-2" disabled={!!queue.length || !!code} onClick={() => { setFeedback(null); submit(res.code); }}>
+                      Guardar otro tubo con código {res.code}
+                    </Button>
+                  )}
                   {res?.result === "already_stored" && res.sample?.location && (
                     <div className="mt-2 space-y-2">
                       <div className="rounded bg-white/70 p-2 text-sm dark:bg-slate-900/60">

@@ -42,7 +42,7 @@ def visible_racks(user):
 
     1.7.0: compartir una unidad de almacenamiento con otra sección NO da acceso a sus racks."""
     ids = user.section_ids()
-    qs = Rack.objects.all()
+    qs = Rack.objects.filter(deleted=False)
     return qs if ids is None else qs.filter(section_id__in=ids)
 
 
@@ -62,6 +62,8 @@ def check_section(user, section_id, what="esta sección"):
 
 def check_rack(user, rack):
     """Operar un rack exige acceso a su sección propietaria."""
+    if rack.deleted:
+        raise BusinessError("El rack fue eliminado.")
     if not user.can_access_section(rack.section_id):
         raise PermissionDeniedError(f"No tiene acceso a la sección propietaria del rack {rack.display_name}.")
 
@@ -254,6 +256,13 @@ def rack_identity(section, date, number, cfg=None):
     code = re.sub(r"[^A-Z0-9]", "", section.code.upper()) or f"S{section.id}"
     prefix = re.sub(r"[^A-Z0-9]", "", (cfg["rack_barcode_prefix"] or "R").upper()) or "R"
     barcode = f"{prefix}-{code}-{date:%Y%m%d}-{number:0{max(3, digits)}d}"
+    if Rack.objects.filter(display_name=display).exists():
+        base = display
+        suffix = 2
+        while Rack.objects.filter(display_name=display).exists():
+            tail = f" ({suffix})"
+            display = base[:160-len(tail)] + tail
+            suffix += 1
     return display, barcode
 
 
@@ -683,7 +692,7 @@ def _check_session(session, rack, user):
                        reason="lock_lost")
 
 
-def scan(*, session, user, code, client_id, new_aliquot_of=None, request=None):
+def scan(*, session, user, code, client_id, new_aliquot_of=None, additional_tube=False, request=None):
     """Procesa una lectura: registra/recupera la muestra, la asigna a la próxima posición y lo guarda al instante.
 
     Idempotente: reenviar el mismo `client_id` devuelve el resultado original sin repetir la operación.
@@ -699,11 +708,11 @@ def scan(*, session, user, code, client_id, new_aliquot_of=None, request=None):
             return _scan_result(prior, session, rack, prior.sample, {"replayed": True})
         _check_session(session, rack, user)
         s, sample, extra = store_read(session=session, rack=rack, user=user, code=code, client_id=client_id, cfg=cfg,
-                                      new_aliquot_of=new_aliquot_of, request=request)
+                                      new_aliquot_of=new_aliquot_of, additional_tube=additional_tube, request=request)
         return _scan_result(s, session, rack, sample, extra)
 
 
-def store_read(*, session, rack, user, code, client_id, cfg, new_aliquot_of=None, request=None, origin=None):
+def store_read(*, session, rack, user, code, client_id, cfg, new_aliquot_of=None, additional_tube=False, request=None, origin=None):
     """Motor de almacenamiento de UNA lectura. Lo comparten el escaneo individual (`scan`) y la importación por lotes
     desde el CSV de un extractor (`csv_batch`): mismas validaciones, misma asignación de posición, mismo cursor,
     misma conservación, mismos eventos y auditoría.
@@ -730,6 +739,11 @@ def store_read(*, session, rack, user, code, client_id, cfg, new_aliquot_of=None
     last = session.scans.order_by("-seq").first()
     existing = Sample.objects.select_related("position__rack", "section", "sample_type", "parent").filter(
         barcode=code).exclude(status=Sample.Status.DISCARDED).first()
+    if additional_tube:
+        if new_aliquot_of or not existing or existing.status != Sample.Status.STORED:
+            raise BusinessError("Vuelva a escanear el código para confirmar otro tubo.")
+        check_sample(user, existing)
+        existing = None
     parent = None
     if new_aliquot_of:
         parent = Sample.objects.filter(pk=new_aliquot_of).exclude(status=Sample.Status.DISCARDED).first()
@@ -795,7 +809,7 @@ def store_read(*, session, rack, user, code, client_id, cfg, new_aliquot_of=None
         if sd != config.local_today():
             stored_at = datetime.datetime.combine(sd, datetime.time(12, 0), tzinfo=config.tz())
     if existing is None:
-        sample = Sample(barcode=code, parent=parent, sample_type_id=sample_type_id,
+        sample = Sample(barcode=code, additional_tube=additional_tube, parent=parent, sample_type_id=sample_type_id,
                         container_type_id=container_id or rack.container_type_id,
                         section_id=parent.section_id if parent else d.get("section") or rack.section_id,
                         received_date=datetime.date.fromisoformat(d["received_date"]) if d.get("received_date") else None,
@@ -1382,7 +1396,7 @@ def search(user, q="", *, exact_first=True, filters=None, limit=50):
     if not q:
         return list(qs.order_by("-stored_at", "-id")[:limit]), False
     exact = list(qs.filter(Q(barcode=q) | Q(uid=q) if _is_uuid(q) else Q(barcode=q)).order_by("-created_at"))
-    # Activa primero (una sola por código), luego las descartadas con el mismo código.
+    # Activas primero, luego las descartadas con el mismo código.
     exact.sort(key=lambda s: s.status == Sample.Status.DISCARDED)
     partial = qs.filter(Q(barcode__icontains=q) | Q(external_code__icontains=q) | Q(parent__barcode__iexact=q)).exclude(
         pk__in=[s.pk for s in exact]).order_by("barcode")[:limit]
@@ -1406,20 +1420,22 @@ def retrieval_list(user, codes):
         if c not in seen:
             seen.add(c)
             ordered.append(c)
-    found = {s.barcode: s for s in visible_samples(user).filter(barcode__in=ordered).exclude(status="discarded")
-             .select_related("position__rack__equipment__node", "position__rack__compartment", "section", "sample_type")}
+    found = defaultdict(list)
+    matches = visible_samples(user).filter(barcode__in=ordered).exclude(status="discarded").select_related(
+        "position__rack__equipment__node", "position__rack__compartment", "section", "sample_type")
+    for sample in matches:
+        found[sample.barcode].append(sample)
     groups = defaultdict(list)
     missing, not_stored = [], []
     for c in ordered:
-        s = found.get(c)
-        if s is None:
+        if not found[c]:
             missing.append(c)
-            continue
-        if s.position_id is None:
-            not_stored.append(sample_brief(s))
-            continue
-        rack = s.position.rack
-        groups[(rack.equipment_id or 0, rack.compartment_id or 0, rack.id)].append(s)
+        for s in found[c]:
+            if s.position_id is None:
+                not_stored.append(sample_brief(s))
+                continue
+            rack = s.position.rack
+            groups[(rack.equipment_id or 0, rack.compartment_id or 0, rack.id)].append(s)
     out = []
     for (eq_id, comp_id, rack_id), items in sorted(groups.items(), key=lambda kv: (kv[1][0].position.rack.equipment.name if kv[1][0].position.rack.equipment_id else "",
                                                                                      kv[1][0].position.rack.display_name)):

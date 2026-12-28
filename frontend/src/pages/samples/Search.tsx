@@ -104,7 +104,14 @@ function Single() {
                 <tbody>{r.aliquots.map((a: any) => <tr key={a.id}><td className="td font-mono">{a.barcode}</td><td className="td"><SampleStatus s={a} /></td><td className="td text-xs">{a.location?.text ?? a.last_known_location?.text ?? "—"}</td><td className="td">{a.location && <Link className="text-primary underline" to={locationLink(a)}>Ver ubicación</Link>}</td></tr>)}</tbody></table>
             </div>
           )}
-          {!!r.others?.length && <p className="mt-3 text-xs text-slate-500">Registros históricos con el mismo código: {r.others.map((x: any) => `${x.status_label} (${fmtDate(x.created_at)})`).join(", ")}.</p>}
+          {!!r.others?.length && <div className="mt-3 text-sm">
+            <b>Otros tubos con el mismo código</b>
+            {r.others.map((x: any) => <div key={x.id}>
+              <button className="text-left text-primary underline" onClick={() => { setActive(x.uid); setSp({ code: x.uid }); }}>
+                {x.status_label} · {x.location?.text || fmtDate(x.created_at)} · #{x.id}
+              </button>
+            </div>)}
+          </div>}
           <SampleHistory id={sample.id} />
         </div>
       )}

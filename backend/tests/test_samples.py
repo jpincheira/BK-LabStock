@@ -948,3 +948,28 @@ def test_data_survives_restart_and_backup_includes_tables(lab):
     with conn.cursor() as cur:
         cur.execute("SELECT count(*) FROM information_schema.tables WHERE table_name LIKE 'samples_%%'")
         assert cur.fetchone()[0] >= 15
+
+
+def test_rack_rename_additional_tube_and_removal(lab):
+    rack = lab.rack()
+    c = lab.w.client(lab.w.admin)
+    url = f"/api/samples/racks/{rack.pk}/"
+    assert c.patch(url, {"display_name": "  Reserva  "}, format="json").data["display_name"] == "Reserva"
+    assert c.patch(url, {"display_name": " "}, format="json").status_code == 400
+    session = lab.session(rack)
+    assert lab.scan(session, "TUBE1")["position"] == "A1"
+    result = lab.scan(session, "TUBE1", additional_tube=True, client_id="second")
+    assert result["position"] == "A2"
+    assert lab.scan(session, "TUBE1", additional_tube=True, client_id="second")["replayed"]
+    assert services.retrieval_list(lab.w.admin, ["TUBE1"])["found"] == 2
+    data = {"barcode": rack.barcode, "count": 2}
+    assert c.post(url + "remove/", data, format="json").status_code == 400
+    services.finish_session(session, lab.store_user)
+    tubes = Sample.objects.filter(barcode="TUBE1")
+    tubes.update(on_hold=True)
+    assert c.post(url + "remove/", data, format="json").status_code == 400
+    assert tubes.filter(status="stored").count() == 2
+    tubes.update(on_hold=False)
+    assert c.post(url + "remove/", data, format="json").status_code == 200
+    assert tubes.filter(status="discarded").count() == 2
+    assert c.get(url).status_code == 404

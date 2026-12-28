@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 2.0.3 — Almacenamiento de muestras
+
+- Nombre editable y eliminación de racks con descarte auditado de su contenido.
+- Confirmación de tubos adicionales con el mismo código al escanear. Las búsquedas y listas de recuperación muestran todas las posiciones.
+
 ## 2.0.2 — Importación del catálogo de reactivos
 
 Las plantillas CSV y Excel incorporan **Descripción**, **Secciones** y **Ubicaciones**.

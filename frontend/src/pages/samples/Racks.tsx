@@ -81,6 +81,8 @@ export function RackDetail({ rackId, highlight, onBack, embedded }: { rackId: nu
         {can("samples.locations_manage") && <Button variant="secondary" onClick={() => setModal("state")}><Archive size={14} /> Estado</Button>}
         {can("samples.locations_manage") && <Button variant="secondary" onClick={() => setModal("edit")}><Pencil size={14} /> Editar datos</Button>}
         {can("samples.locations_manage") && <Button variant="secondary" onClick={() => setModal("geometry")}><Ruler size={14} /> Geometría</Button>}
+        {!embedded && can("samples.locations_manage") && (!r.summary.occupied || can("samples.discard")) &&
+          <Button variant="danger" onClick={() => setModal("remove")}>Eliminar rack</Button>}
         {can("samples.export") && <Button variant="secondary" onClick={label}><Printer size={14} /> Etiqueta</Button>}
         {can("samples.export") && <Button variant="secondary" onClick={() => exp("map", "pdf")}><FileText size={14} /> Mapa PDF</Button>}
         {can("samples.export") && <Button variant="secondary" onClick={() => exp("rack", "xlsx")}><Download size={14} /> Contenido (Excel)</Button>}
@@ -112,6 +114,7 @@ export function RackDetail({ rackId, highlight, onBack, embedded }: { rackId: nu
       </div>
       {modal === "move" && <MoveRackModal rack={r} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
       {modal === "state" && <StateModal rack={r} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
+      {modal === "remove" && <RemoveRackModal rack={r} onClose={() => setModal(null)} onDone={() => { onBack?.(); inv(); toast("ok", "Rack eliminado."); }} />}
       {modal === "edit" && <EditRackModal rack={r} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
       {modal === "geometry" && <GeometryModal rack={r} geometry={g} onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
       {modal === "check" && <VerifyRack grid={g} onClose={() => { setModal(null); refresh(); }} />}
@@ -172,8 +175,30 @@ function StateModal({ rack, onClose, onDone }: { rack: any; onClose: () => void;
   );
 }
 
+function RemoveRackModal({ rack, onClose, onDone }: { rack: any; onClose: () => void; onDone: () => void }) {
+  const [barcode, setBarcode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [count] = useState(rack.summary.occupied);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await api(`/samples/racks/${rack.id}/remove/`, { method: "POST", body: { barcode: barcode.trim(), count } });
+      onDone();
+    } catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+  return (
+    <ModalForm title="Eliminar rack" onClose={onClose} onSubmit={submit} danger busy={busy} error={error} submitLabel="Eliminar rack y muestras">
+      <p>Se eliminará <b>{rack.display_name}</b> y se marcarán como descartadas sus <b>{count} muestras</b>. Se conservará el historial. Esta acción no se puede deshacer.</p>
+      <Field label={`Escriba o escanee ${rack.barcode} para confirmar`} required>
+        <input className="input" required value={barcode} onChange={e => setBarcode(e.target.value)} />
+      </Field>
+    </ModalForm>
+  );
+}
+
 function EditRackModal({ rack, onClose, onDone }: { rack: any; onClose: () => void; onDone: () => void }) {
-  const [v, setV] = useState({ notes: rack.notes ?? "", temperature_label: rack.temperature_label ?? "", temp_min: rack.temp_min ?? "", temp_max: rack.temp_max ?? "", fill_mode: rack.fill_mode });
+  const [v, setV] = useState({ display_name: rack.display_name, notes: rack.notes ?? "", temperature_label: rack.temperature_label ?? "", temp_min: rack.temp_min ?? "", temp_max: rack.temp_max ?? "", fill_mode: rack.fill_mode });
   const [error, setError] = useState("");
   const submit = async () => {
     try { await api(`/samples/racks/${rack.id}/`, { method: "PATCH", body: v }); onDone(); }
@@ -181,7 +206,9 @@ function EditRackModal({ rack, onClose, onDone }: { rack: any; onClose: () => vo
   };
   return (
     <ModalForm title="Datos administrativos del rack" onClose={onClose} onSubmit={submit} error={error}>
-      <p className="text-xs text-slate-500">El identificador visible y el código de barras son permanentes y no se modifican.</p>
+      <Field label="Nombre del rack" hint="El código de barras se conserva." required>
+        <input className="input" required maxLength={160} value={v.display_name} onChange={e => setV({ ...v, display_name: e.target.value })} />
+      </Field>
       <Field label="Temperatura propia del rack" hint="Vacío: se hereda del compartimento o de la unidad."><input className="input" value={v.temperature_label} onChange={(e) => setV({ ...v, temperature_label: e.target.value })} /></Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Mínima (°C)"><input type="number" step="0.1" className="input" value={v.temp_min} onChange={(e) => setV({ ...v, temp_min: e.target.value })} /></Field>

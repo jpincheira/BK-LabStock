@@ -3,6 +3,7 @@ import datetime
 import json
 from decimal import Decimal, InvalidOperation
 
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -321,7 +322,7 @@ class RackTemplateViewSet(ModuleEnabled, mixins.ListModelMixin, mixins.RetrieveM
 
 class RackViewSet(ModuleEnabled, viewsets.GenericViewSet):
     perm_map = {"list": "samples.locations_view", "retrieve": "samples.locations_view", "create": "samples.racks_create",
-                "partial_update": "samples.locations_manage", "grid": "samples.locations_view",
+                "remove": "samples.locations_manage", "partial_update": "samples.locations_manage", "grid": "samples.locations_view",
                 "by_code": "samples.locations_view", "move": "samples.racks_move", "set_state": "samples.locations_manage",
                 "position_state": "samples.locations_manage", "geometry_plan": "samples.locations_manage",
                 "geometry": "samples.locations_manage", "history": "samples.audit", "reconcile": "samples.audit", "next_identity": "samples.racks_create"}
@@ -388,11 +389,35 @@ class RackViewSet(ModuleEnabled, viewsets.GenericViewSet):
         display, barcode = services.rack_identity(section, today, (seq.last_number if seq else 0) + 1)
         return Response({"display_name": display, "barcode": barcode, "date": today})
 
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def remove(self, request, pk=None):
+        rack = get_object_or_404(services.visible_racks(request.user).select_for_update(), pk=pk)
+        if request.data.get("barcode") != rack.barcode:
+            raise BusinessError("Confirme el código del rack.")
+        if rack.sessions.filter(status="active").exists():
+            raise BusinessError("Finalice la sesión de almacenamiento antes de eliminar el rack.")
+        if rack.positions.filter(reserved_for__isnull=False).exists():
+            raise BusinessError("Hay posiciones reservadas para devoluciones pendientes.")
+        samples = list(Sample.objects.select_for_update(of=("self",)).filter(position__rack=rack).order_by("pk"))
+        if len(samples) != request.data.get("count"):
+            raise BusinessError("La ocupación cambió. Actualice el rack antes de confirmar.")
+        reason = "Eliminación del rack " + rack.barcode
+        if samples:
+            if not request.user.has_code("samples.discard"):
+                raise PermissionDenied("Se requiere permiso de descarte.")
+            services.discard(samples=samples, user=request.user, reason=reason, rack=rack, request=request)
+        rack = services.set_rack_state(rack, Rack.State.ARCHIVED, user=request.user, reason=reason, request=request)
+        rack.deleted = True
+        rack.save(update_fields=["deleted"])
+        audit("delete", request=request, obj=rack, entity="rack", detail=reason)
+        return Response({"removed": len(samples)})
+
+    @transaction.atomic
     def partial_update(self, request, pk=None):
         """Datos administrativos. La ubicación se cambia con «move», el estado con «state» y la geometría con «geometry»."""
-        rack = self._get(pk)
-        services.check_rack(request.user, rack)
-        allowed = {"notes", "temperature_label", "temp_min", "temp_max", "fill_mode"}
+        rack = get_object_or_404(services.visible_racks(request.user).select_for_update(), pk=pk)
+        allowed = {"display_name", "notes", "temperature_label", "temp_min", "temp_max", "fill_mode"}
         changes = {}
         for k in sorted(allowed & set(request.data)):
             v = request.data[k]
@@ -403,6 +428,10 @@ class RackViewSet(ModuleEnabled, viewsets.GenericViewSet):
                     raise BusinessError("Temperatura no válida.")
             elif v is None:
                 v = ""
+            if k == "display_name":
+                if not isinstance(v, str) or not 1 <= len(v.strip()) <= 160:
+                    raise BusinessError("El nombre debe tener entre 1 y 160 caracteres.")
+                v = v.strip()
             if k == "fill_mode" and v not in Rack.FillMode.values:
                 raise BusinessError("Estrategia de llenado no válida.")
             old = getattr(rack, k)
@@ -412,7 +441,10 @@ class RackViewSet(ModuleEnabled, viewsets.GenericViewSet):
         if rack.temp_min is not None and rack.temp_max is not None and rack.temp_min > rack.temp_max:
             raise BusinessError("La temperatura máxima debe ser mayor o igual que la mínima.")
         if changes:
-            rack.save()
+            try:
+                rack.save()
+            except IntegrityError as exc:
+                raise BusinessError("Ya existe un rack con ese nombre.") from exc
             audit("update", request=request, obj=rack, entity="rack", changes=changes)
         rack = self._get(pk)
         return Response(rack_row(rack, services.rack_counts([rack.id])))
@@ -564,6 +596,7 @@ class StorageSessionViewSet(ModuleEnabled, viewsets.GenericViewSet):
     def scan(self, request, pk=None):
         session = self._mine(pk)
         result = services.scan(session=session, user=request.user, code=request.data.get("code"),
+                               additional_tube=request.data.get("additional_tube") is True,
                                client_id=request.data.get("client_id"), new_aliquot_of=_int(request.data.get("aliquot_of")),
                                request=request)
         return Response(result)
@@ -680,7 +713,7 @@ class SampleViewSet(ModuleEnabled, viewsets.GenericViewSet):
         main = exact_rows[0]
         return Response({"found": True, "code": code, "sample": sample_row(main),
                          "aliquots": [sample_row(a) for a in self.get_queryset().filter(parent=main)],
-                         "others": [sample_row(s, with_location=False) for s in exact_rows[1:]]})
+                         "others": [sample_row(s) for s in exact_rows[1:]]})
 
     def retrieve(self, request, pk=None):
         s = self._get(pk)

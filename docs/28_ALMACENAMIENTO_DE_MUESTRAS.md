@@ -100,6 +100,12 @@ Vienen cuatro plantillas: «Microtubos 1,5 mL — 9 × 9», «Microtubos 1,5 mL 
 
 ## 28.4 Racks
 
+En **Editar datos** puede cambiar el nombre generado sin alterar el código de barras.
+**Eliminar rack** exige confirmar el código y descarta las muestras del rack. Se conserva el historial.
+Finalice la sesión y resuelva las reservas de devolución y retenciones antes de eliminarlo.
+Para guardar dos tubos, escanee el mismo código dos veces y pulse **Guardar otro tubo** en el aviso.
+Cada tubo ocupa una posición distinta. El CSV sigue validando códigos duplicados.
+
 **Nuevo rack:** sección propietaria, plantilla, tipo de recipiente (opcional), temperatura propia
 (opcional; si no, se hereda), equipo y compartimento. Antes de crear se muestra el identificador que se
 asignará.
@@ -462,7 +468,7 @@ curl -H "Authorization: Bearer lsk_XXXX" "https://inventario.bklab.test/api/samp
   ciclos) y `accounts.0015` (permisos para los roles predeterminados). No modifican ni eliminan tablas
   existentes; son compatibles con instalaciones 1.5.0.
 - Integridad garantizada en la base de datos: una muestra por posición y una posición por muestra; código
-  único entre muestras no descartadas; una sesión activa por rack; correlativo único por sección y día;
+  repetido solo con confirmación explícita; una sesión activa por rack; correlativo único por sección y día;
   historial, lecturas, movimientos de racks, descartes y versiones de plantillas inmutables; jerarquías sin
   ciclos.
 - Concurrencia: bloqueo de fila del rack y de la sesión en cada lectura, secuencia con bloqueo para los

@@ -359,6 +359,7 @@ class Rack(TemperatureMixin):
         REUSE = "reuse", "Reutilización de espacios"
 
     uid = models.UUIDField("identificador interno", default=uuid.uuid4, unique=True, editable=False)
+    deleted = models.BooleanField(default=False)
     display_name = models.CharField("identificador visible", max_length=160)
     barcode = models.CharField("código de barras", max_length=60, unique=True)
     section = models.ForeignKey("core.Section", on_delete=models.PROTECT, related_name="+", verbose_name="sección propietaria")
@@ -454,6 +455,7 @@ class Sample(models.Model):
         DISCARDED = "discarded", "Descartada"
 
     uid = models.UUIDField("identificador interno", default=uuid.uuid4, unique=True, editable=False)
+    additional_tube = models.BooleanField(default=False)
     barcode = models.CharField("código de barras", max_length=80)
     external_code = models.CharField("código externo o LIS", max_length=80, blank=True, db_index=True)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="aliquots",
@@ -478,8 +480,8 @@ class Sample(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         constraints = [
-            # Un código de barras activo identifica una sola unidad física (las descartadas conservan su historial).
-            models.UniqueConstraint(fields=["barcode"], condition=~Q(status="discarded"), name="samples_active_barcode_unique"),
+            # Las lecturas ordinarias siguen protegidas ante escaneos simultáneos.
+            models.UniqueConstraint(fields=["barcode"], condition=~Q(status="discarded") & Q(additional_tube=False), name="samples_active_barcode_unique"),
             # Una muestra almacenada siempre tiene posición; una no almacenada nunca la tiene.
             models.CheckConstraint(condition=Q(status="stored", position__isnull=False) | (~Q(status="stored") & Q(position__isnull=True)),
                                    name="samples_position_matches_status"),
